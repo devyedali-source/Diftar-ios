@@ -70,6 +70,7 @@ import com.example.data.planning.PedagogicalStationData
 import com.example.data.planning.RemediationProposal
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // Classic Handwritten Blue Ink Palette (دفتر التحضير الورقي التقليدي — مذكرة المعلم)
@@ -85,25 +86,23 @@ fun LessonProposalScreen(
     lesson: AnnualLessonItem,
     currentWeek: Int = lesson.week,
     classId: Long = 0L,
+    onOpenFollowUp: ((String, String) -> Unit)? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
 
-    // Screen Security Enforcer (FLAG_SECURE) to prevent screenshotting, recording, and recent app previews (Bypassed temporarily until Sep 30, 2026)
+    // Screen Security Enforcer (FLAG_SECURE) to prevent screenshotting, recording, and recent app previews
     DisposableEffect(Unit) {
         val activity = context as? android.app.Activity
-        val calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = com.example.data.security.TrustedClock.now() }
-        val isBeforeOct2026 = calendar.get(java.util.Calendar.YEAR) < 2026 || 
-            (calendar.get(java.util.Calendar.YEAR) == 2026 && calendar.get(java.util.Calendar.MONTH) < java.util.Calendar.OCTOBER)
         
         // مدير الأقسام وحده مسموح له بلقطات الشاشة وتسجيلها؛ باقي المستخدمين يبقون محميين
-        val secureEnabled = !isBeforeOct2026 && !com.example.data.security.ScreenSecurity.isCaptureAllowedForCurrentUser()
+        val secureEnabled = !com.example.data.security.ScreenSecurity.isCaptureAllowedForCurrentUser()
         if (secureEnabled) {
-            activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            com.example.data.security.ScreenSecurity.acquire(activity)
         }
         onDispose {
             if (secureEnabled) {
-                activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                com.example.data.security.ScreenSecurity.release(activity)
             }
         }
     }
@@ -117,6 +116,7 @@ fun LessonProposalScreen(
             lesson = lesson,
             currentWeek = currentWeek,
             classId = classId,
+            onOpenFollowUp = onOpenFollowUp,
             onBack = onBack
         )
         return
@@ -275,7 +275,7 @@ fun LessonProposalScreen(
                             shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF111111), contentColor = Color.White),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                            modifier = Modifier.height(32.dp)
+                            modifier = Modifier.heightIn(min = 32.dp)
                         ) {
                             Text(
                                 text = if (fr) "Tableau" else "السبورة",
@@ -290,7 +290,7 @@ fun LessonProposalScreen(
                             shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = InkDarkBlue, contentColor = Color.White),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                            modifier = Modifier.height(32.dp)
+                            modifier = Modifier.heightIn(min = 32.dp)
                         ) {
                             Text(
                                 text = if (fr) "Manuel" else "صفحات الكتاب",
@@ -305,7 +305,7 @@ fun LessonProposalScreen(
                             shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E), contentColor = Color.White),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                            modifier = Modifier.height(32.dp)
+                            modifier = Modifier.heightIn(min = 32.dp)
                         ) {
                             Text(
                                 text = if (fr) "Guide" else "دليل النسقية",
@@ -630,6 +630,7 @@ fun LessonProposalScreen(
                                                         .padding(top = 6.dp),
                                                     contentAlignment = Alignment.Center
                                                 ) {
+                                                  Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                                     OfficialStampVisual(
                                                         roleTitle = if (fr) "Enseignant" else "المعلم",
                                                         personName = stampTeacherSettings.name,
@@ -638,6 +639,8 @@ fun LessonProposalScreen(
                                                         scaleSize = 105.dp,
                                                         financialId = stampTeacherSettings.financialId
                                                     )
+                                                    com.example.ui.components.TeacherSignatureUnderStamp(stampTeacherSettings.name, 105f)
+                                                  }
                                                 }
                                             }
                                         }
@@ -1052,6 +1055,7 @@ private fun PedagogicalStationScreenContent(
     lesson: AnnualLessonItem,
     currentWeek: Int,
     classId: Long,
+    onOpenFollowUp: ((String, String) -> Unit)? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1059,8 +1063,16 @@ private fun PedagogicalStationScreenContent(
         LessonProposalRepository.getPedagogicalStationData(lesson, currentWeek)
     }
 
-    var selectedTab by remember { mutableIntStateOf(0) }
     val isFrench = stationData.isFrench
+    // محتوى الإدماج والتقويم والعلاج المرتبط بدروس هذا المقطع (مقترح تربوي مساعد)
+    val weekContent = remember(lesson.id, lesson.level) {
+        com.example.data.planning.CompetenceContentRepository.find(context, lesson.level, lesson.id)
+    }
+    // وسط الكفاية: إدماج فقط (لا تقويم ولا علاج)؛ التقويم والعلاج في محطة ختام الكفاية
+    val midOnly = weekContent != null && !weekContent.isEnd
+    // ختام الكفاية: تقويم وعلاج فقط (لا إدماج)
+    val endOnly = weekContent != null && weekContent.isEnd
+    var selectedTab by remember(lesson.id) { mutableIntStateOf(if (endOnly) 1 else 0) }
 
     var isTaught by remember(lesson.id, classId) {
         val initialTaught = if (classId != 0L) {
@@ -1109,7 +1121,7 @@ private fun PedagogicalStationScreenContent(
 
                         Column {
                             Text(
-                                text = if (isFrench) "Station Pédagogique (Intégration & Évaluation)" else "محطة الإدماج والتقويم والعلاج",
+                                text = if (isFrench) (if (endOnly) "Station : Évaluation & Remédiation" else "Station Pédagogique (Intégration & Évaluation)") else (if (endOnly) "محطة التقويم والعلاج" else "محطة الإدماج والتقويم والعلاج"),
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color(0xFF0F172A)
@@ -1139,7 +1151,7 @@ private fun PedagogicalStationScreenContent(
                                 containerColor = if (isTaught) Color(0xFFECFDF5) else Color.White
                             ),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.height(34.dp)
+                            modifier = Modifier.heightIn(min = 34.dp)
                         ) {
                             Text(
                                 text = if (isTaught) "تم إنجاز المحطة ✓" else "تحديد كمنجزة",
@@ -1229,7 +1241,7 @@ private fun PedagogicalStationScreenContent(
                     .padding(horizontal = 12.dp)
                     .clip(RoundedCornerShape(8.dp))
             ) {
-                Tab(
+                if (!endOnly) Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
                     text = {
@@ -1240,23 +1252,23 @@ private fun PedagogicalStationScreenContent(
                         )
                     }
                 )
-                Tab(
+                if (!midOnly) Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
                     text = {
                         Text(
-                            text = if (isFrench) "2. Évaluation" else "2. مقترحات التقويم",
+                            text = if (isFrench) (if (endOnly) "1. Évaluation" else "2. Évaluation") else (if (endOnly) "1. مقترحات التقويم" else "2. مقترحات التقويم"),
                             fontWeight = if (selectedTab == 1) FontWeight.Black else FontWeight.Normal,
                             fontSize = 12.sp
                         )
                     }
                 )
-                Tab(
+                if (!midOnly) Tab(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
                     text = {
                         Text(
-                            text = if (isFrench) "3. Remédiation" else "3. مقترحات العلاج",
+                            text = if (isFrench) (if (endOnly) "2. Remédiation" else "3. Remédiation") else (if (endOnly) "2. مقترحات العلاج" else "3. مقترحات العلاج"),
                             fontWeight = if (selectedTab == 2) FontWeight.Black else FontWeight.Normal,
                             fontSize = 12.sp
                         )
@@ -1274,6 +1286,9 @@ private fun PedagogicalStationScreenContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
+                if (weekContent != null) {
+                    item { CompetenceContentCard(content = weekContent, tab = selectedTab, isFrench = isFrench, lesson = lesson, onOpenFollowUp = onOpenFollowUp) }
+                }
                 when (selectedTab) {
                     0 -> {
                         // 1. INTEGRATION PROPOSALS
@@ -1297,6 +1312,198 @@ private fun PedagogicalStationScreenContent(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompetenceContentCard(
+    content: com.example.data.planning.CompetenceWeekContent,
+    tab: Int,
+    isFrench: Boolean,
+    lesson: AnnualLessonItem,
+    onOpenFollowUp: ((String, String) -> Unit)? = null
+) {
+    val accent = if (content.isEnd) Color(0xFFC62828) else Color(0xFFEF6C00)
+    CompositionLocalProvider(
+        LocalLayoutDirection provides (if (isFrench) LayoutDirection.Ltr else LayoutDirection.Rtl)
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.5.dp, accent.copy(alpha = 0.6f))
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = accent) {
+                        Text(
+                            text = if (isFrench) {
+                                if (content.isEnd) "Fin de la compétence ${content.competenceNumber}" else "Milieu de la compétence ${content.competenceNumber}"
+                            } else {
+                                if (content.isEnd) "ختام الكفاية ${content.competenceNumber}" else "وسط الكفاية ${content.competenceNumber}"
+                            },
+                            color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+                if (content.units.isNotBlank()) {
+                    Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFF1F5F9)) {
+                        Text(
+                            text = (if (isFrench) "Leçons du bloc : " else "دروس المقطع: ") + content.units,
+                            fontSize = 11.sp, color = Color(0xFF475569),
+                            modifier = Modifier.padding(8.dp)
+                        )
+                    }
+                }
+                when (tab) {
+                    0 -> {
+                        Text(if (isFrench) "Situation d'intégration" else "وضعية الإدماج", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = Color(0xFF0F172A))
+                        Text(content.situation, fontSize = 12.5.sp, lineHeight = 19.sp, color = Color(0xFF1E293B))
+                    }
+                    1 -> {
+                        if (content.isEnd && content.questions.isNotEmpty()) {
+                            Text(if (isFrench) "Évaluation de la compétence" else "تقويم الكفاية", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = Color(0xFF0F172A))
+                            val sphNote = lesson.id.removeSuffix("_synth").split("_").getOrNull(1).orEmpty()
+                            val allOral = CompetenceTestPdf.isOralSphere(sphNote)
+                            val someOral = content.questions.any { CompetenceTestPdf.isOralQuestion(it.first) }
+                            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFEEF2FF), border = BorderStroke(1.dp, Color(0xFF6366F1))) {
+                                Text(
+                                    text = when {
+                                        allOral -> if (isFrench) "🗣️ Évaluation ORALE : à faire avec l'élève, pas de feuille d'examen." else "🗣️ تقويم شفوي بالكامل: يُجرى مع التلميذ مباشرة، ولا ورقة له."
+                                        someOral -> if (isFrench) "📝 Évaluation écrite : feuille disponible plus bas (les questions 🗣️ sont orales et ne figurent pas sur la feuille)." else "📝 تقويم كتابي: ورقة الاختبار متوفرة في الأسفل. الأسئلة المعلَّمة بـ 🗣️ شفوية تُجرى مع التلميذ ولا تظهر في الورقة."
+                                        else -> if (isFrench) "📝 Évaluation écrite : feuille d'examen disponible plus bas." else "📝 تقويم كتابي: ورقة الاختبار متوفرة في الأسفل."
+                                    },
+                                    fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3730A3), lineHeight = 18.sp,
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+                            content.questions.forEachIndexed { i, (q, a) ->
+                                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFF8FAFC), border = BorderStroke(1.dp, Color(0xFFE2E8F0))) {
+                                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(
+                                            text = (if (i in content.keyQuestions) "⭐ " else "") + (if (CompetenceTestPdf.isOralQuestion(q)) "🗣️ " else "") + "${i + 1}) " + q,
+                                            fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = Color(0xFF0F172A)
+                                        )
+                                        Text(
+                                            text = (if (isFrench) "Réponse / critère : " else "الجواب أو معيار الإنجاز: ") + a,
+                                            fontSize = 12.sp, color = Color(0xFF2E7D32), lineHeight = 17.sp
+                                        )
+                                    }
+                                }
+                            }
+                            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFFF8E1), border = BorderStroke(1.dp, Color(0xFFFFB300))) {
+                                Text(
+                                    text = if (isFrench)
+                                        "Indicateur de maîtrise (proposition) : l'élève acquiert la compétence (+) s'il répond correctement à au moins 4 questions sur 5, dont les questions ⭐. Sinon (−). Reportez le résultat dans le cahier de suivi (page des élèves ← Évaluation des compétences)."
+                                    else
+                                        "مؤشر التمكن (مقترح): يمتلك التلميذ الكفاية (+) إذا أجاب صحيحًا عن 4 أسئلة من 5 على الأقل، بينها الأسئلة المميّزة بـ ⭐. وإلا (−). سجّل النتيجة في دفتر المتابعة: صفحة التلاميذ ← تقييم الكفايات.",
+                                    fontSize = 11.5.sp, lineHeight = 17.sp, color = Color(0xFF5D4037),
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+                            val sphT = lesson.id.removeSuffix("_synth").split("_").getOrNull(1).orEmpty()
+                            // الكفايات الشفوية بالكامل (فهم الشفوي والتعبير الشفوي بالفرنسية) لا ورقة كتابية لها؛ وفي غيرها تُحذف من الورقة أسئلة القراءة والتسميع الشفوية
+                            val isOralT = sphT in setOf("FR-CO", "FR-PO")
+                            if (!isOralT) {
+                            val ctxT = LocalContext.current
+                            val scopeT = rememberCoroutineScope()
+                            var busyT by remember(lesson.id) { mutableStateOf(false) }
+                            OutlinedButton(
+                                onClick = {
+                                    if (busyT) return@OutlinedButton
+                                    busyT = true
+                                    val discT = lesson.id.removeSuffix("_synth").split("_").getOrNull(0).orEmpty().let { if (it == "TIC") "ART" else it }
+                                    val label = try {
+                                        com.example.data.planning.LessonPreparationRepository.getCompetencyCatalog(ctxT, lesson.level).firstOrNull { it.code == discT }?.label
+                                    } catch (e: Exception) { null } ?: discT
+                                    val parts = label.split(" - ")
+                                    val subj = if (isFrench) (parts.getOrNull(1) ?: parts[0]) else parts[0]
+                                    val lvl = if (isFrench) "${lesson.level}AP" else "السنة ${lesson.level}"
+                                    val html = CompetenceTestPdf.html(ctxT, content, subj, lvl, isFrench)
+                                    scopeT.launch {
+                                        val bytes = com.example.ui.tahrirat.HtmlPdf.build(ctxT, html, "file:///android_asset/doc/")
+                                        busyT = false
+                                        if (bytes == null) {
+                                            android.widget.Toast.makeText(ctxT, "تعذر إنشاء ملف PDF، حاول مرة أخرى.", android.widget.Toast.LENGTH_LONG).show()
+                                        } else {
+                                            try { com.example.ui.tahrirat.HtmlPdf.share(ctxT, bytes, (if (isFrench) "Évaluation $subj compétence ${content.competenceNumber}.pdf" else "اختبار $subj تقويم الكفاية رقم ${content.competenceNumber}.pdf").replace(Regex("[\\\\/:*?\"<>|]"), " ")) } catch (e: Exception) {
+                                                android.widget.Toast.makeText(ctxT, "تعذرت مشاركة الملف.", android.widget.Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = !busyT,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(if (busyT) (if (isFrench) "Préparation..." else "جارٍ التجهيز...") else (if (isFrench) "🖨️ Feuille de test (PDF, A4)" else "🖨️ ورقة الاختبار للتلاميذ (PDF)")) }
+                            }
+                            val ctxG = LocalContext.current
+                            val idParts = lesson.id.removeSuffix("_synth").split("_")
+                            val discCode = idParts.getOrNull(0).orEmpty().let { if (it == "TIC") "ART" else it }
+                            val sphereCode = idParts.getOrNull(1).orEmpty()
+                            val kNum = content.competenceNumber.filter { it.isDigit() }
+                            val where = remember(lesson.id) {
+                                try {
+                                    val d = com.example.data.planning.LessonPreparationRepository.getCompetencyCatalog(ctxG, lesson.level).firstOrNull { it.code == discCode }
+                                    val sp = d?.spheres?.firstOrNull { it.code == sphereCode }
+                                    if (d != null && sp != null) "${d.label} ← ${sp.label} ← ك$kNum" else null
+                                } catch (e: Exception) { null }
+                            }
+                            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFE8F5E9), border = BorderStroke(1.dp, Color(0xFF66BB6A))) {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = (if (isFrench) "Où l'enregistrer dans le cahier de suivi : " else "مكان تسجيلها في دفتر المتابعة: ") + (where ?: ""),
+                                        fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1B5E20), lineHeight = 18.sp
+                                    )
+                                    var showLoc by remember(lesson.id) { mutableStateOf(false) }
+                                    Button(
+                                        onClick = { showLoc = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
+                                    ) { Text(if (isFrench) "📍 Voir l'emplacement dans le cahier" else "📍 أرني مكان الخانة في الدفتر") }
+                                    if (showLoc) {
+                                        FollowUpLocationDialog(
+                                            catalog = remember(lesson.level) {
+                                                try { com.example.data.planning.LessonPreparationRepository.getCompetencyCatalog(ctxG, lesson.level) } catch (e: Exception) { emptyList() }
+                                            },
+                                            discCode = discCode, sphereCode = sphereCode,
+                                            kNum = kNum.toIntOrNull() ?: 1, isFrench = isFrench,
+                                            onDismiss = { showLoc = false }
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = if (isFrench)
+                                    "Milieu de compétence : cette semaine sert uniquement à l'intégration (ni évaluation ni remédiation) ; elle n'est pas enregistrée dans le cahier de suivi."
+                                else
+                                    "هذا الأسبوع في وسط الكفاية: إدماج فقط، ولا تقويم ولا علاج، ولا يُسجَّل في دفتر المتابعة.",
+                                fontSize = 12.sp, lineHeight = 18.sp, color = Color(0xFF9A3412)
+                            )
+                        }
+                    }
+                    else -> {
+                        Text(if (isFrench) "Remédiation" else "العلاج لمن لم يمتلك", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = Color(0xFF0F172A))
+                        content.remediation.forEach { r ->
+                            Text("• $r", fontSize = 12.5.sp, lineHeight = 19.sp, color = Color(0xFF1E293B))
+                        }
+                        if (content.isEnd) {
+                            Text(
+                                text = if (isFrench) "Un élève noté (−) rejoint un groupe de soutien."
+                                else "من أخذ (−) يدخل مجموعة دعم في جدول الدعم.",
+                                fontSize = 11.5.sp, color = Color(0xFF475569)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = if (isFrench) "Proposition pédagogique d'appui, non officielle. Fondée sur le texte de la compétence et les titres du plan officiel."
+                    else "مقترح تربوي مساعد، وليس نصًا رسميًا. مبني على نص الكفاية وعناوين دروسها في التخطيط الرسمي.",
+                    fontSize = 10.sp, color = Color(0xFF94A3B8)
+                )
             }
         }
     }

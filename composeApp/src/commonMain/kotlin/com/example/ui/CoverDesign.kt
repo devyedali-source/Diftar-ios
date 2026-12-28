@@ -150,22 +150,30 @@ object CoverDesign {
     }
 
     /** يبني الغلاف كشريحة HTML تُدرج داخل <body> (مع أنماطها)، بحجم صفحة واحدة. */
-    fun body(context: Context, section: ClassSection, title: String, info: CoverInfo, design: Int, stampHtml: String = ""): String {
+    fun body(context: Context, section: ClassSection, title: String, info: CoverInfo, design: Int, stampHtml: String = "", french: Boolean = false): String {
+        val frN = if (french) DoubleSlips.frNames(context, section) else null
         val seal = HtmlReportHelper.getMauritanianSealImg(context)
             .replace("width: 76px; height: 76px", "width: 34mm; height: 34mm")
         val cls = HtmlReportHelper.getDisplayClassName(section)
-        val rows = """
+        val rows = if (frN != null) """
+            <div>DREN : ${v(frN.dren)}</div>
+            <div>IDEN : ${v(frN.iden)}</div>
+            <div>École : ${v(frN.school)}</div>
+            <div>Année scolaire : ${v(section.academicYear)}</div>
+            <div>Classe : ${v(cls)}</div>""" else """
             <div>الإدارة الجهوية للتربية: ${v(section.wilaya)}</div>
             <div>مفتشية مقاطعة: ${v(section.moughataa)}</div>
             <div>المدرسة: ${v(section.schoolName)}</div>
             <div>السنة الدراسية: ${v(section.academicYear)}</div>
             <div>القسم المسند: ${v(cls)}</div>"""
+        val hdrRep = if (french) "République Islamique<br>de Mauritanie<br>Ministère de l'Éducation<br>nationale et de la RSE" else "الجمهورية الإسلامية الموريتانية<br>وزارة التربية وإصلاح النظام التعليمي"
+        val slogan = if (french) "Honneur<br>Fraternité<br>Justice" else "شرف - إخاء - عدل"
         val me = """
             <div class="me">
               <div class="rows">
-                <div>اسم المعلم(ة): ${v(info.teacher)}</div>
-                <div>الدليل المالي: ${v(info.finance)}</div>
-                <div>رقم الهاتف: ${v(info.phone)}</div>
+                <div>${if (french) "Nom de l'enseignant(e) : " else "اسم المعلم(ة): "}${v(info.teacher)}</div>
+                <div>${if (french) "Code financier : " else "الدليل المالي: "}${v(info.finance)}</div>
+                <div>${if (french) "Téléphone : " else "رقم الهاتف: "}${v(info.phone)}</div>
               </div>
               ${photoHtml(info, 34, if (design == 1) GREEN else GOLD)}
               ${if (stampHtml.isBlank()) "" else "<div style=\"flex:0 0 auto\">$stampHtml</div>"}
@@ -174,9 +182,8 @@ object CoverDesign {
             """
             <div class="side">
               <div class="band"></div>
-              <div>$seal<div style="margin-top:3mm">الجمهورية الإسلامية الموريتانية</div><div>وزارة التربية وإصلاح النظام التعليمي</div></div>
-              <div style="display:flex;justify-content:center">${flagSvg(40)}</div>
-              <div>شرف - إخاء - عدالة</div>
+              <div>$seal<div style="margin-top:3mm">$hdrRep</div></div>
+              <div>$slogan</div>
               <div class="band"></div>
             </div>
             <div class="main">
@@ -188,22 +195,23 @@ object CoverDesign {
             """
             ${if (design == 2) "<div class=\"corner c1\"></div><div class=\"corner c2\"></div><div class=\"corner c3\"></div><div class=\"corner c4\"></div>" else ""}
             <div class="top">
-              <div class="tr">الجمهورية الإسلامية الموريتانية<br>وزارة التربية وإصلاح النظام التعليمي</div>
-              <div class="tc">${if (design == 0 || design == 1) "<div style=\"display:flex;align-items:center;justify-content:center;gap:5mm\">${flagSvg(24)}$seal${flagSvg(24)}</div>" else seal}</div>
-              <div class="tl">شرف - إخاء - عدالة</div>
+              <div class="tr">$hdrRep</div>
+              <div class="tc">$seal</div>
+              <div class="tl">$slogan</div>
             </div>
             <div class="school">$rows</div>
             <div style="text-align:center"><div class="ttl">$title</div></div>
             $me"""
         }
-        return "<style>${css(design)}</style><div class=\"cv\">$inner</div>"
+        val frCss = if (french) ".cv{direction:ltr !important}.cv .tr{text-align:left !important;font-size:9.5pt !important;line-height:1.4 !important;white-space:nowrap}.cv .tl{text-align:right !important;font-size:9.5pt !important;line-height:1.4 !important}.cv .tc{padding:0 2mm}.cv .school,.cv .me .rows{text-align:left !important;direction:ltr !important}" else ""
+        return "<style>${css(design)}$frCss</style><div class=\"cv\">$inner</div>"
     }
 
     /** صفحة كاملة للمعاينة داخل الواجهة. */
-    fun previewHtml(context: Context, section: ClassSection, title: String, info: CoverInfo, design: Int, stampHtml: String = ""): String =
+    fun previewHtml(context: Context, section: ClassSection, title: String, info: CoverInfo, design: Int, stampHtml: String = "", french: Boolean = false): String =
         "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=1062\">" +
             "<style>body{margin:0;width:${W_MM}mm;background:#fff}</style></head><body>" +
-            body(context, section, title, info, design, stampHtml).replace("page-break-after:always;break-after:page;", "") +
+            body(context, section, title, info, design, stampHtml, french).replace("page-break-after:always;break-after:page;", "") +
             "</body></html>"
 
     /** يدرج الغلاف في أول ملف HTML مُجمَّع (قبل أول صفحة). */

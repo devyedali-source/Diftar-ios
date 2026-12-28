@@ -1,0 +1,4 @@
+quran.txt: نص المصحف بالرسم العثماني (رواية حفص) من موسوعة القرآن الكريم QuranEnc، عبر الحزمة quran-json (CC-BY-SA 4.0).
+  لم يُغيَّر فيه حرف ولا حركة؛ فقط رُمِّزت علامات التنوين المتتابع بالرموز القياسية (U+08F0 و U+08F1 و U+08F2) ليعرضها الخط.
+fonts/amiri-quran.ttf: خط «أميري قرآن» Amiri Quran، رخصة SIL Open Font License 1.1 (The Amiri Project Authors).
+KaTeX: انظر KATEX_LICENSE (MIT).

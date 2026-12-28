@@ -257,7 +257,20 @@ private fun parseBoardBlocks(text: String): List<BoardBlock> {
             out.add(BoardBlock.Fig(t.removePrefix("[[fig:").removeSuffix("]]").trim()))
         } else if (t.startsWith("|")) {
             flushPara()
-            rows.add(t.trim('|').split('|').map { it.trim() })
+            // نُبقي الخانات الفارغة في آخر السطر (مثل أيام الرزنامة)، فلا يقصّها الفصل بين الأعمدة
+            val cells = t.removePrefix("|").removeSuffix("|").split('|').map { it.trim() }
+            // إذا اختلف عدد أعمدة السطر الجديد كثيراً عن الجدول الجاري فهو جدول آخر (لا يُدمجان في جدول مقطوع)
+            if (rows.isNotEmpty()) {
+                val cols = rows.maxOf { it.size }
+                val n = cells.size
+                val compatible = when {
+                    n == cols -> true
+                    n < cols -> (cols - n <= 1) || (cols % n == 0)
+                    else -> (n - cols <= 1) || (rows.size == 1 && n % cols == 0)
+                }
+                if (!compatible) flushRows()
+            }
+            rows.add(cells)
         } else {
             flushRows()
             para.append(line).append('\n')
@@ -304,20 +317,34 @@ private fun ChalkContent(text: String, modifier: Modifier) {
 @Composable
 private fun BoardTable(rows: List<List<String>>, size: Float) {
     val cols = rows.maxOf { it.size }
+    val layoutRows = remember(rows) { orderPositionalRows(rows) }
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).border(2.dp, ChalkWhite)) {
-        rows.forEach { r ->
+        rows.forEachIndexed { ri, r ->
+            val (cells, ltr) = layoutRows[ri]
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides (if (ltr) androidx.compose.ui.unit.LayoutDirection.Ltr else androidx.compose.ui.platform.LocalLayoutDirection.current)
+            ) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                for (i in 0 until cols) {
+                // السطر الأقل خانات من أوسع سطر في الجدول يمتد على الأعمدة بالتساوي (أو تمتد آخر خانة على الباقي)
+                // بدل ترك خانات فارغة تُظهر الجدول مقطوعاً وغير مترابط
+                val n = cells.size.coerceIn(1, cols)
+                for (i in 0 until n) {
+                    val span = when {
+                        n == cols -> 1
+                        cols % n == 0 -> cols / n
+                        i < n - 1 -> 1
+                        else -> cols - (n - 1)
+                    }
                     Box(
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(span.toFloat())
                             .fillMaxHeight()
                             .border(1.dp, ChalkWhite)
                             .padding(horizontal = 3.dp, vertical = 2.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = r.getOrElse(i) { "" },
+                            text = cells.getOrElse(i) { "" },
                             style = ChalkStyle,
                             fontSize = (size * 0.85f).sp,
                             lineHeight = (size * 1.3f).sp,
@@ -326,8 +353,69 @@ private fun BoardTable(rows: List<List<String>>, size: Float) {
                     }
                 }
             }
+            }
         }
     }
+}
+
+/** رتبة الخانة في جداول المراتب والوحدات (الأكبر رقم أكبر)؛ null إن لم تكن من هذه الجداول. العائلة تمنع خلط الأطوال بالكتل بالمراتب. */
+private fun positionalRank(raw: String, decimal: Boolean): Pair<String, Int>? {
+    var t = raw.trim().replace(Regex("[\\u064B-\\u065F\\u0640]"), "")
+    if (t.isEmpty()) return null
+    var suffix = ""
+    if (t.endsWith("²")) { suffix = "2"; t = t.removeSuffix("²") } else if (t.endsWith("³")) { suffix = "3"; t = t.removeSuffix("³") }
+    if (t.startsWith("ال") && t.length > 3) t = t.substring(2)
+    t = t.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ة', 'ه').replace('ى', 'ي').trim()
+    val len = mapOf("كلم" to 6, "كم" to 6, "هكم" to 5, "دكم" to 4, "م" to 3, "دسم" to 2, "سم" to 1, "مم" to 0)
+    len[t]?.let { return "L$suffix" to it }
+    val mass = mapOf("طن" to 12, "قنطار" to 11, "كلغ" to 10, "كغ" to 10, "هكغ" to 9, "دكغ" to 8, "غ" to 7, "دسغ" to 6, "سغ" to 5, "ملغ" to 4)
+    mass[t]?.let { return "M$suffix" to it }
+    val cap = mapOf("كل" to 6, "هكل" to 5, "دكل" to 4, "ل" to 3, "دسل" to 2, "سل" to 1, "مل" to 0)
+    cap[t]?.let { return "C$suffix" to it }
+    if (decimal) {
+        return when {
+            t.startsWith("احاد") || t.startsWith("وحدات") -> "D" to 4
+            t.contains("اعشار") || t.startsWith("عشر") -> "D" to 3
+            t.contains("ماي") || t.contains("مائ") || t.contains("مئ") -> "D" to 2
+            t.contains("الف") -> "D" to 1
+            else -> null
+        }
+    }
+    return when {
+        t.startsWith("ملايين") -> "P" to 6
+        t == "الاف" || t == "الوف" || t == "الف" -> "P" to 3
+        t == "مئات" -> "P" to 2
+        t == "عشرات" -> "P" to 1
+        t.startsWith("احاد") || t.startsWith("وحدات") -> "P" to 0
+        else -> null
+    }
+}
+
+/**
+ * جداول المراتب والوحدات يجب أن تُعرض الأكبر يسارًا (كترتيب خانات الأرقام) مهما كان ترتيبها في البيانات،
+ * وإلا انعكست خانات العدد عند التحويل. تُطبَّق صيغة الصف الأول المطابق على كل صفوف الجدول ذات عدد الخانات نفسه.
+ * يعيد لكل صف: (الخانات بعد الترتيب، هل يُعرض من اليسار).
+ */
+private fun orderPositionalRows(rows: List<List<String>>): List<Pair<List<String>, Boolean>> {
+    val identity = rows.map { it to false }
+    for (hdr in rows) {
+        val decimal = hdr.any { positionalRank(it, false) == null && positionalRank(it, true)?.first == "D" && (it.contains("عشار") || it.contains("جزاء")) }
+        val ranks = hdr.map { positionalRank(it, decimal) }
+        val ranked = ranks.filterNotNull()
+        if (ranked.size < 3) continue
+        val fam = ranked.first().first
+        if (ranked.any { it.first != fam }) continue
+        if (ranked.map { it.second }.distinct().size != ranked.size) continue
+        val labelIdx = ranks.indexOfFirst { it == null }
+        val unranked = ranks.count { it == null }
+        if (unranked > 1 || (unranked == 1 && labelIdx != 0)) continue
+        val posIdx = hdr.indices.filter { ranks[it] != null }.sortedByDescending { ranks[it]!!.second }
+        val perm = posIdx + (if (unranked == 1) listOf(0) else emptyList())
+        return rows.map { r ->
+            if (r.size == hdr.size) perm.map { r[it] } to true else r to false
+        }
+    }
+    return identity
 }
 
 @Composable

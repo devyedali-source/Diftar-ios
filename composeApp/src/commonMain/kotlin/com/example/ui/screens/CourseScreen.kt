@@ -29,7 +29,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -101,21 +100,18 @@ private fun CourseBackLink(text: String, onClick: () -> Unit) {
 fun CourseScreen() {
     val context = LocalContext.current
 
-    // Screen Security Enforcer (FLAG_SECURE) to prevent screenshotting, recording, and recent app previews (Bypassed temporarily until Sep 30, 2026)
+    // Screen Security Enforcer (FLAG_SECURE) to prevent screenshotting, recording, and recent app previews
     androidx.compose.runtime.DisposableEffect(Unit) {
         val activity = context as? android.app.Activity
-        val calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = com.example.data.security.TrustedClock.now() }
-        val isBeforeOct2026 = calendar.get(java.util.Calendar.YEAR) < 2026 ||
-            (calendar.get(java.util.Calendar.YEAR) == 2026 && calendar.get(java.util.Calendar.MONTH) < java.util.Calendar.OCTOBER)
 
         // مدير الأقسام وحده مسموح له بلقطات الشاشة وتسجيلها؛ باقي المستخدمين يبقون محميين
-        val secureEnabled = !isBeforeOct2026 && !com.example.data.security.ScreenSecurity.isCaptureAllowedForCurrentUser()
+        val secureEnabled = !com.example.data.security.ScreenSecurity.isCaptureAllowedForCurrentUser()
         if (secureEnabled) {
-            activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            com.example.data.security.ScreenSecurity.acquire(activity)
         }
         onDispose {
             if (secureEnabled) {
-                activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                com.example.data.security.ScreenSecurity.release(activity)
             }
         }
     }
@@ -1336,6 +1332,8 @@ private fun CourseSubscriptionDialog(
         CourseSubscriptionStore.getLastRequestId(context, spec.id)
     }
     val requestId = newRequestId
+    var sendingCourseRequest by remember { mutableStateOf(false) }
+    var courseSendError by remember { mutableStateOf<String?>(null) }
     var watchedRequestId by remember(spec.id) {
         mutableStateOf(if (savedRequestId.isNotBlank()) savedRequestId else newRequestId)
     }
@@ -1412,6 +1410,30 @@ private fun CourseSubscriptionDialog(
         "رابط طلب التفعيل:\n" +
         activationLink
 
+    var courseViaWhatsApp by remember { mutableStateOf(false) }
+    if (PayConfig.newMethodVisible() && !courseViaWhatsApp) {
+        ActivationPaymentDialog(
+            course = CoursePay(
+                requestId = requestId,
+                specId = spec.id,
+                specTitle = spec.title,
+                days = CourseSubscriptionStore.SUBSCRIPTION_DAYS,
+                amount = CourseSubscriptionStore.SUBSCRIPTION_PRICE.filter { it.isDigit() }.toIntOrNull() ?: 200,
+                onSent = {
+                    CourseSubscriptionStore.saveLastRequestId(context, spec.id, requestId)
+                    watchedRequestId = requestId
+                }
+            ),
+            email = email,
+            classes = emptyList(),
+            initialClassId = 0L,
+            targetTermId = 2,
+            isFinalTermOnly = false,
+            onWhatsApp = { courseViaWhatsApp = true },
+            onDismiss = { onDismiss() }
+        )
+        return
+    }
     AlertDialog(
         onDismissRequest = { onDismiss() },
         title = {
@@ -1477,56 +1499,55 @@ private fun CourseSubscriptionDialog(
                     color = CourseWarnColor
                 )
                 Spacer(modifier = Modifier.height(8.dp))
+                BiText(ar = uiT("بالضغط على الزرّ يُفتح الواتساب برسالة جاهزة إلى مدير الأقسام."), fr = BiFr.of("بالضغط على الزرّ يُفتح الواتساب برسالة جاهزة إلى مدير الأقسام."), fontSize = 12.sp, color = CourseMutedColor)
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = uiT("بالضغط على الزرّ يُفتح الواتساب برسالة جاهزة إلى مدير الأقسام."),
+                    text = "📶 بعد التسجيل في الدورة لا تحتاج إلى انترنت: يمكنك المذاكرة والتدرّب بدونه، حتى في البوادي والأرياف.",
                     fontSize = 12.sp,
-                    color = CourseMutedColor
+                    fontWeight = FontWeight.Bold,
+                    color = CourseOkColor
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                com.example.ui.utils.ActivationSendStatus(sending = sendingCourseRequest, error = courseSendError)
             }
         },
         confirmButton = {
             TextButton(
+                enabled = !sendingCourseRequest,
                 onClick = {
-                    try {
-                        val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
-                        val requestDoc = mapOf(
-                            "requestId" to requestId,
-                            "userId" to currentUidForRequest,
-                            "email" to email,
-                            "specId" to spec.id,
-                            "specTitle" to spec.title,
-                            "days" to CourseSubscriptionStore.SUBSCRIPTION_DAYS,
-                            "status" to "pending",
-                            "createdAt" to System.currentTimeMillis()
-                        )
-                        db.collection("course_activation_requests")
-                            .document(requestId)
-                            .set(requestDoc)
-                        CourseSubscriptionStore.saveLastRequestId(context, spec.id, requestId)
-                        watchedRequestId = requestId
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-
-                    try {
-                        val encodedMessage = android.net.Uri.encode(messageText)
-                        val url = "https://api.whatsapp.com/send?phone=22237786585&text=$encodedMessage"
-                        val intent = android.content.Intent(
-                            android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse(url)
-                        )
-                        context.startActivity(intent)
-                    } catch (e: Exception) {
-                        android.widget.Toast.makeText(
-                            context,
-                            "لم نتمكن من فتح الواتساب، يرجى التأكد من توفر التطبيق على جهازك.",
-                            android.widget.Toast.LENGTH_LONG
-                        ).show()
-                    }
-                    onDismiss()
+                    val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                    val requestDoc = mapOf(
+                        "requestId" to requestId,
+                        "userId" to currentUidForRequest,
+                        "email" to email,
+                        "specId" to spec.id,
+                        "specTitle" to spec.title,
+                        "days" to CourseSubscriptionStore.SUBSCRIPTION_DAYS,
+                        "status" to "pending",
+                        "createdAt" to System.currentTimeMillis()
+                    )
+                    com.example.ui.utils.ActivationRequestSender.send(
+                        context = context,
+                        docRef = db.collection("course_activation_requests").document(requestId),
+                        data = requestDoc,
+                        onSending = { sendingCourseRequest = it; if (it) courseSendError = null },
+                        onSuccess = {
+                            CourseSubscriptionStore.saveLastRequestId(context, spec.id, requestId)
+                            watchedRequestId = requestId
+                            try {
+                                val encodedMessage = android.net.Uri.encode(messageText)
+                                val url = "https://api.whatsapp.com/send?phone=22237786585&text=$encodedMessage"
+                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                            } catch (e: Exception) {
+                                android.widget.Toast.makeText(context, com.example.ui.utils.uiT("تم إرسال الطلب، لكن لم نتمكن من فتح الواتساب. تأكد من توفر التطبيق على جهازك."), android.widget.Toast.LENGTH_LONG).show()
+                            }
+                            onDismiss()
+                        },
+                        onFail = { msg -> courseSendError = msg; android.widget.Toast.makeText(context, com.example.ui.utils.uiT(msg), android.widget.Toast.LENGTH_LONG).show() }
+                    )
                 }
             ) {
-                Text(text = uiT("إرسال طلب التفعيل"), fontWeight = FontWeight.Black)
+                BiTextA(ar = uiT(if (sendingCourseRequest) "جاري إرسال الطلب..." else "إرسال طلب التفعيل"), fr = BiFr.of(if (sendingCourseRequest) "جاري إرسال الطلب..." else "إرسال طلب التفعيل"), fontWeight = FontWeight.Black)
             }
         },
         dismissButton = {

@@ -44,6 +44,35 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** ترجمة فرنسية غير رسمية للمواد (ملف assets/school_legislation_fr.json.gz). */
+class LegislationFr(
+    val articles: Map<String, String>,
+    val sections: Map<String, String>,
+    val docs: Map<String, String>
+) {
+    fun label(a: LegislationArticle): String = if (a.articleNumber == 1) "Article 1er" else "Article ${a.articleNumber}"
+    fun doc(ar: String?): String? = ar?.let { docs[it] ?: BiFr.of(it) }
+}
+
+fun loadLegislationFr(context: Context): LegislationFr? = try {
+    // أدوات البناء قد تفكّ ضغط .gz وتحذف لاحقتها داخل APK، فنجرّب الاسمين
+    val text = try {
+        context.assets.open("school_legislation_fr.json.gz").use { base ->
+            java.util.zip.GZIPInputStream(base).use { gz -> gz.readBytes().toString(Charsets.UTF_8) }
+        }
+    } catch (e: Exception) {
+        context.assets.open("school_legislation_fr.json").use { it.readBytes().toString(Charsets.UTF_8) }
+    }
+    val root = JSONObject(text)
+    fun map(name: String): Map<String, String> {
+        val o = root.getJSONObject(name)
+        val m = HashMap<String, String>()
+        o.keys().forEach { k -> m[k] = o.getString(k) }
+        return m
+    }
+    LegislationFr(map("articles"), map("sections"), map("docs"))
+} catch (e: Exception) { null }
+
 data class LegislationArticle(
     val id: String,
     val documentId: String,
@@ -424,6 +453,13 @@ fun SchoolLegislationScreen(
                                     if (!article.decreeDate.isNullOrBlank()) {
                                         appendLine("تاريخ المرسوم: ${article.decreeDate}")
                                     }
+                                    val frTxt = legFr?.articles?.get(article.id)
+                                    if (BiFr.enabled && frTxt != null) {
+                                        appendLine()
+                                        appendLine("${legFr?.label(article)} — ${legFr?.doc(article.documentTitle) ?: ""}")
+                                        appendLine(legFr?.sections?.get(article.section) ?: "")
+                                        appendLine(frTxt)
+                                    }
                                     appendLine("تمت المشاركة من تطبيق «دفتر المعلم» للتعليم الأساسي")
                                 }
 
@@ -541,15 +577,17 @@ fun ArticleCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             // Article Content (Truncated or Full text depending on isExpanded)
+            // وضع الفرنسية: نص المادة بالفرنسية وحده (لمن لا يقرأ العربية)
+            val frText = if (BiFr.enabled) legFr?.articles?.get(article.id) else null
             if (!isExpanded) {
                 Text(
-                    text = article.articleText,
+                    text = frText ?: article.articleText,
                     fontSize = 12.sp,
                     color = BentoPrimaryDesc,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     lineHeight = 18.sp,
-                    textAlign = TextAlign.Justify
+                    textAlign = if (frText != null) TextAlign.Left else TextAlign.Justify
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
@@ -566,12 +604,13 @@ fun ArticleCard(
                 }
             } else {
                 Text(
-                    text = article.articleText,
+                    text = frText ?: article.articleText,
                     fontSize = 13.sp,
                     color = BentoText,
                     lineHeight = 22.sp,
                     fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Justify
+                    textAlign = if (frText != null) TextAlign.Left else TextAlign.Justify,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 HorizontalDivider(
@@ -636,7 +675,7 @@ fun ArticleCard(
                         onClick = { onToggleExpand() },
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(32.dp),
+                        modifier = Modifier.heightIn(min = 32.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = BentoPrimary),
                         border = BorderStroke(1.dp, BentoPrimary.copy(alpha = 0.5f))
                     ) {
@@ -649,7 +688,7 @@ fun ArticleCard(
                         onClick = { onShare() },
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(32.dp),
+                        modifier = Modifier.heightIn(min = 32.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = BentoPrimary,
                             contentColor = Color.White

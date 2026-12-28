@@ -83,7 +83,9 @@ object LessonProposalRepository {
      * Generates a comprehensive, authentic pedagogical lesson proposal for any lesson across Levels 1-5,
      * taking into account multi-week progression, subject-specific methodologies, and exact time budgeting.
      */
-    fun getProposalForLesson(lesson: AnnualLessonItem, selectedWeek: Int = lesson.week): LessonProposalData {
+    fun getProposalForLesson(lessonIn: AnnualLessonItem, selectedWeek: Int = lessonIn.week): LessonProposalData {
+        // مادة الفرنسية قد تصل باسمها العربي (اللغة الفرنسية) دون علامة isFrench، فيجب أن يبقى التحضير كله بالفرنسية
+        val lesson = if (!lessonIn.isFrench && (lessonIn.subject.contains("فرنس") || lessonIn.subject.contains("français", ignoreCase = true))) lessonIn.copy(isFrench = true) else lessonIn
         val custom = getCustomSampleLessonProposal(lesson, selectedWeek)
         if (custom != null) return custom
 
@@ -535,6 +537,31 @@ object LessonProposalRepository {
         val skills = lesson.skills.ifBlank { "الفهم والتحليل والتطبيق" }
         val totalSpan = (lesson.weekEnd - lesson.week + 1).coerceAtLeast(1)
         val wIndex = (selectedWeek - lesson.week).coerceIn(0, totalSpan - 1)
+
+        // 0. محطات الإدماج والتقويم والعلاج في مادة الفرنسية: تحضير كامل بالفرنسية
+        if ((lesson.isFrench || sub.contains("français")) &&
+            Regex("int[ée]gration|[ée]valuation|rem[ée]diation|diagnostic", RegexOption.IGNORE_CASE).containsMatchIn(topic)) {
+            return listOf(
+                LessonProcedureStep(
+                    phaseName = "1. Présentation (mise en route et consignes)",
+                    teacherActivity = "Rappeler rapidement les savoirs et notions visés par l'évaluation et la remédiation ($topic), distribuer les fiches d'activités et expliquer les critères de réussite.",
+                    studentActivity = "Écoute les consignes avec attention et se prépare à réaliser la situation d'évaluation et de remédiation avec concentration.",
+                    durationText = "5 min"
+                ),
+                LessonProcedureStep(
+                    phaseName = "2. Développement (réalisation individuelle et remédiation différenciée)",
+                    teacherActivity = "Suivre le travail individuel des élèves, repérer les difficultés et les erreurs fréquentes, et donner des indications de remédiation adaptées aux élèves en difficulté sans fournir directement la réponse.",
+                    studentActivity = "Réalise individuellement la situation d'évaluation, s'aide des indications pour corriger ses erreurs et surmonter ses difficultés.",
+                    durationText = "25 min"
+                ),
+                LessonProcedureStep(
+                    phaseName = "3. Application (correction interactive et bilan)",
+                    teacherActivity = "Conduire la correction collective et interactive au tableau, noter les remarques individuelles, consolider les notions retravaillées et fixer les acquis.",
+                    studentActivity = "Participe à la correction collective, s'auto-corrige sur son cahier et note ce qu'il a appris.",
+                    durationText = "15 min"
+                )
+            )
+        }
 
         // 1. Integration / Remediation / Diagnostic stations
         if (topic.contains("إدماج") || topic.contains("تقويم") || topic.contains("علاج") || topic.contains("تشخيص")) {
@@ -1321,7 +1348,7 @@ object LessonProposalRepository {
             in 14..26 -> 2
             else -> 3
         }
-        val isFrench = lesson.isFrench || subject.contains("français", ignoreCase = true)
+        val isFrench = lesson.isFrench || subject.contains("français", ignoreCase = true) || subject.contains("فرنس")
 
         val integrationList = generateIntegrationProposals(lesson, selectedWeek, term, isFrench)
         val assessmentList = generateAssessmentProposals(lesson, selectedWeek, term, isFrench)

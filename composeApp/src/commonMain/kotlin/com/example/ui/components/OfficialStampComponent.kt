@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import com.example.ui.screens.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.example.data.models.ClassSection
@@ -608,6 +610,8 @@ fun OfficialStampSettingsSection(
                             )
                         }
 
+                        SignaturePicker(viewModel = viewModel, name = teacherName)
+
                         // Toggle visibility in reports
                         Row(
                             modifier = Modifier
@@ -723,6 +727,8 @@ fun OfficialStampSettingsSection(
                                 shape = "rectangle"
                             )
                         }
+
+                        SignaturePicker(viewModel = viewModel, name = inputTeacherName)
 
                         // Checkbox for reports
                         Row(
@@ -1064,4 +1070,78 @@ fun OfficialStampSettingsSection(
             }
         }
     }
+}
+
+
+/** اختيار توقيع خطي (21 توقيعًا عربيًا) للاسم المكتوب؛ يظهر أسفل الطابع في اللوائح والدفاتر. */
+@Composable
+fun SignaturePicker(viewModel: TeacherViewModel, name: String) {
+    val context = LocalContext.current
+    val selected by viewModel.teacherSignatureStyle.collectAsState()
+    val shown = name.trim().ifBlank { "اسمك هنا" }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFFF8FAFC))
+            .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("✍️ التوقيع (اختياري)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.DarkGray)
+        Text(
+            "اختر التوقيع المناسب لاسمك؛ يظهر أسفل الطابع في اللوائح والدفاتر عندما يكون الطابع مفعّلًا.",
+            fontSize = 11.sp, color = Color.Gray
+        )
+        val ids = (0..com.example.ui.signature.SignatureStyles.COUNT).toList()
+        ids.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                row.forEach { id ->
+                    val on = selected == id
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 56.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (on) StampInkBlueLight else Color.White)
+                            .border(if (on) 2.dp else 1.dp, if (on) StampInkBlue else Color(0xFFE2E8F0), RoundedCornerShape(10.dp))
+                            .clickable { viewModel.setTeacherSignatureStyle(id) }
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (id == 0) {
+                            Text("بدون توقيع", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.DarkGray, textAlign = TextAlign.Center)
+                        } else {
+                            val bmp = remember(id, shown) { com.example.ui.signature.SignatureStyles.bitmap(context, shown, id, 1.5f) }
+                            if (bmp != null) {
+                                androidx.compose.foundation.Image(
+                                    bitmap = bmp.asImageBitmap(), contentDescription = null,
+                                    modifier = Modifier.fillMaxWidth().height(60.dp),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                                )
+                            }
+                        }
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** التوقيع الخطي أسفل طابع المعلم (للشاشات)؛ لا يظهر إذا اختار المعلم «بدون توقيع». */
+@Composable
+fun TeacherSignatureUnderStamp(name: String, widthDp: Float) {
+    val context = LocalContext.current
+    val id = remember {
+        context.getSharedPreferences("teacher_settings_prefs", android.content.Context.MODE_PRIVATE)
+            .getInt("signature_style_teacher", com.example.ui.signature.SignatureStyles.DEFAULT)
+    }
+    if (id <= 0 || name.isBlank()) return
+    val bmp = remember(id, name) { com.example.ui.signature.SignatureStyles.bitmap(context, name.trim(), id, 2f) } ?: return
+    androidx.compose.foundation.Image(
+        bitmap = bmp.asImageBitmap(), contentDescription = null,
+        modifier = Modifier.width((widthDp * 0.85f).dp),
+        contentScale = androidx.compose.ui.layout.ContentScale.FillWidth
+    )
 }

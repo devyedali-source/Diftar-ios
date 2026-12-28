@@ -45,7 +45,11 @@ data class StudentPerformance(
     val student: Student,
     val averageScore: Double,
     val rank: Int,
-    val gradesMap: Map<Long, Double> // subjectId to score
+    val gradesMap: Map<Long, Double>, // subjectId to score
+    /** مواد غاب عنها التلميذ بمبرر في هذا الفصل (تُستثنى من المعدل والمجموع) */
+    val justifiedSubjectIds: Set<Long> = emptySet(),
+    /** غائب بمبرر عن كل مواد الفصل: لا معدل له في هذا الفصل */
+    val termFullyAbsent: Boolean = false
 )
 
 // Data structures representing results entry registration progress
@@ -101,17 +105,22 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
     /** زر «Traduire» */
     fun setBilingual(enabled: Boolean) {
         com.example.ui.utils.BiFr.enabled = enabled
+        com.example.ui.utils.AppLocalization.lang = if (enabled) "fr" else "ar"
         prefs.edit().putBoolean("bilingual_enabled", enabled).apply()
     }
 
     init {
         com.example.ui.utils.BiFr.enabled = prefs.getBoolean("bilingual_enabled", false)
+        com.example.ui.utils.AppLocalization.lang = if (com.example.ui.utils.BiFr.enabled) "fr" else "ar"
     }
 
     private var currentRepository: TeacherRepository? = null
 
     private val activeDatabase: TeacherDatabase
         get() = TeacherDatabase.getDatabase(getApplication(), _currentUser.value?.uid)
+
+    /** قاعدة «تحريراتي» للمستخدم الحالي */
+    fun tahriratDao() = activeDatabase.tahriratDao()
 
     private val repository: TeacherRepository
         get() {
@@ -379,6 +388,9 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         attemptBackup(attempt = 1)
     }
 
+    /** قراءة فورية لحالة تفعيل الأقسام من الخادم (عند فتح التطبيق وبعد تفعيل الطلبات). */
+    fun refreshActivationFromServer() { viewModelScope.launch { try { syncActivationStatesFromServer() } catch (_: Throwable) {} } }
+
     private suspend fun syncActivationStatesFromServer() {
         try {
             val uid = _currentUser.value?.uid ?: return
@@ -551,6 +563,9 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
     val attendance: StateFlow<List<com.example.data.models.AttendanceRecord>> = _attendance.asStateFlow()
+
+    private val _absences = MutableStateFlow<List<com.example.data.models.GradeAbsence>>(emptyList())
+    val absences: StateFlow<List<com.example.data.models.GradeAbsence>> = _absences.asStateFlow()
 
     private val _competencies = MutableStateFlow<List<com.example.data.models.CompetencyEntry>>(emptyList())
     val competencies: StateFlow<List<com.example.data.models.CompetencyEntry>> = _competencies.asStateFlow()
@@ -744,6 +759,15 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
     )
     val teacherStampRole = _teacherStampRole.asStateFlow()
 
+    // التوقيع الخطي تحت الطابع (0 = بدون)
+    private val _teacherSignatureStyle = MutableStateFlow(prefs.getInt("signature_style_teacher", com.example.ui.signature.SignatureStyles.DEFAULT))
+    val teacherSignatureStyle = _teacherSignatureStyle.asStateFlow()
+
+    fun setTeacherSignatureStyle(id: Int) {
+        _teacherSignatureStyle.value = id
+        prefs.edit().putInt("signature_style_teacher", id).apply()
+    }
+
     private val _showTeacherStampInReports = MutableStateFlow(prefs.getBoolean("stamp_teacher_show_in_reports", false))
     val showTeacherStampInReports = _showTeacherStampInReports.asStateFlow()
 
@@ -864,7 +888,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
             }
             launch {
                 activeRepo.allSubjects.collect { list ->
-                    _subjects.value = list.filter { it.id !in deletedGlobalSubjectIds.value }
+                    _subjects.value = list.filter { it.id !in deletedGlobalSubjectIds.value && it.id !in SCIENCE_NOT_GRADED_IDS }
                 }
             }
             launch {
@@ -875,6 +899,11 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
             launch {
                 activeRepo.allGrades.collect { list ->
                     _grades.value = list
+                }
+            }
+            launch {
+                activeRepo.allAbsences.collect { list ->
+                    _absences.value = list
                 }
             }
             launch {
@@ -907,6 +936,32 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * السنتان الأولى والثانية: العلوم تُدرَّس ولا تُمتحَن، فلا تظهر في الدرجات ولا الكشوف ولا المعدل.
+     * صفوفها تبقى محفوظة في قاعدة البيانات (لا يُحذف شيء) وتُخفى هنا فقط.
+     */
+    private val SCIENCE_NOT_GRADED_IDS = setOf(106L, 207L)
+
+    // نقاط التربية المدنية والفنية في السنتين الأولى والثانية صارت 15 في الإعداد الافتراضي (المجموع 200).
+    // كل قسم له تعديلات مواد خاصة به (من «تعديل مواد القسم») يبقى بإعداداته كما هي ولا يُرفع له شيء.
+
+    /**
+     * نظام التقييم والملاحظات الجديد لكل من يحدّث التطبيق: تُحذف مرة واحدة حدود ونصوص الملاحظات القديمة المحفوظة لكل قسم،
+     * فتعود الحدود الافتراضية حسب المستوى (السنة الأولى 5، الثانية 8، البقية 9) حتى يعدّلها المعلم من إعدادات القسم.
+     */
+    private fun resetLegacyBoundsAndRemarks() {
+        try {
+            val key = "bounds_reset_v2"
+            if (prefs.getBoolean(key, false)) return
+            val rx = Regex("^\\d+_(((fail|pass|acceptable|good|very_good)_bound)|(remark_(fail|pass|acceptable|good|very_good|excellent)))$")
+            val ed = prefs.edit()
+            prefs.all.keys.filter { rx.matches(it) }.forEach { ed.remove(it) }
+            ed.putBoolean(key, true).apply()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
     private fun seedDefaultSubjects(repo: TeacherRepository) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
@@ -915,8 +970,8 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                     Subject(id = 101L, name = "التربية الإسلامية - Education Islamique", level = 1, maxPoints = 40),
                     Subject(id = 102L, name = "اللغة العربية - Langue arabe", level = 1, maxPoints = 80),
                     Subject(id = 103L, name = "الرياضيات - Mathématiques", level = 1, maxPoints = 40),
-                    Subject(id = 104L, name = "التربية المدنية - Education Civique", level = 1, maxPoints = 10),
-                    Subject(id = 105L, name = "التربية الفنية - Education Technique", level = 1, maxPoints = 10),
+                    Subject(id = 104L, name = "التربية المدنية - Education Civique", level = 1, maxPoints = 15),
+                    Subject(id = 105L, name = "التربية الفنية - Education Technique", level = 1, maxPoints = 15),
                     Subject(id = 106L, name = "العلوم الطبيعية - Sciences Naturelles", level = 1, maxPoints = 10),
                     Subject(id = 107L, name = "الرياضة البدنية - Education Sportive", level = 1, maxPoints = 10),
 
@@ -924,9 +979,9 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                     Subject(id = 201L, name = "التربية الإسلامية - Education Islamique", level = 2, maxPoints = 30),
                     Subject(id = 202L, name = "اللغة العربية - Langue arabe", level = 2, maxPoints = 50),
                     Subject(id = 203L, name = "الرياضيات - Mathématiques", level = 2, maxPoints = 40),
-                    Subject(id = 204L, name = "التربية المدنية - Education Civique", level = 2, maxPoints = 10),
-                    Subject(id = 205L, name = "التربية الفنية - Education Technique", level = 2, maxPoints = 10),
-                    Subject(id = 206L, name = "الفرنسية - Français", level = 2, maxPoints = 40),
+                    Subject(id = 204L, name = "التربية المدنية - Education Civique", level = 2, maxPoints = 15),
+                    Subject(id = 205L, name = "التربية الفنية - Education Technique", level = 2, maxPoints = 15),
+                    Subject(id = 206L, name = "Français", level = 2, maxPoints = 40),
                     Subject(id = 207L, name = "العلوم الطبيعية - Sciences Naturelles", level = 2, maxPoints = 10),
                     Subject(id = 208L, name = "الرياضة البدنية - Education Sportive", level = 2, maxPoints = 10),
 
@@ -936,7 +991,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                     Subject(id = 303L, name = "الرياضيات - Mathématiques", level = 3, maxPoints = 40),
                     Subject(id = 304L, name = "التربية المدنية - Education Civique", level = 3, maxPoints = 10),
                     Subject(id = 305L, name = "التربية الفنية - Education Technique", level = 3, maxPoints = 10),
-                    Subject(id = 306L, name = "الفرنسية - Français", level = 3, maxPoints = 30),
+                    Subject(id = 306L, name = "Français", level = 3, maxPoints = 30),
                     Subject(id = 307L, name = "التاريخ والجغرافيا - Histoire Géographie", level = 3, maxPoints = 10),
                     Subject(id = 308L, name = "العلوم الطبيعية - Sciences Naturelles", level = 3, maxPoints = 10),
                     Subject(id = 309L, name = "الرياضة البدنية - Education Sportive", level = 3, maxPoints = 10),
@@ -947,7 +1002,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                     Subject(id = 403L, name = "الرياضيات - Mathématiques", level = 4, maxPoints = 40),
                     Subject(id = 404L, name = "التربية المدنية - Education Civique", level = 4, maxPoints = 10),
                     Subject(id = 405L, name = "التربية الفنية - Education Technique", level = 4, maxPoints = 10),
-                    Subject(id = 406L, name = "الفرنسية - Français", level = 4, maxPoints = 30),
+                    Subject(id = 406L, name = "Français", level = 4, maxPoints = 30),
                     Subject(id = 407L, name = "التاريخ والجغرافيا - Histoire Géographie", level = 4, maxPoints = 10),
                     Subject(id = 408L, name = "العلوم الطبيعية - Sciences Naturelles", level = 4, maxPoints = 10),
                     Subject(id = 409L, name = "الرياضة البدنية - Education Sportive", level = 4, maxPoints = 10),
@@ -958,7 +1013,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                     Subject(id = 503L, name = "الرياضيات - Mathématiques", level = 5, maxPoints = 40),
                     Subject(id = 504L, name = "التربية المدنية - Education Civique", level = 5, maxPoints = 10),
                     Subject(id = 505L, name = "التربية الفنية - Education Technique", level = 5, maxPoints = 10),
-                    Subject(id = 506L, name = "الفرنسية - Français", level = 5, maxPoints = 30),
+                    Subject(id = 506L, name = "Français", level = 5, maxPoints = 30),
                     Subject(id = 507L, name = "التاريخ والجغرافيا - Histoire Géographie", level = 5, maxPoints = 10),
                     Subject(id = 508L, name = "العلوم الطبيعية - Sciences Naturelles", level = 5, maxPoints = 10),
                     Subject(id = 509L, name = "الرياضة البدنية - Education Sportive", level = 5, maxPoints = 10),
@@ -969,11 +1024,13 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                     Subject(id = 603L, name = "الرياضيات - Mathématiques", level = 6, maxPoints = 40),
                     Subject(id = 604L, name = "التربية المدنية - Education Civique", level = 6, maxPoints = 10),
                     Subject(id = 605L, name = "التربية الفنية - Education Technique", level = 6, maxPoints = 10),
-                    Subject(id = 606L, name = "الفرنسية - Français", level = 6, maxPoints = 30),
+                    Subject(id = 606L, name = "Français", level = 6, maxPoints = 30),
                     Subject(id = 607L, name = "التاريخ والجغرافيا - Histoire Géographie", level = 6, maxPoints = 10),
                     Subject(id = 608L, name = "العلوم الطبيعية - Sciences Naturelles", level = 6, maxPoints = 10),
                     Subject(id = 609L, name = "الرياضة البدنية - Education Sportive", level = 6, maxPoints = 10)
                 )
+
+                resetLegacyBoundsAndRemarks()
 
                 val validDefaultIds = defaultSubjectsList.map { it.id }.toSet()
                 val existingSubjects = repo.allSubjects.first()
@@ -1331,7 +1388,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                                                     repository.insertLocalNotification(
                                                         com.example.data.models.LocalNotification(
                                                             title = "تم تفعيل الفصل ✅",
-                                                            message = "تم تفعيل الفصل الثاني للقسم: ${localClass.name}",
+                                                            message = "تم تفعيل الفصل الثاني للقسم: ${localClass.name}. لتظهر لك الخدمة مفتوحة: افتح صفحة النتائج واختر الفصل وأنت متصل بالإنترنت حتى يختفي القفل.",
                                                             createdAt = System.currentTimeMillis(),
                                                             isRead = false,
                                                             classId = classId
@@ -1342,7 +1399,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                                                     repository.insertLocalNotification(
                                                         com.example.data.models.LocalNotification(
                                                             title = "تم تفعيل الفصل ✅",
-                                                            message = "تم تفعيل الفصل الثالث للقسم: ${localClass.name}",
+                                                            message = "تم تفعيل الفصل الثالث للقسم: ${localClass.name}. لتظهر لك الخدمة مفتوحة: افتح صفحة النتائج واختر الفصل وأنت متصل بالإنترنت حتى يختفي القفل.",
                                                             createdAt = System.currentTimeMillis(),
                                                             isRead = false,
                                                             classId = classId
@@ -1353,7 +1410,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                                                     repository.insertLocalNotification(
                                                         com.example.data.models.LocalNotification(
                                                             title = "تم تفعيل الفصل ✅",
-                                                            message = "تم تفعيل الفصل الأخير للقسم: ${localClass.name}",
+                                                            message = "تم تفعيل الفصل الأخير للقسم: ${localClass.name}. لتظهر لك الخدمة مفتوحة: افتح صفحة النتائج واختر الفصل وأنت متصل بالإنترنت حتى يختفي القفل.",
                                                             createdAt = System.currentTimeMillis(),
                                                             isRead = false,
                                                             classId = classId
@@ -1500,7 +1557,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
 
     private fun updateSubjectsList() {
         val combined = (globalSubjectsList.value + personalSubjectsList.value).associateBy { it.id }.values.toList()
-        val filtered = combined.filter { it.id !in deletedGlobalSubjectIds.value }
+        val filtered = combined.filter { it.id !in deletedGlobalSubjectIds.value && it.id !in SCIENCE_NOT_GRADED_IDS }
         _subjects.value = filtered
     }
 
@@ -2361,76 +2418,180 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
 
     // --- Per-Class Custom Remarks and Bounds Settings ---
 
-    fun getFailBoundForClass(classId: Long, level: Int): Double {
+    /** حدّ أدخله المستخدم لهذا القسم وهذا الفصل في «إعدادات القسم والملاحظات» (الفصل 4 والسنوي = الفصل 3). */
+    private fun termBoundOverride(classId: Long, termId: Int, name: String): Double? {
+        val t = if (termId in 1..2) termId else 3
+        val key = "${classId}_t${t}_$name"
+        if (!prefs.contains(key)) return null
+        val v = prefs.getFloat(key, 0f).toDouble()
+        return if (isOutOfTen.value && v > 10.0) v / 2.0 else v
+    }
+
+    /** يحفظ حدود الملاحظات الخمسة لهذا القسم وهذا الفصل فقط (لا تتأثر بها الأقسام الأخرى). */
+    fun updateClassTermBounds(classId: Long, termId: Int, fail: Float, pass: Float, acc: Float, good: Float, veryGood: Float) {
+        val t = if (termId in 1..2) termId else 3
+        prefs.edit()
+            .putFloat("${classId}_t${t}_fail_bound", fail)
+            .putFloat("${classId}_t${t}_pass_bound", pass)
+            .putFloat("${classId}_t${t}_acceptable_bound", acc)
+            .putFloat("${classId}_t${t}_good_bound", good)
+            .putFloat("${classId}_t${t}_very_good_bound", veryGood)
+            .apply()
+    }
+
+    fun getFailBoundForClass(classId: Long, level: Int, termId: Int = 0): Double {
         val key = "${classId}_fail_bound"
+        termBoundOverride(classId, termId, "fail_bound")?.let { return it }
         if (prefs.contains(key)) {
             val v = prefs.getFloat(key, 10.0f).toDouble()
             return if (isOutOfTen.value) v / 2.0 else v
         }
         // Defaults based on Level
         val rawDefault = when (level) {
-            1 -> 5.0f // السنة الأولى لا رسوب فيها (مستوى الترفيع المعتمد)
+            1 -> 8.0f // حد مجال الملاحظات في السنة الأولى مثل الثانية (القرار في السنة الأولى مستقل: لا رسوب)
             2 -> 8.0f // السنة الثانية 8/20
-            3, 4, 5 -> 9.0f // السنة الثالثة إلى الخامسة 9/20
+            3, 4, 5, 6 -> 9.0f // السنة الثالثة إلى السادسة 9/20
             else -> 10.0f
         }
         return (if (isOutOfTen.value) rawDefault / 2.0 else rawDefault).toDouble()
     }
 
-    fun getPassBoundForClass(classId: Long): Double {
+    fun getPassBoundForClass(classId: Long, termId: Int = 0): Double {
         val key = "${classId}_pass_bound"
+        termBoundOverride(classId, termId, "pass_bound")?.let { return it }
         val rawDefault = if (isOutOfTen.value) 5.0f else 10.0f
         val v = prefs.getFloat(key, rawDefault).toDouble()
         return if (isOutOfTen.value && v > 10.0) v / 2.0 else v
     }
 
-    fun getAcceptableBoundForClass(classId: Long): Double {
+    fun getAcceptableBoundForClass(classId: Long, termId: Int = 0): Double {
         val key = "${classId}_acceptable_bound"
+        termBoundOverride(classId, termId, "acceptable_bound")?.let { return it }
         val rawDefault = if (isOutOfTen.value) 6.0f else 12.0f
         val v = prefs.getFloat(key, rawDefault).toDouble()
         return if (isOutOfTen.value && v > 10.0) v / 2.0 else v
     }
 
-    fun getGoodBoundForClass(classId: Long): Double {
+    fun getGoodBoundForClass(classId: Long, termId: Int = 0): Double {
         val key = "${classId}_good_bound"
+        termBoundOverride(classId, termId, "good_bound")?.let { return it }
         val rawDefault = if (isOutOfTen.value) 7.0f else 14.0f
         val v = prefs.getFloat(key, rawDefault).toDouble()
         return if (isOutOfTen.value && v > 10.0) v / 2.0 else v
     }
 
-    fun getVeryGoodBoundForClass(classId: Long): Double {
+    fun getVeryGoodBoundForClass(classId: Long, termId: Int = 0): Double {
         val key = "${classId}_very_good_bound"
+        termBoundOverride(classId, termId, "very_good_bound")?.let { return it }
         val rawDefault = if (isOutOfTen.value) 8.5f else 17.0f
         val v = prefs.getFloat(key, rawDefault).toDouble()
         return if (isOutOfTen.value && v > 10.0) v / 2.0 else v
     }
 
-    fun getRemarkTextForClass(classId: Long, level: Int, rangeIndex: Int): String {
-        // rangeIndex:
-        // 0: below fail bound
-        // 1: fail to pass
-        // 2: pass to acceptable
-        // 3: acceptable to good
-        // 4: good to very good
-        // 5: very good and above
-        val defaultRemarks = when (rangeIndex) {
-            0 -> if (level == 1) "متجاوز" else "راسب"
-            1 -> "ناجح"
-            2 -> "مقبول"
+    private fun remarkSuffix(rangeIndex: Int): String = when (rangeIndex) {
+        0 -> "fail"
+        1 -> "pass"
+        2 -> "acceptable"
+        3 -> "good"
+        4 -> "very_good"
+        else -> "excellent"
+    }
+
+    /**
+     * نص الملاحظة لمجال معيّن في فصل معيّن.
+     * rangeIndex: 0 دون حدّ الرسوب، 1 ناجح، 2 مقبول، 3 جيد، 4 جيد جدًا، 5 ممتاز.
+     * الفصل الأول والثاني: المجال الأول «ضعيف» (ملاحظتا «راسب» و«متجاوز» حكم على الترفيع وخاصتان بالفصل الثالث).
+     * وللمستخدم أن يكتب الملاحظة بنفسه لكل فصل (يُحفظ لكل قسم وفصل).
+     */
+    /** الملاحظة الأصلية (الافتراضية) لمجال في فصل، قبل أي تعديل من المستخدم. لا تحوي كلمات القرار (ناجح/راسب/متجاوز). */
+    fun defaultRemarkText(level: Int, rangeIndex: Int, termId: Int): String {
+        return when (rangeIndex) {
+            0 -> "مزيد من العمل"
+            1 -> "مقبول"
+            2 -> "حسن"
             3 -> "جيد"
             4 -> "جيد جداً"
             else -> "ممتاز"
         }
-        val suffix = when (rangeIndex) {
-            0 -> "fail"
-            1 -> "pass"
-            2 -> "acceptable"
-            3 -> "good"
-            4 -> "very_good"
-            else -> "excellent"
-        }
-        return prefs.getString("${classId}_remark_$suffix", defaultRemarks) ?: defaultRemarks
     }
+
+    private val decisionWordsSet = setOf("ناجح", "راسب", "متجاوز")
+
+    fun getRemarkTextForClass(classId: Long, level: Int, rangeIndex: Int, termId: Int = 0): String {
+        val t = if (termId in 1..2) termId else 3
+        val suffix = remarkSuffix(rangeIndex)
+        prefs.getString("${classId}_t${t}_remark_$suffix", null)?.let { if (it.isNotBlank()) return it }
+        if (t == 3) {
+            // نصوص قديمة محفوظة على مستوى القسم: نتجاهل منها كلمات القرار القديمة (ناجح/راسب/متجاوز) لأنها ليست ملاحظات
+            prefs.getString("${classId}_remark_$suffix", null)?.let { if (it.isNotBlank() && it.trim() !in decisionWordsSet && !(rangeIndex == 2 && it.trim() == "مقبول")) return it }
+        }
+        return defaultRemarkText(level, rangeIndex, termId)
+    }
+
+    /** يحفظ ملاحظة كتبها المستخدم لمجال وفصل (نص فارغ = العودة للافتراضي). */
+    fun setClassRemarkText(classId: Long, termId: Int, rangeIndex: Int, text: String) {
+        val t = if (termId in 1..2) termId else 3
+        val key = "${classId}_t${t}_remark_${remarkSuffix(rangeIndex)}"
+        val v = text.trim()
+        if (v.isEmpty()) prefs.edit().remove(key).apply() else prefs.edit().putString(key, v).apply()
+    }
+
+    // ---------- إعدادات القرار (ناجح / راسب) لكل قسم وفصل ----------
+
+    val decisionFailPhrases = listOf("راسب", "لم يبلغ المتوسط", "يحتاج إلى دعم")
+
+    /** حد القرار (على سلم 20 دائمًا): ما لم يضبطه المستخدم يُؤخذ حد الرسوب المعتمد سابقًا، وإلا الافتراضي (السنة الأولى 0 فلا رسوب). */
+    fun getDecisionBoundForClass(classId: Long, level: Int, termId: Int = 0): Double {
+        val t = if (termId in 1..2) termId else 3
+        val key = "${classId}_t${t}_dec_bound"
+        if (prefs.contains(key)) {
+            val raw20 = prefs.getFloat(key, 10f).toDouble()
+            return if (isOutOfTen.value) raw20 / 2.0 else raw20
+        }
+        val hasCustomFail = prefs.contains("${classId}_fail_bound") || prefs.contains("${classId}_t${t}_fail_bound")
+        if (!hasCustomFail && level == 1) return 0.0
+        return getFailBoundForClass(classId, level, termId)
+    }
+
+    /** يحفظ حد القرار؛ القيمة بسلم العرض الحالي (10 أو 20) وتُخزَّن على سلم 20. */
+    fun setDecisionBound(classId: Long, termId: Int, valueInCurrentScale: Float) {
+        val t = if (termId in 1..2) termId else 3
+        val raw20 = if (isOutOfTen.value) valueInCurrentScale * 2f else valueInCurrentScale
+        prefs.edit().putFloat("${classId}_t${t}_dec_bound", raw20).apply()
+    }
+
+    fun defaultDecisionFailWord(level: Int, termId: Int): String {
+        return if (termId in 1..2) {
+            _failNoteExam1and2.value.takeIf { it in decisionFailPhrases } ?: "راسب"
+        } else {
+            if (level == 1) "متجاوز" else "راسب"
+        }
+    }
+
+    fun getDecisionPassWord(classId: Long, termId: Int = 0): String {
+        val t = if (termId in 1..2) termId else 3
+        return prefs.getString("${classId}_t${t}_dec_pass_word", null)?.takeIf { it.isNotBlank() } ?: "ناجح"
+    }
+
+    fun getDecisionFailWord(classId: Long, level: Int, termId: Int = 0): String {
+        val t = if (termId in 1..2) termId else 3
+        return prefs.getString("${classId}_t${t}_dec_fail_word", null)?.takeIf { it.isNotBlank() } ?: defaultDecisionFailWord(level, t)
+    }
+
+    /** نص فارغ = العودة للكلمة الافتراضية. */
+    fun setDecisionWords(classId: Long, termId: Int, passWord: String, failWord: String) {
+        val t = if (termId in 1..2) termId else 3
+        val ed = prefs.edit()
+        val pk = "${classId}_t${t}_dec_pass_word"
+        val fk = "${classId}_t${t}_dec_fail_word"
+        if (passWord.isBlank() || passWord.trim() == "ناجح") ed.remove(pk) else ed.putString(pk, passWord.trim())
+        if (failWord.isBlank()) ed.remove(fk) else ed.putString(fk, failWord.trim())
+        ed.apply()
+    }
+
+    /** كلمة القرار النهائية لتلميذ: ناجح أو غير ناجح بحسب الإعدادات. */
+    fun decisionText(classId: Long, level: Int, termId: Int, isPass: Boolean): String =
+        if (isPass) getDecisionPassWord(classId, termId) else getDecisionFailWord(classId, level, termId)
 
     fun updateClassCustomBoundsAndRemarks(
         classId: Long,
@@ -2664,10 +2825,11 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         subjects,
         grades,
         customizations,
-        combine(_selectedClassId, _selectedTermId) { classId, termId -> classId to termId }
+        combine(_selectedClassId, _selectedTermId, _absences) { classId, termId, abs -> Triple(classId, termId, abs) }
     ) { allStuds, allSubs, allGrades, allCusts, classAndTerm ->
         val activeClassId = classAndTerm.first
         val activeTermId = classAndTerm.second
+        val allAbsences = classAndTerm.third
         if (activeClassId == null) return@combine emptyList()
 
         val clazz = classSections.value.find { it.id == activeClassId }
@@ -2684,15 +2846,23 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
 
         // Map containing student grades grouped by student id
         val studentGradesGroup = classGrades.groupBy { it.studentId }
+        // الغياب المبرر في الفصل المعتمد، مفهرس بالتلميذ
+        val justifiedMarks = allAbsences
+            .filter { it.justified && it.termId == targetTermForGrades && it.studentId in classStudentIds }
+            .groupBy({ it.studentId }, { it.subjectId })
 
         // Convert key-value details for each student
         val studentsWithAverages = classStudents.map { student ->
-            val gradMap = studentGradesGroup[student.id]?.associate { it.subjectId to it.score } ?: emptyMap()
+            val resolvedIdsForRank = resolvedSubjects.map { it.id }.toSet()
+            val gradMap = studentGradesGroup[student.id]?.filter { it.subjectId in resolvedIdsForRank }?.associate { it.subjectId to it.score } ?: emptyMap()
             
-            // Sum student's scores and total max points for resolved subjects
+            // الغياب المبرر يُعتمد فقط إن لم تكن للمادة درجة مرصودة (الدرجة الأحدث هي الحاسمة)
+            val justified = (justifiedMarks[student.id] ?: emptyList()).filter { it !in gradMap.keys && it in resolvedIdsForRank }.toSet()
+            // Sum student's scores and total max points for resolved subjects (دون المواد الغائب عنها بمبرر)
             var scoreSum = 0.0
             var maxPointsSum = 0
             resolvedSubjects.forEach { sub ->
+                if (sub.id in justified) return@forEach
                 val score = gradMap[sub.id] ?: 0.0
                 scoreSum += score
                 maxPointsSum += sub.maxPoints
@@ -2705,40 +2875,78 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                 0.0
             }
 
-            student to Pair(average, gradMap)
+            Triple(student, Pair(average, gradMap), justified)
         }
 
         // Separate students with grades from those without grades
         val studentsWithGrades = studentsWithAverages.filter { it.second.second.isNotEmpty() }
         val studentsWithoutGrades = studentsWithAverages.filter { it.second.second.isEmpty() }
+        // الغائب بمبرر عن كل مواد الفصل: بلا معدل لكن له رتبة، بعد أصحاب المعدلات وقبل من معدلهم 0
+        val termTotalMax = resolvedSubjects.sumOf { it.maxPoints }
+        // غاب بمبرر عن مواد مجموعها أكثر من نصف مجموع الفصل: لا معدل له كالغائب عن كل المواد
+        val insufficientWithGrades = studentsWithAverages.filter { e ->
+            val counted = resolvedSubjects.filter { it.id !in e.third }.sumOf { it.maxPoints }
+            counted > 0 && counted * 2 < termTotalMax && e.third.isNotEmpty()
+        }
+        val absentFull = studentsWithoutGrades.filter { resolvedSubjects.isNotEmpty() && it.third.size == resolvedSubjects.size } + insufficientWithGrades
+        val absentIds = absentFull.map { it.first.id }.toSet()
+        val insIds = insufficientWithGrades.map { it.first.id }.toSet()
+        // من غاب عن بعض المواد يأتي فوق من غاب عن كلها، ويُرتَّب بين الأول بحسب ما حضره
+        val absentOrdered = insufficientWithGrades.sortedByDescending { it.second.first } + absentFull.filter { it.first.id !in insIds }
+        val studentsWithoutGradesOnly = studentsWithoutGrades.filter { it.first.id !in absentIds }
 
         // Sort students with grades by average descending to compute rank
-        val sortedByPerf = studentsWithGrades.sortedByDescending { it.second.first }
+        val sortedAll = studentsWithGrades.filter { it.first.id !in absentIds }.sortedByDescending { it.second.first }
+        val posAll = sortedAll.filter { it.second.first > 1e-9 }
+        val zeroPart = sortedAll.filter { it.second.first <= 1e-9 }
+        // الناجحون أولًا بحسب المعدل، ثم الراسبون (ومنهم الممنوع من النجاح بسبب الغياب المبرر) بحسب المعدل
+        val termFailBound = getDecisionBoundForClass(activeClassId, targetLevel, targetTermForGrades)
+        val rankScale = if (isOutOfTen.value) 2.0 else 1.0
+        fun passesTerm(e: Triple<Student, Pair<Double, Map<Long, Double>>, Set<Long>>): Boolean {
+            val counted = resolvedSubjects.filter { it.id !in e.third }.sumOf { it.maxPoints }
+            val blocked = counted > 0 && counted * 2 < termTotalMax
+            return !blocked && e.second.first / rankScale >= termFailBound
+        }
+        val posPass = posAll.filter { passesTerm(it) }
+        val posFail = posAll.filter { !passesTerm(it) }
+        val posPassIds = posPass.map { it.first.id }.toSet()
+        val sortedByPerf = posPass + posFail + absentOrdered + zeroPart
 
         // Compute ranks (handle duplicate averages sharing the same rank)
         var currentRank = 1
-        var previousAverage = -1.0
+        var previousAverage = -2.0
+        var previousTier = -1
 
-        val rankedPerformanceList = sortedByPerf.mapIndexed { index, (student, scorePair) ->
+        val rankedPerformanceList = sortedByPerf.mapIndexed { index, (student, scorePair, justified) ->
             val average = scorePair.first
-            if (average != previousAverage) {
+            val isAbs = student.id in absentIds
+            // مفتاح التعادل: الغائبون كلهم في مرتبة واحدة، ومن معدلهم 0 في مرتبة واحدة، ولا يتعادل ناجح مع راسب
+            val isIns = student.id in insIds
+            val tieKey = if (isAbs && !isIns) -1.0 else average
+            val tier = if (isIns) 2 else if (isAbs) 3 else if (student.id in posPassIds) 0 else if (average > 1e-9) 1 else 4
+            if (tier != previousTier || Math.abs(tieKey - previousAverage) > 1e-9) {
                 currentRank = index + 1
-                previousAverage = average
+                previousAverage = tieKey
+                previousTier = tier
             }
             StudentPerformance(
                 student = student,
                 averageScore = average,
                 rank = currentRank,
-                gradesMap = scorePair.second
+                gradesMap = scorePair.second,
+                justifiedSubjectIds = justified,
+                termFullyAbsent = isAbs
             )
         }
 
-        val unrankedPerformanceList = studentsWithoutGrades.map { (student, scorePair) ->
+        val unrankedPerformanceList = studentsWithoutGradesOnly.map { (student, _, justified) ->
             StudentPerformance(
                 student = student,
                 averageScore = 0.0,
                 rank = 0, // 0 indicates unranked
-                gradesMap = emptyMap()
+                gradesMap = emptyMap(),
+                justifiedSubjectIds = justified,
+                termFullyAbsent = resolvedSubjects.isNotEmpty() && justified.size == resolvedSubjects.size
             )
         }
 
@@ -2751,9 +2959,11 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
     val classProgress: StateFlow<AnnualProgress?> = combine(
         combine(students, classSections, customizations) { st, sec, cust -> Triple(st, sec, cust) },
         subjects,
-        grades,
+        combine(grades, _absences) { g, a -> g to a },
         _selectedClassId
-    ) { (allStudents, sections, custs), allSubjects, allGrades, activeClassId ->
+    ) { (allStudents, sections, custs), allSubjects, gradesAndAbs, activeClassId ->
+        val allGrades = gradesAndAbs.first
+        val allAbs = gradesAndAbs.second
         if (activeClassId == null) return@combine null
 
         val clazz = sections.find { it.id == activeClassId } ?: return@combine null
@@ -2779,14 +2989,21 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
             3 to "الفصل الثالث"
         )
 
+        // خانات الغياب المبرر (بلا درجة) تُعدّ مرصودة في شريط التقدم
+        val gradeKeys = classGrades.map { Triple(it.studentId, it.subjectId, it.termId) }.toSet()
+        val justifiedCells = allAbs
+            .filter { it.justified && it.studentId in studentIds && it.subjectId in subjectIds && it.termId in 1..3 }
+            .filter { Triple(it.studentId, it.subjectId, it.termId) !in gradeKeys }
+            .distinctBy { Triple(it.studentId, it.subjectId, it.termId) }
+
         val termProgresses = terms.map { (termId, termName) ->
-            val entered = classGrades.count { it.termId == termId }
+            val entered = classGrades.count { it.termId == termId } + justifiedCells.count { it.termId == termId }
             val pct = if (totalPerTerm > 0) entered.toFloat() / totalPerTerm else 0f
             TermProgress(termId, termName, entered, totalPerTerm, pct)
         }
 
         val annualRequired = totalPerTerm * 3
-        val annualEntered = classGrades.count { it.termId in 1..3 }
+        val annualEntered = classGrades.count { it.termId in 1..3 } + justifiedCells.size
         val annualPct = if (annualRequired > 0) annualEntered.toFloat() / annualRequired else 0f
 
         AnnualProgress(termProgresses, annualEntered, annualRequired, annualPct)
@@ -3017,12 +3234,12 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                     (doc.getBoolean("isTerm2Activated") ?: false) ||
                     (doc.getBoolean("isTerm3Activated") ?: false) ||
                     (doc.getBoolean("isTerm4Activated") ?: false)
-                val used = (doc.getLong("infoEditCount") ?: 0L) >= 1L
+                // التصحيح المباشر متاح كل مرة ما دام القسم غير مفعّل (لا حد لعدد المرات قبل التفعيل)
                 @Suppress("UNCHECKED_CAST")
                 val pending = doc.get("pendingInfo") as? Map<String, Any>
                 ClassInfoStatus(
-                    canEditDirectly = !paid && !used,
-                    lockReason = if (paid) "PAID" else if (used) "USED" else "",
+                    canEditDirectly = !paid,
+                    lockReason = if (paid) "PAID" else "",
                     pending = pending
                 )
             } catch (e: Exception) {
@@ -3086,7 +3303,6 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                             (snap.getBoolean("isTerm3Activated") ?: false) ||
                             (snap.getBoolean("isTerm4Activated") ?: false)
                         if (paid) return@runTransaction "PAID"
-                        if ((snap.getLong("infoEditCount") ?: 0L) >= 1L) return@runTransaction "USED"
                         val data = hashMapOf<String, Any>(
                             "id" to local.id,
                             "name" to newName,
@@ -3096,7 +3312,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                             "level" to local.level,
                             "sectionName" to local.sectionName,
                             "academicYear" to local.academicYear,
-                            "infoEditCount" to 1L,
+                            "infoEditCount" to ((snap.getLong("infoEditCount") ?: 0L) + 1L),
                             "infoChangeLog" to com.google.firebase.firestore.FieldValue.arrayUnion(logEntry),
                             "pendingInfo" to com.google.firebase.firestore.FieldValue.delete()
                         )
@@ -3535,7 +3751,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 val targetLevel = activeClass.level
-                val allSubs = try { repository.allSubjects.first() } catch (e: Exception) { emptyList() }
+                val allSubs = try { repository.allSubjects.first().filter { it.id !in SCIENCE_NOT_GRADED_IDS } } catch (e: Exception) { emptyList() }
                 val resolvedSubjects = buildClassSubjects(activeClassId, targetLevel, allSubs, _customizations.value)
 
                 val boyNames = listOf("أحمد", "محمد", "سيدي", "السالك", "أبي", "الأمين", "اعلي", "المختار", "البكاي", "الطيب", "بونا", "الحسن", "الشيخ", "العربي", "يحيى", "ابراهيم", "بلال", "عثمان", "محمود", "إسماعيل", "يعقوب", "يوسف", "هارون", "داوود", "سليمان", "إدريس", "نوح", "موسى", "عيسى", "حمزة", "عمار", "ياسر", "سلمان", "خالد", "طارق", "زياد")
@@ -3555,6 +3771,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                         id = studentId,
                         classId = activeClassId,
                         name = fullName,
+                        frenchName = BiHtml.translitName(firstName) + (if (isMale) " Ould " else " Mint ") + BiHtml.translitName(father),
                         gender = gender,
                         schoolId = "${1000 + i}",
                         nationalId = "2025000${100 + i}",
@@ -3602,7 +3819,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
             
             // Query existing subjects for this level instead of auto-creating them
             val existingSubjects = try {
-                repository.allSubjects.first().filter { it.level == level }
+                repository.allSubjects.first().filter { it.level == level && it.id !in SCIENCE_NOT_GRADED_IDS }
             } catch (e: Exception) {
                 emptyList()
             }
@@ -3628,6 +3845,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                     id = studentId,
                     classId = classId,
                     name = fullName,
+                    frenchName = BiHtml.translitName(firstName) + (if (isMale) " Ould " else " Mint ") + BiHtml.translitName(father),
                     gender = gender,
                     schoolId = "${25000 + i}",
                     nationalId = "217030${1000 + i}",
@@ -3768,6 +3986,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                         repository.deleteManualTermAveragesByClass(id)
                         repository.deleteAttendanceByClass(id)
                         repository.deleteCompetenciesByClass(id)
+                        repository.deleteAbsencesByClass(id)
                         repository.deleteGradesByClass(id)
                         repository.deleteStudentsByClass(id)
                         repository.deleteCustomizationsByClass(id)
@@ -3795,7 +4014,9 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         healthNotes: String = "",
         parentPhone1: String = "",
         parentPhone2: String = "",
-        gender: String = "ذكر"
+        gender: String = "ذكر",
+        birthDate: String = "",
+        birthPlace: String = ""
     ) {
         if (name.isBlank()) return
         val id = System.currentTimeMillis()
@@ -3809,7 +4030,9 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
             healthNotes = healthNotes.trim(),
             parentPhone1 = parentPhone1.trim(),
             parentPhone2 = parentPhone2.trim(),
-            gender = gender
+            gender = gender,
+            birthDate = birthDate.trim(),
+            birthPlace = birthPlace.trim()
         )
 
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -3818,6 +4041,70 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
+        }
+    }
+
+    /** إضافة عدة تلاميذ دفعة واحدة (استيراد لائحة)؛ كل تلميذ بمعرّف فريد. */
+    fun addStudents(classId: Long, items: List<Pair<com.example.ui.utils.ImportedStudent, String>>, keepFileNumbers: Boolean = false, onDone: (Int) -> Unit = {}) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            var n = 0
+            // رقم النداء = ترتيب التلميذ حسب المعرّف. إذا كان للملف أرقام نداء خاصة به نضع تلاميذه قبل المسجّلين سابقًا
+            // (معرّفات أصغر) فيحتفظون بأرقامهم كما في الملف، ولا يُزاحمهم تلميذ مسجّل مسبقًا.
+            val existingIds = _students.value.filter { it.classId == classId }.map { it.id }
+            val base = if (keepFileNumbers && existingIds.isNotEmpty()) (existingIds.minOrNull() ?: 0L) - items.size - 1
+                else System.currentTimeMillis() * 1000L
+            items.forEachIndexed { i, (it0, gender) ->
+                if (it0.name.isBlank()) return@forEachIndexed
+                try {
+                    repository.insertStudent(
+                        Student(
+                            id = base + i,
+                            name = it0.name.trim(),
+                            classId = classId,
+                            frenchName = it0.frenchName.trim(),
+                            schoolId = it0.schoolId.trim(),
+                            nationalId = it0.nationalId.trim(),
+                            parentPhone1 = it0.phone1.trim(),
+                            parentPhone2 = it0.phone2.trim(),
+                            gender = gender
+                        )
+                    )
+                    n++
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { onDone(n) }
+        }
+    }
+
+    /** يضيف تلاميذ لائحة PDF إلى قسم موجود، مع تجاوز المكرَّرين (بالاسم أو الرقم المدرسي). يعيد (المضافون، المتجاوزون). */
+    fun importStudentsToClass(classId: Long, incoming: List<Student>, onDone: (Int, Int) -> Unit) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            fun norm(x: String) = x.trim().replace(Regex("\\s+"), " ")
+            val existing = _students.value.filter { it.classId == classId }
+            val names = existing.map { norm(it.name) }.toMutableSet()
+            val ids = existing.map { it.schoolId.trim() }.filter { it.isNotBlank() }.toMutableSet()
+            val base = System.currentTimeMillis() * 1000L
+            var added = 0
+            var skipped = 0
+            incoming.forEach { st ->
+                val n = norm(st.name)
+                val sid = st.schoolId.trim()
+                if (n in names || (sid.isNotBlank() && sid in ids)) {
+                    skipped++
+                } else {
+                    try {
+                        repository.insertStudent(st.copy(id = base + added, classId = classId))
+                        names.add(n)
+                        if (sid.isNotBlank()) ids.add(sid)
+                        added++
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+            }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { onDone(added, skipped) }
         }
     }
 
@@ -3848,6 +4135,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                 repository.deleteManualTermAveragesByStudent(id)
                 repository.deleteAttendanceByStudent(id)
                 repository.deleteCompetenciesByStudent(id)
+                repository.deleteAbsencesByStudent(id)
                 repository.deleteStudent(id)
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -3868,7 +4156,9 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         healthNotes: String = "",
         parentPhone1: String = "",
         parentPhone2: String = "",
-        gender: String = "ذكر"
+        gender: String = "ذكر",
+        birthDate: String? = null,
+        birthPlace: String? = null
     ) {
         if (name.isBlank()) return
         val student = students.value.find { it.id == id }
@@ -3884,7 +4174,9 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
             healthNotes = healthNotes.trim(),
             parentPhone1 = parentPhone1.trim(),
             parentPhone2 = parentPhone2.trim(),
-            gender = gender
+            gender = gender,
+            birthDate = (birthDate ?: student.birthDate ?: "").trim(),
+            birthPlace = (birthPlace ?: student.birthPlace ?: "").trim()
         )
 
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -3979,6 +4271,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         // Save locally first
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             repository.deleteGradesBySubject(id)
+            repository.deleteAbsencesBySubject(id)
             repository.deleteSubject(id)
         }
         if (_selectedSubjectId.value == id) {
@@ -4063,6 +4356,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
             try {
                 repository.insertGrades(validatedGradesList)
+                validatedGradesList.forEach { clearStaleAbsence(it) }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -4088,10 +4382,17 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
             try {
                 repository.insertGrade(grade)
+                clearStaleAbsence(grade)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
+    }
+
+    /** عند حفظ درجة فوق علامة غياب: تسقط علامة المبرر دائمًا، وعلامة غير المبرر إن لم تكن الدرجة صفرًا (حتى لا تعود قديمة بعد حذف الدرجة). */
+    private suspend fun clearStaleAbsence(g: Grade) {
+        val mark = _absences.value.find { it.studentId == g.studentId && it.subjectId == g.subjectId && it.termId == g.termId } ?: return
+        if (mark.justified || g.score != 0.0) repository.deleteAbsence(g.studentId, g.subjectId, g.termId)
     }
 
     fun deleteGrade(studentId: Long, subjectId: Long, termId: Int) {
@@ -4202,13 +4503,28 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         return grades.value.any { it.studentId == studentId && it.termId == termId }
     }
 
+    private var gfSrc: List<Grade>? = null
+    private var gfMap: Map<Pair<Long, Int>, List<Grade>> = emptyMap()
+    /** درجات تلميذ في فصل — فهرس يُبنى مرة واحدة لكل نسخة من قائمة الدرجات (بدل المرور على كل الدرجات في كل استدعاء). */
+    @Synchronized
+    private fun gradesFor(all: List<Grade>, studentId: Long, termId: Int): List<Grade> {
+        if (gfSrc !== all) {
+            gfMap = all.groupBy { it.studentId to it.termId }
+            gfSrc = all
+        }
+        return gfMap[studentId to termId] ?: emptyList()
+    }
+
     fun calculateStudentTermAverage(studentId: Long, classId: Long, termId: Int): Double {
         val allGrades = grades.value
-        val termGrades = allGrades.filter { it.studentId == studentId && it.termId == termId }
+        val termGradesAll = gradesFor(allGrades, studentId, termId)
         val activeClass = classSections.value.find { it.id == classId } ?: return 0.0
         val targetLevel = activeClass.level
         
         val resolvedSubjects = buildClassSubjects(classId, targetLevel)
+        // درجات المواد المعتمدة فقط (درجات مادة مخفية، مثل العلوم في السنتين 1 و2، لا تُعدّ درجات مرصودة)
+        val resolvedIds = resolvedSubjects.map { it.id }.toSet()
+        val termGrades = termGradesAll.filter { it.subjectId in resolvedIds }
 
         // In Final-Term-Only mode, the manual average for terms 1 and 2 takes priority over any stray grades
         if (activeClass.isTerm4Activated && termId in 1..2) {
@@ -4221,9 +4537,11 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         // If subject grades were recorded for this term, calculate the average directly from subjects
         if (termGrades.isNotEmpty()) {
             val gradMap = termGrades.associate { it.subjectId to it.score }
+            val justified = justifiedSubjectIds(studentId, termId)
             var scoreSum = 0.0
             var maxPointsSum = 0
             resolvedSubjects.forEach { sub ->
+                if (sub.id in justified) return@forEach
                 val score = gradMap[sub.id] ?: 0.0
                 scoreSum += score
                 maxPointsSum += sub.maxPoints
@@ -4245,11 +4563,14 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
 
     fun calculateStudentTermTotalScore(studentId: Long, classId: Long, termId: Int): Pair<Double, Int> {
         val allGrades = grades.value
-        val termGrades = allGrades.filter { it.studentId == studentId && it.termId == termId }
+        val termGradesAll = gradesFor(allGrades, studentId, termId)
         val activeClass = classSections.value.find { it.id == classId } ?: return Pair(0.0, 0)
         val targetLevel = activeClass.level
         
         val resolvedSubjects = buildClassSubjects(classId, targetLevel)
+        // درجات المواد المعتمدة فقط (درجات مادة مخفية، مثل العلوم في السنتين 1 و2، لا تُعدّ درجات مرصودة)
+        val resolvedIds = resolvedSubjects.map { it.id }.toSet()
+        val termGrades = termGradesAll.filter { it.subjectId in resolvedIds }
 
         // In Final-Term-Only mode, the manual average for terms 1 and 2 takes priority over any stray grades
         if (activeClass.isTerm4Activated && termId in 1..2) {
@@ -4271,9 +4592,11 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         }
 
         val gradMap = termGrades.associate { it.subjectId to it.score }
+        val justified = justifiedSubjectIds(studentId, termId)
         var scoreSum = 0.0
         var maxPointsSum = 0
         resolvedSubjects.forEach { sub ->
+            if (sub.id in justified) return@forEach
             val score = gradMap[sub.id] ?: 0.0
             scoreSum += score
             maxPointsSum += sub.maxPoints
@@ -4374,20 +4697,192 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
     private var generalRankCache: Map<Long, Int> = emptyMap()
 
     private fun computeStudentGeneralAverageRaw(studentId: Long, classId: Long): Double {
-        val avg1 = calculateStudentTermAverage(studentId, classId, 1)
-        val avg2 = calculateStudentTermAverage(studentId, classId, 2)
-        val avg3 = calculateStudentTermAverage(studentId, classId, 3)
+        // الفصل الذي غاب عنه التلميذ بمبرر في كل المواد لا يدخل في المعدل العام (لا في الجمع ولا في القسمة)
+        val counted = (1..3).filter { !isTermFullyAbsent(studentId, classId, it) }
+        if (counted.isEmpty()) return 0.0
+        val avgs = counted.associateWith { calculateStudentTermAverage(studentId, classId, it) }
         return if (useFinalExamFormula.value) {
-            (avg1 * 1.0 + avg2 * 2.0 + avg3 * 3.0) / 6.0
+            var sum = 0.0
+            var w = 0.0
+            counted.forEach { t -> sum += avgs[t]!! * t.toDouble(); w += t.toDouble() }
+            sum / w
         } else {
-            (avg1 + avg2 + avg3) / 3.0
+            var sum = 0.0
+            counted.forEach { t -> sum += avgs[t]!! }
+            sum / counted.size
         }
     }
+
+    // ===== الغياب عن المواد عند رصد النتائج =====
+    private class AbsenceIndex(val src: List<com.example.data.models.GradeAbsence>, val map: Map<Pair<Long, Int>, List<com.example.data.models.GradeAbsence>>)
+    @Volatile private var absenceIndex: AbsenceIndex? = null
+
+    private fun absencesFor(studentId: Long, termId: Int): List<com.example.data.models.GradeAbsence> {
+        val all = _absences.value
+        var idx = absenceIndex
+        if (idx == null || idx.src !== all) {
+            idx = AbsenceIndex(all, all.groupBy { it.studentId to it.termId })
+            absenceIndex = idx
+        }
+        return idx.map[studentId to termId] ?: emptyList()
+    }
+
+    /** المواد التي غاب عنها التلميذ بمبرر في الفصل ولا درجة مرصودة لها (الدرجة المرصودة هي الحاسمة). */
+    fun justifiedSubjectIds(studentId: Long, termId: Int): Set<Long> {
+        val marks = absencesFor(studentId, termId).filter { it.justified }
+        if (marks.isEmpty()) return emptySet()
+        val withGrade = gradesFor(_grades.value, studentId, termId).map { it.subjectId }.toSet()
+        return marks.map { it.subjectId }.filter { it !in withGrade }.toSet()
+    }
+
+    /** 0 = لا غياب، 1 = غائب بمبرر، 2 = غائب بدون مبرر (مرتبط بدرجة صفر). */
+    fun absenceKind(studentId: Long, subjectId: Long, termId: Int): Int {
+        val mark = absencesFor(studentId, termId).find { it.subjectId == subjectId } ?: return 0
+        val grade = gradesFor(_grades.value, studentId, termId).find { it.subjectId == subjectId }
+        return if (mark.justified) {
+            if (grade == null) 1 else 0
+        } else {
+            if (grade != null && grade.score == 0.0) 2 else 0
+        }
+    }
+
+    /** معدل ما حضره من وجد له غياب بمبرر جزئي في كل الفصول (للترتيب فقط)، وnull إن غاب عن كل المواد في كل الفصول. */
+    fun yearPartialAverage(studentId: Long, classId: Long): Double? {
+        val present = (1..3).filter { !termAllJustified(studentId, classId, it) }
+        if (present.isEmpty()) return null
+        val avgsP = present.associateWith { calculateStudentTermAverage(studentId, classId, it) }
+        return if (useFinalExamFormula.value) present.sumOf { avgsP.getValue(it) * it } / present.sumOf { it.toDouble() }
+        else present.sumOf { avgsP.getValue(it) } / present.size
+    }
+
+    /** غائب بمبرر عن كل مواد الفصل دون استثناء. */
+    private fun termAllJustified(studentId: Long, classId: Long, termId: Int): Boolean {
+        val cls = classSections.value.find { it.id == classId } ?: return false
+        val ids = buildClassSubjects(classId, cls.level).map { it.id }.toSet()
+        if (ids.isEmpty()) return false
+        val j = justifiedSubjectIds(studentId, termId)
+        return ids.all { it in j }
+    }
+
+    /** غائب بمبرر عن كل مواد الفصل أو عن مواد مجموعها أكثر من نصف مجموعه (فلا معدل له في هذا الفصل). */
+    fun isTermFullyAbsent(studentId: Long, classId: Long, termId: Int): Boolean {
+        val cls = classSections.value.find { it.id == classId } ?: return false
+        if (cls.isTerm4Activated && termId in 1..2) {
+            val manual = _manualTermAverages.value.find { it.studentId == studentId && it.termId == termId }
+            if (manual != null && manual.averageScore > 0.0) return false
+        }
+        val resolvedIds = buildClassSubjects(classId, cls.level).map { it.id }.toSet()
+        if (resolvedIds.isEmpty()) return false
+        val j = justifiedSubjectIds(studentId, termId)
+        if (resolvedIds.all { it in j }) return true
+        // غاب بمبرر عن مواد مجموعها أكثر من نصف مجموع الفصل: لا معدل له في هذا الفصل كالغائب عن كل المواد
+        val subs = buildClassSubjects(classId, cls.level)
+        val totalMax = subs.sumOf { it.maxPoints }
+        val counted = subs.filter { it.id !in j }.sumOf { it.maxPoints }
+        return totalMax > 0 && counted > 0 && counted * 2 < totalMax
+    }
+
+    /**
+     * يمنع النجاح مهما كان المعدل:
+     * أولا غياب تام عن الفصل الأخير لأنه ضارب 3.
+     * ثانيا مجموع نقاط المواد الحاضر لها أقل من نصف مجموع نقاط الفصل بسبب غياب مبرر.
+     */
+    fun passBlocked(studentId: Long, classId: Long, termId: Int): Boolean {
+        val t = if (termId >= 3) 3 else termId
+        if (t !in 1..3) return false
+        val cls = classSections.value.find { it.id == classId } ?: return false
+        if (t == 3 && isTermFullyAbsent(studentId, classId, 3)) return true
+        val subs = buildClassSubjects(classId, cls.level)
+        val totalMax = subs.sumOf { it.maxPoints }
+        if (totalMax <= 0) return false
+        val counted = subs.filter { absenceKind(studentId, it.id, t) != 1 }.sumOf { it.maxPoints }
+        return counted > 0 && counted * 2 < totalMax
+    }
+
+    /** غائب بدون مبرر عن كل مواد الفصل (للعرض فقط، فالحساب يبقى صفرًا كما هو). */
+    fun isTermFullyUnjustified(studentId: Long, classId: Long, termId: Int): Boolean {
+        val cls = classSections.value.find { it.id == classId } ?: return false
+        val ids = buildClassSubjects(classId, cls.level).map { it.id }
+        if (ids.isEmpty()) return false
+        return ids.all { absenceKind(studentId, it, termId) == 2 }
+    }
+
+    /** غائب عن كل الفصول الثلاثة (فلا معدل عام ولا رتبة، ويُصنَّف مع الغائبين). */
+    fun isYearFullyAbsent(studentId: Long, classId: Long): Boolean =
+        (1..3).all { isTermFullyAbsent(studentId, classId, it) }
+
+    /** وضع غياب خانة: kind = 0 إلغاء، 1 بمبرر، 2 بدون مبرر. يحترم قفل الفصل. */
+    fun setAbsence(studentId: Long, subjectId: Long, termId: Int, kind: Int) {
+        if (!isGradeWriteAllowed(studentId, termId)) {
+            notifyTermLocked()
+            return
+        }
+        // قاعدة: الغياب بمبرر يُقبل مرة واحدة في السنة لكل مادة، وتكراره يُحسب بدون مبرر
+        val tEff = if (termId >= 3) 3 else termId
+        var finalKind = kind
+        val laterToConvert = ArrayList<Int>()
+        var msg: String? = null
+        if (kind == 1) {
+            val others = (1..3).filter { it != tEff && absenceKind(studentId, subjectId, it) == 1 }
+            if (others.any { it < tEff }) {
+                finalKind = 2
+                msg = "تنبيه: سبق تسجيل غياب بمبرر عن هذه المادة في فصل آخر. يُقبل المبرر مرة واحدة في السنة لكل مادة، فسُجّل هذا الغياب بدون مبرر (غ|غ|م) وتُحسب المادة صفرًا."
+            }
+            others.filter { it > tEff && isGradeWriteAllowed(studentId, it) }.forEach { laterToConvert.add(it) }
+            if (laterToConvert.isNotEmpty()) {
+                msg = "تنبيه: سبق تسجيل غياب بمبرر عن هذه المادة في فصل لاحق، فحُوِّل ذلك الغياب إلى بدون مبرر (غ|غ|م) لأن المبرر يُقبل مرة واحدة في السنة لكل مادة."
+            }
+        }
+        if (msg != null) {
+            val m = com.example.ui.utils.uiT(msg)
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                android.widget.Toast.makeText(getApplication(), m, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+            try {
+                laterToConvert.forEach { lt ->
+                    repository.insertGrade(Grade(studentId = studentId, subjectId = subjectId, termId = lt, score = 0.0))
+                    repository.insertAbsences(listOf(com.example.data.models.GradeAbsence(studentId, subjectId, lt, false)))
+                }
+                when (finalKind) {
+                    1 -> {
+                        repository.deleteGrade(studentId, subjectId, termId)
+                        repository.insertAbsences(listOf(com.example.data.models.GradeAbsence(studentId, subjectId, termId, true)))
+                    }
+                    2 -> {
+                        repository.insertGrade(Grade(studentId = studentId, subjectId = subjectId, termId = termId, score = 0.0))
+                        repository.insertAbsences(listOf(com.example.data.models.GradeAbsence(studentId, subjectId, termId, false)))
+                    }
+                    else -> {
+                        val wasUnjustified = absenceKind(studentId, subjectId, termId) == 2
+                        repository.deleteAbsence(studentId, subjectId, termId)
+                        // الصفر الذي وُضع تلقائيًا مع الغياب بدون مبرر يُحذف لتعود الخانة فارغة
+                        if (wasUnjustified) repository.deleteGrade(studentId, subjectId, termId)
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    private var gcRefG: Any? = null
+    private var gcRefM: Any? = null
+    private var gcRefS: Any? = null
+    private var gcRefSub: Any? = null
+    private var gcRefCust: Any? = null
+    private var gcRefAbs: Any? = null
+    private var gcFormula: Boolean? = null
 
     @Synchronized
     private fun ensureGeneralCache(classId: Long) {
         val allG = grades.value
         val allM = _manualTermAverages.value
+        // مسار سريع: إذا لم تتغير القوائم (نفس الكائنات) فالنتائج المخزنة صالحة دون إعادة حساب البصمة
+        if (generalCacheClassId == classId && gcRefG === allG && gcRefM === allM && gcRefS === students.value &&
+            gcRefSub === subjects.value && gcRefCust === customizations.value && gcFormula == useFinalExamFormula.value &&
+            gcRefAbs === _absences.value) return
         val classStudents = students.value.filter { it.classId == classId }
         val gradesFp = allG.sumOf { g ->
             (g.studentId.hashCode().toLong() * 1000003L + g.subjectId.hashCode().toLong() * 10007L + g.termId.toLong()) * (Math.round(g.score * 100.0) + 1L)
@@ -4401,25 +4896,54 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         val custFp = customizations.value.sumOf { c ->
             (c.classId.hashCode().toLong() * 1000003L + c.subjectId.hashCode().toLong() * 10007L) * (c.maxPoints.toLong() + 1L + (if (c.isHidden) 500L else 0L))
         }
-        val key = "${allG.size}_${gradesFp}_${allM.size}_${manualFp}_${classStudents.size}_${customizations.value.size}_${custFp}_${subjects.value.size}_${subjectsFp}_${useFinalExamFormula.value}"
-        if (generalCacheClassId == classId && generalCacheKey == key) return
+        val absFp = _absences.value.sumOf { a ->
+            (a.studentId.hashCode().toLong() * 1000003L + a.subjectId.hashCode().toLong() * 10007L + a.termId.toLong()) * (if (a.justified) 3L else 5L)
+        }
+        val key = "${_absences.value.size}_${absFp}_${allG.size}_${gradesFp}_${allM.size}_${manualFp}_${classStudents.size}_${customizations.value.size}_${custFp}_${subjects.value.size}_${subjectsFp}_${useFinalExamFormula.value}"
+        if (generalCacheClassId == classId && generalCacheKey == key) {
+            gcRefG = allG; gcRefM = allM; gcRefS = students.value; gcRefSub = subjects.value; gcRefCust = customizations.value; gcFormula = useFinalExamFormula.value; gcRefAbs = _absences.value
+            return
+        }
 
         val avgMap = classStudents.associate { it.id to computeStudentGeneralAverageRaw(it.id, classId) }
-        val sorted = avgMap.entries.filter { it.value > 0.0 }.sortedByDescending { it.value }
+        // الترتيب: أصحاب المعدلات فوق 0، ثم الغائبون بمبرر عن كل الفصول، ثم من معدلهم 0 (له بيانات)
+        val absentYear = classStudents.filter { isYearFullyAbsent(it.id, classId) }.map { it.id }.toSet()
+        val genLevel = classSections.value.find { it.id == classId }?.level ?: 1
+        val genFailBound = getDecisionBoundForClass(classId, genLevel, 3)
+        val genScale = if (isOutOfTen.value) 2.0 else 1.0
+        // الناجحون أولًا بحسب المعدل العام، ثم الراسبون (ومنهم الممنوع من النجاح) بحسب المعدل العام
+        val posAllG = avgMap.entries.filter { it.key !in absentYear && it.value > 0.0 }.sortedByDescending { it.value }
+        val posPassG = posAllG.filter { it.value / genScale >= genFailBound && !passBlocked(it.key, classId, 3) }
+        val posPassGIds = posPassG.map { it.key }.toSet()
+        val posList = posPassG.map { it.key to it.value } + posAllG.filter { it.key !in posPassGIds }.map { it.key to it.value }
+        // من غاب عن بعض المواد في الفصول يأتي فوق من غاب عن كل المواد
+        val partialYear: Map<Long, Double> = classStudents.filter { it.id in absentYear }.mapNotNull { st ->
+            yearPartialAverage(st.id, classId)?.let { st.id to it }
+        }.toMap()
+        val absList = classStudents.filter { it.id in partialYear.keys }.sortedByDescending { partialYear[it.id] ?: 0.0 }.map { it.id to (partialYear[it.id] ?: 0.0) } +
+            classStudents.filter { it.id in absentYear && it.id !in partialYear.keys }.map { it.id to -1.0 }
+        val zeroList = classStudents.filter { st ->
+            st.id !in absentYear && (avgMap[st.id] ?: 0.0) <= 0.0 &&
+                (allG.any { it.studentId == st.id } || allM.any { it.studentId == st.id })
+        }.map { it.id to 0.0 }
         var rank = 1
-        var previousAvg = -1.0
-        val rankMap = sorted.mapIndexed { index, entry ->
-            if (entry.value != previousAvg) {
+        var previousAvg = -2.0
+        var previousTierG = -1
+        val rankMap = (posList + absList + zeroList).mapIndexed { index, entry ->
+            val tierG = if (entry.first in posPassGIds) 0 else if (entry.first in partialYear.keys) 2 else if (entry.first in absentYear) 3 else if (entry.second > 0.0) 1 else 4
+            if (tierG != previousTierG || Math.abs(entry.second - previousAvg) > 1e-9) {
                 rank = index + 1
-                previousAvg = entry.value
+                previousAvg = entry.second
+                previousTierG = tierG
             }
-            entry.key to rank
+            entry.first to rank
         }.toMap()
 
         generalAvgCache = avgMap
         generalRankCache = rankMap
         generalCacheClassId = classId
         generalCacheKey = key
+        gcRefG = allG; gcRefM = allM; gcRefS = students.value; gcRefSub = subjects.value; gcRefCust = customizations.value; gcFormula = useFinalExamFormula.value; gcRefAbs = _absences.value
     }
 
     fun calculateStudentGeneralAverage(studentId: Long, classId: Long): Double {
@@ -4452,7 +4976,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
             builder.append("الدرجات والمواد:\n")
             subsList.forEach { sub ->
                 val score = perf.gradesMap[sub.id]
-                val scoreStr = if (score != null) "${HtmlReportHelper.formatCleanNumber(score)}/${sub.maxPoints}" else "غير مسجل"
+                val scoreStr = if (sub.id in perf.justifiedSubjectIds) "غائب بمبرر" else if (score != null) "${HtmlReportHelper.formatCleanNumber(score)}/${sub.maxPoints}" else "غير مسجل"
                 builder.append("- ${sub.name}: $scoreStr\n")
             }
             builder.append("-----------------------------\n")
@@ -4526,7 +5050,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                 builder.append(String.format("%-20s", perf.student.name))
                 sortedSubsList.forEach { sub ->
                     val score = perf.gradesMap[sub.id]
-                    val scoreStr = if (score != null) HtmlReportHelper.formatCleanNumber(score) else "-"
+                    val scoreStr = if (sub.id in perf.justifiedSubjectIds) "غ|م" else if (score != null) HtmlReportHelper.formatCleanNumber(score) else "-"
                     builder.append(" | ").append(scoreStr)
                 }
                 if (termId == 3 || termId == 4) {
@@ -4570,7 +5094,9 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                 if (cust != null) {
                     Subject(
                         id = rawSub.id,
-                        name = if (cust.name.isBlank()) rawSub.name else cust.name,
+                        // الاسم القديم الافتراضي لمادة الفرنسية المحفوظ في تخصيصات الأقسام القديمة يُعرض «Français»
+                        name = if (cust.name.isBlank()) rawSub.name
+                               else if (cust.name == "الفرنسية - Français") "Français" else cust.name,
                         level = rawSub.level,
                         maxPoints = cust.maxPoints,
                         classId = rawSub.classId
@@ -4667,6 +5193,166 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 onDone(count)
             }
+        }
+    }
+
+    // ===== نظام تنقيط المسابقة (امتحان شهادة الدروس الابتدائية) للسنة السادسة =====
+    // نقاط المواد في المسابقة (المجموع 200). التربية الفنية (605) والرياضة البدنية (609) خارج المسابقة فتُخفى.
+    // يُنفَّذ بتخصيصات المواد نفسها (ClassSubjectCustomization) فتمرّ كل الحسابات والكشوف من buildClassSubjects كما هي.
+    // يُطبَّق على السنتين الخامسة والسادسة (معرّفات المواد: 5xx و6xx بالترتيب نفسه).
+    private fun concoursMaxFor(level: Int): Map<Long, Int> { val b = level * 100L; return mapOf(b + 1 to 20, b + 2 to 50, b + 3 to 50, b + 4 to 10, b + 6 to 30, b + 7 to 20, b + 8 to 20) }
+    private fun concoursHiddenFor(level: Int): Set<Long> { val b = level * 100L; return setOf(b + 5, b + 9) }
+
+    /** هل قسم السنة السادسة يعمل الآن بنظام المسابقة؟ (مشتقّ من حالة المواد الفعلية فلا يخالفها أبدًا) */
+    fun isConcoursMode(
+        classId: Long,
+        level: Int,
+        allSubjects: List<Subject> = subjects.value,
+        allCustomizations: List<ClassSubjectCustomization> = customizations.value
+    ): Boolean {
+        if (level != 5 && level != 6) return false
+        val concoursMax = concoursMaxFor(level)
+        val concoursHidden = concoursHiddenFor(level)
+        val subs = buildClassSubjects(classId, level, allSubjects, allCustomizations)
+        if (subs.any { it.id in concoursHidden }) return false
+        val byId = subs.associateBy { it.id }
+        val official = allSubjects.filter { it.level == level }.map { it.id }.toSet()
+        if (!official.containsAll(concoursMax.keys)) return false
+        return concoursMax.all { (id, mx) -> byId[id]?.maxPoints == mx }
+    }
+
+    private fun concoursBackupKey(classId: Long) = "concours_backup_$classId"
+
+    private fun concoursGMaxKey(classId: Long) = "concours_gmax_$classId"
+    private fun concoursGradesKey(classId: Long) = "concours_grades_$classId"
+
+    /**
+     * تفعيل نظام المسابقة. تُحوَّل درجات المواد التي تتغير نقاطها بالنسبة (الدرجة × النقاط الجديدة ÷ القديمة)
+     * فتبقى نسبة كل تلميذ كما هي، وتُحفظ الدرجات الأصلية لتعود عند الإلغاء. onDone يُستدعى بعدد الدرجات المحوَّلة.
+     */
+    fun enableConcoursMode(classId: Long, onDone: (Int) -> Unit) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            var converted = 0
+            try {
+                val level = classSections.value.find { it.id == classId }?.level ?: 6
+                if (level != 5 && level != 6) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { onDone(0) }; return@launch }
+                val concoursMax = concoursMaxFor(level)
+                val concoursHidden = concoursHiddenFor(level)
+                val concoursTouchedIds = concoursMax.keys + concoursHidden
+                // النقاط الحالية الفعلية لكل مادة (قبل أي تغيير)، ولو كانت مخفية
+                val cust = customizations.value.filter { it.classId == classId }.associateBy { it.subjectId }
+                val rawById = subjects.value.filter { it.level == level }.associateBy { it.id }
+                val oldMax = HashMap<Long, Int>()
+                for (id in concoursMax.keys) {
+                    val raw = rawById[id] ?: continue
+                    oldMax[id] = cust[id]?.maxPoints ?: raw.maxPoints
+                }
+                // أولًا: نسخة احتياطية للتخصيصات القديمة
+                val existing = customizations.value.filter { it.classId == classId && it.subjectId in concoursTouchedIds }
+                prefs.edit().putString(
+                    concoursBackupKey(classId),
+                    existing.joinToString(";") { "${it.subjectId}|${it.maxPoints}|${if (it.isHidden) 1 else 0}|${it.name.replace("|", " ").replace(";", " ")}" }.ifEmpty { "-" }
+                ).apply()
+                // ثانيًا: نسخة احتياطية للدرجات الأصلية وللنقاط القديمة ثم التحويل بالنسبة
+                val ids = _students.value.filter { it.classId == classId }.map { it.id }.toSet()
+                val toConvert = _grades.value.filter { g ->
+                    g.studentId in ids && concoursMax[g.subjectId] != null &&
+                        (oldMax[g.subjectId] ?: 0) > 0 && oldMax[g.subjectId] != concoursMax[g.subjectId]
+                }
+                prefs.edit()
+                    .putString(concoursGMaxKey(classId), oldMax.entries.joinToString(",") { "${it.key}=${it.value}" })
+                    .putString(concoursGradesKey(classId), toConvert.joinToString(";") { "${it.studentId}|${it.subjectId}|${it.termId}|${java.lang.Double.doubleToLongBits(it.score)}" }.ifEmpty { "-" })
+                    .apply()
+                val updated = toConvert.map { g ->
+                    val nm = concoursMax[g.subjectId]!!.toDouble()
+                    val om = oldMax[g.subjectId]!!.toDouble()
+                    g.copy(score = (g.score * nm / om).coerceIn(0.0, nm))
+                }
+                if (updated.isNotEmpty()) repository.insertGrades(updated)
+                converted = updated.size
+                // ثالثًا: تغيير المواد
+                for ((id, mx) in concoursMax) {
+                    val raw = rawById[id] ?: continue
+                    val ex = cust[id]
+                    repository.insertCustomization(ClassSubjectCustomization(classId = classId, subjectId = id, name = ex?.name ?: raw.name, maxPoints = mx, isHidden = false))
+                }
+                for (id in concoursHidden) {
+                    val raw = rawById[id] ?: continue
+                    val ex = cust[id]
+                    repository.insertCustomization(ClassSubjectCustomization(classId = classId, subjectId = id, name = ex?.name ?: raw.name, maxPoints = ex?.maxPoints ?: raw.maxPoints, isHidden = true))
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { onDone(converted) }
+        }
+    }
+
+    /**
+     * إلغاء نظام المسابقة: تعود المواد إلى ما كانت عليه، وتعود الدرجات الأصلية كما كانت تمامًا،
+     * وما رُصد أو عُدّل أثناء التفعيل يُحوَّل بالنسبة إلى النقاط القديمة.
+     */
+    fun disableConcoursMode(classId: Long, onDone: () -> Unit) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val level = classSections.value.find { it.id == classId }?.level ?: 6
+                if (level != 5 && level != 6) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { onDone() }; return@launch }
+                val concoursMax = concoursMaxFor(level)
+                val concoursHidden = concoursHiddenFor(level)
+                val concoursTouchedIds = concoursMax.keys + concoursHidden
+                val rawById = subjects.value.filter { it.level == level }.associateBy { it.id }
+                // النقاط القديمة: من السجل المحفوظ، وإلا من النظام الرسمي
+                val oldMax = HashMap<Long, Int>()
+                for (id in concoursMax.keys) rawById[id]?.let { oldMax[id] = it.maxPoints }
+                prefs.getString(concoursGMaxKey(classId), null)?.split(",")?.forEach { p ->
+                    val kv = p.split("=")
+                    val id = kv.getOrNull(0)?.toLongOrNull(); val mx = kv.getOrNull(1)?.toIntOrNull()
+                    if (id != null && mx != null && mx > 0) oldMax[id] = mx
+                }
+                // الدرجات الأصلية وقت التفعيل
+                val originals = HashMap<Triple<Long, Long, Int>, Double>()
+                prefs.getString(concoursGradesKey(classId), null)?.takeIf { it != "-" }?.split(";")?.forEach { row ->
+                    val p = row.split("|")
+                    if (p.size == 4) {
+                        val st = p[0].toLongOrNull(); val sb = p[1].toLongOrNull(); val tm = p[2].toIntOrNull(); val bits = p[3].toLongOrNull()
+                        if (st != null && sb != null && tm != null && bits != null) originals[Triple(st, sb, tm)] = java.lang.Double.longBitsToDouble(bits)
+                    }
+                }
+                val ids = _students.value.filter { it.classId == classId }.map { it.id }.toSet()
+                val restored = ArrayList<Grade>()
+                for (g in _grades.value) {
+                    if (g.studentId !in ids) continue
+                    val nm = concoursMax[g.subjectId] ?: continue
+                    val om = oldMax[g.subjectId] ?: continue
+                    if (om == nm || om <= 0) continue
+                    val key = Triple(g.studentId, g.subjectId, g.termId)
+                    val orig = originals[key]
+                    // درجة لم تُلمس أثناء التفعيل: تعود إلى أصلها تمامًا. غير ذلك: تحويل بالنسبة.
+                    val back = if (orig != null && Math.abs(orig * nm / om - g.score) < 1e-6) orig
+                               else (g.score * om / nm).coerceIn(0.0, om.toDouble())
+                    restored.add(g.copy(score = back))
+                }
+                if (restored.isNotEmpty()) repository.insertGrades(restored)
+                // المواد
+                for (id in concoursTouchedIds) repository.deleteCustomization(classId, id)
+                val backup = prefs.getString(concoursBackupKey(classId), null)
+                if (backup != null && backup != "-") {
+                    backup.split(";").forEach { row ->
+                        val p = row.split("|")
+                        if (p.size >= 4) {
+                            val id = p[0].toLongOrNull()
+                            val mx = p[1].toIntOrNull()
+                            if (id != null && mx != null) {
+                                repository.insertCustomization(ClassSubjectCustomization(classId = classId, subjectId = id, name = p.drop(3).joinToString("|"), maxPoints = mx, isHidden = p[2] == "1"))
+                            }
+                        }
+                    }
+                }
+                prefs.edit().remove(concoursBackupKey(classId)).remove(concoursGMaxKey(classId)).remove(concoursGradesKey(classId)).apply()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { onDone() }
         }
     }
 
@@ -4799,7 +5485,8 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
             val classDocRef = db.collection("teachers").document(teacherId)
                 .collection("classes").document(classId.toString())
 
-            val classUpdateMap = mapOf(
+            val nowAt = com.example.data.security.TrustedClock.now()
+            val classUpdateMap = mutableMapOf<String, Any>(
                 "id" to classId,
                 "teacherId" to teacherId,
                 "isTerm1Activated" to newT1,
@@ -4808,6 +5495,10 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                 "isTerm4Activated" to newT4,
                 "isActivated" to newIsAct
             )
+            // تاريخ التفعيل (لمداخيل الأشهر): يُسجَّل فقط عند تحويل الفصل من غير مفعّل إلى مفعّل
+            if (newStatus && termId in 2..4 && !(when (termId) { 2 -> curT2; 3 -> curT3; else -> curT4 })) {
+                classUpdateMap["term${termId}ActivatedAt"] = nowAt
+            }
             classDocRef.set(classUpdateMap, com.google.firebase.firestore.SetOptions.merge())
                 .addOnSuccessListener {
                     onSuccess()
@@ -4839,6 +5530,8 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
             }.addOnSuccessListener { existingDoc ->
 
             val curT1 = existingDoc.getBoolean("isTerm1Activated") ?: true
+            val curT2Old = existingDoc.getBoolean("isTerm2Activated") ?: false
+            val curT3Old = existingDoc.getBoolean("isTerm3Activated") ?: false
             val curT4 = existingDoc.getBoolean("isTerm4Activated") ?: false
             val newIsActivated = curT1 && curT4
 
@@ -4855,7 +5548,8 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
             }
 
             val db = FirebaseFirestore.getInstance()
-            val classUpdateMap = mapOf(
+            val nowAtAll = com.example.data.security.TrustedClock.now()
+            val classUpdateMap = mutableMapOf<String, Any>(
                 "id" to classId,
                 "teacherId" to teacherId,
                 "isTerm1Activated" to curT1,
@@ -4864,6 +5558,8 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                 "isTerm4Activated" to curT4,
                 "isActivated" to newIsActivated
             )
+            if (!curT2Old) classUpdateMap["term2ActivatedAt"] = nowAtAll
+            if (!curT3Old) classUpdateMap["term3ActivatedAt"] = nowAtAll
 
             db.collection("teachers").document(teacherId)
                 .collection("classes").document(classId.toString())
@@ -4915,6 +5611,339 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                 }
         } catch (e: Exception) {
             onComplete?.invoke(false, e.message)
+        }
+    }
+
+    // ===== طلبات التفعيل بالدفع (تظهر لمدير الأقسام لحظيًا) =====
+    private val _pendingPayRequests = MutableStateFlow<List<PaymentRequest>>(emptyList())
+    val pendingPayRequests: StateFlow<List<PaymentRequest>> = _pendingPayRequests.asStateFlow()
+    private val _payListenError = MutableStateFlow<String?>(null)
+    val payListenError: StateFlow<String?> = _payListenError.asStateFlow()
+    private val _newPayRequestEvent = kotlinx.coroutines.flow.MutableSharedFlow<PaymentRequest>(extraBufferCapacity = 16)
+    val newPayRequestEvent: kotlinx.coroutines.flow.SharedFlow<PaymentRequest> = _newPayRequestEvent
+    private var payRequestsListener: ListenerRegistration? = null
+
+    private fun parsePayRequest(doc: com.google.firebase.firestore.DocumentSnapshot, kind: String = "class"): PaymentRequest? {
+        return try {
+            @Suppress("UNCHECKED_CAST")
+            val rawItems = doc.get("items") as? List<Map<String, Any?>> ?: emptyList()
+            val items = rawItems.map {
+                PaymentRequestItem(
+                    classId = (it["classId"] as? Number)?.toLong() ?: 0L,
+                    className = it["className"] as? String ?: "",
+                    wilaya = it["wilaya"] as? String ?: "",
+                    academicYear = it["academicYear"] as? String ?: "",
+                    plan = it["plan"] as? String ?: "single",
+                    termId = (it["termId"] as? Number)?.toInt() ?: 2
+                )
+            }
+            val courseItems = if (kind == "course") listOf(
+                PaymentRequestItem(0L, "دورة: " + (doc.getString("specTitle") ?: ""), "", "", "course", 0)
+            ) else items
+            PaymentRequest(
+                id = doc.id,
+                userId = doc.getString("userId") ?: return null,
+                email = doc.getString("email") ?: "",
+                createdAt = (doc.get("createdAt") as? Number)?.toLong() ?: 0L,
+                items = courseItems,
+                amountDue = (doc.get("amountDue") as? Number)?.toInt() ?: 0,
+                grossAmount = (doc.get("grossAmount") as? Number)?.toInt() ?: 0,
+                freeCount = (doc.get("freeCount") as? Number)?.toInt() ?: 0,
+                walletName = doc.getString("walletName") ?: "",
+                walletId = doc.getString("wallet") ?: "",
+                fromPhone = doc.getString("fromPhone") ?: "",
+                txnId = doc.getString("txnId") ?: "",
+                proofB64 = doc.getString("proofB64"),
+                kind = kind,
+                courseDays = (doc.get("days") as? Number)?.toInt() ?: 0
+            )
+        } catch (e: Exception) { null }
+    }
+
+    /** يجلب طلبًا واحدًا بمعرّفه مباشرة (دون الاعتماد على الاستماع اللحظي): (الطلب أو null، حالته، رسالة خطأ). */
+    fun fetchPayRequestById(id: String, cb: (PaymentRequest?, String?, String?) -> Unit) {
+        val db = FirebaseFirestore.getInstance()
+        db.collection("activation_requests").document(id).get()
+            .addOnSuccessListener { d ->
+                if (!d.exists()) { cb(null, null, null); return@addOnSuccessListener }
+                cb(parsePayRequest(d, "class"), d.getString("status"), null)
+            }
+            .addOnFailureListener { e -> cb(null, null, e.message ?: "تعذّر الاتصال") }
+    }
+
+    private var classPayList: List<PaymentRequest> = emptyList()
+    private var coursePayList: List<PaymentRequest> = emptyList()
+    private var coursePayListener: ListenerRegistration? = null
+
+    private fun publishPayLists() {
+        _pendingPayRequests.value = (classPayList + coursePayList).sortedBy { it.createdAt }
+    }
+
+    private fun listenPay(collection: String, kind: String, onList: (List<PaymentRequest>) -> Unit): ListenerRegistration {
+        var first = true
+        return FirebaseFirestore.getInstance().collection(collection)
+            .whereEqualTo("type", "payment")
+            .whereEqualTo("status", "pending")
+            .addSnapshotListener { snap, err ->
+                if (err != null || snap == null) {
+                    _payListenError.value = err?.message ?: "تعذّر الاستماع للطلبات"
+                    return@addSnapshotListener
+                }
+                _payListenError.value = null
+                val list = snap.documents.mapNotNull { parsePayRequest(it, kind) }
+                if (!first) {
+                    snap.documentChanges
+                        .filter { it.type == com.google.firebase.firestore.DocumentChange.Type.ADDED }
+                        .mapNotNull { parsePayRequest(it.document, kind) }
+                        .forEach { _newPayRequestEvent.tryEmit(it) }
+                }
+                first = false
+                onList(list)
+            }
+    }
+
+    /** يبدأ الاستماع اللحظي لطلبات الدفع المعلّقة (للمدير فقط): الأقسام والدورات. */
+    fun startPayRequestsListener() {
+        if (coursePayListener != null) return
+        // استمارة الدفع للأقسام أُلغيت: لا استماع لطلبات الأقسام المعلّقة القديمة (لا نقطة حمراء ولا إشعار)
+        coursePayListener = listenPay("course_activation_requests", "course") { coursePayList = it; publishPayLists() }
+    }
+
+    fun stopPayRequestsListener() {
+        payRequestsListener?.remove(); payRequestsListener = null
+        coursePayListener?.remove(); coursePayListener = null
+        classPayList = emptyList(); coursePayList = emptyList()
+        _pendingPayRequests.value = emptyList()
+    }
+
+    private fun finishPayRequest(req: PaymentRequest, status: String, onResult: (Boolean, String) -> Unit, okMsg: String, rejectReason: String = "") {
+        val data = mutableMapOf<String, Any>(
+            "status" to status,
+            "completedAt" to System.currentTimeMillis(),
+            "hasProof" to false,
+            // تُحذف الصورة بعد المعالجة لتبقى قاعدة البيانات خفيفة
+            "proofB64" to com.google.firebase.firestore.FieldValue.delete()
+        )
+        if (rejectReason.isNotEmpty()) data["rejectReason"] = rejectReason
+        if (req.kind == "course" && status == "completed") {
+            val cal = java.util.Calendar.getInstance()
+            cal.add(java.util.Calendar.DAY_OF_YEAR, com.example.data.course.CourseSubscriptionStore.SUBSCRIPTION_DAYS) // المدة ثابتة ولا تؤخذ من الطلب
+            data["activatedAt"] = System.currentTimeMillis()
+            data["expiresAt"] = cal.timeInMillis
+        }
+        val coll = if (req.kind == "course") "course_activation_requests" else "activation_requests"
+        FirebaseFirestore.getInstance().collection(coll).document(req.id)
+            .update(data)
+            .addOnSuccessListener { onResult(true, okMsg) }
+            .addOnFailureListener { onResult(false, "تمّ التنفيذ لكن تعذّر تحديث حالة الطلب: ${it.message}") }
+    }
+
+    /** فحص سلامة الطلب محليًا: المبلغ والخطة وهوية صاحب الطلب. يرجع قائمة مشاكل (فارغة = سليم). */
+    fun payIssues(req: PaymentRequest): List<String> {
+        val out = mutableListOf<String>()
+        if (req.userId.isBlank()) out.add("لا يوجد معرّف لصاحب الطلب")
+        if (req.walletId != "whatsapp") {
+            if (!req.txnId.all { it.isDigit() } || req.txnId.length !in 6..21) out.add("رقم المعاملة غير صالح")
+            if (!req.fromPhone.all { it.isDigit() } || req.fromPhone.length != 8) out.add("رقم هاتف المرسل غير صالح")
+        }
+        if (req.kind == "course") {
+            if (req.amountDue != 200 || req.grossAmount != 200) out.add("مبلغ الدورة ${req.amountDue} بدل 200")
+            return out
+        }
+        if (req.items.isEmpty() || req.items.size > 60) out.add("عدد الأقسام غير معقول (${req.items.size})")
+        if (!req.id.startsWith(req.userId + "_pay_")) out.add("معرّف الطلب لا يطابق صاحبه")
+        val allowed = setOf("single", "full", "final")
+        if (req.items.any { it.plan !in allowed }) out.add("خطة غير معروفة")
+        if (req.items.any { (it.plan == "final" && it.termId != 4) || (it.plan == "single" && it.termId !in 2..3) }) out.add("الفصل لا يطابق الخطة")
+        if (req.items.map { it.classId }.toSet().size != req.items.size) out.add("قسم مكرّر في الطلب")
+        val expected = com.example.ui.screens.PayConfig.due(req.items.map { it.plan })
+        // الإصدارات القديمة كانت تحسب كل فصل مفرد بـ 190 دون خصم الزوج؛ يُقبل مبلغها القديم أيضًا (هو الأعلى فلا خسارة)
+        val oldUnits = req.items.map { com.example.ui.screens.PayConfig.price(it.plan) }
+        val oldExpected = oldUnits.sum() - oldUnits.sorted().take(com.example.ui.screens.PayConfig.freeCount(req.items.size)).sum()
+        if (req.amountDue != expected && req.amountDue != oldExpected) out.add("المبلغ المكتوب ${req.amountDue} والمفروض $expected")
+        return out
+    }
+
+    /** قبل التفعيل: الطلب ما زال معلّقًا، وسليم، ورقم معاملته لم يُستعمل في طلب آخر. */
+    private fun preflightApprove(req: PaymentRequest, cb: (String?) -> Unit) {
+        val issues = payIssues(req)
+        if (issues.isNotEmpty()) { cb("لا يمكن التفعيل: " + issues.joinToString("، ")); return }
+        val db = FirebaseFirestore.getInstance()
+        val coll = if (req.kind == "course") "course_activation_requests" else "activation_requests"
+        db.collection(coll).document(req.id).get()
+            .addOnSuccessListener { d ->
+                if (d.getString("status") != "pending") { cb("هذا الطلب عولج من قبل (الحالة: ${d.getString("status")})"); return@addOnSuccessListener }
+                if (req.walletId == "whatsapp") { cb(null); return@addOnSuccessListener }
+                val cols = listOf("activation_requests", "course_activation_requests")
+                var left = cols.size
+                var dup: String? = null
+                var failed = false
+                cols.forEach { c ->
+                    db.collection(c).whereEqualTo("txnId", req.txnId).get()
+                        .addOnSuccessListener { q ->
+                            q.documents.firstOrNull { it.id != req.id }?.let { o ->
+                                dup = "رقم المعاملة ${req.txnId} مستعمل في طلب آخر (${o.getString("email") ?: ""}، الحالة: ${o.getString("status") ?: ""})"
+                            }
+                            if (--left == 0 && !failed) cb(dup?.let { "لا يمكن التفعيل: $it" })
+                        }
+                        .addOnFailureListener { e ->
+                            if (!failed) { failed = true; cb("تعذّر التحقق من تكرار رقم المعاملة: ${e.message}") }
+                        }
+                }
+            }
+            .addOnFailureListener { e -> cb("تعذّر قراءة الطلب: ${e.message}") }
+    }
+
+    private fun termsOfItem(plan: String, termId: Int): Set<Int> = when (plan) {
+        "full" -> setOf(2, 3)
+        "final" -> setOf(4)
+        else -> setOf(termId)
+    }
+
+    /** يمنع تعارض تفعيلين لنفس القسم والفصل (بالطريقة القديمة أو الجديدة). */
+    private fun checkClassConflicts(req: PaymentRequest, cb: (String?) -> Unit) {
+        if (req.kind == "course") { cb(null); return }
+        val db = FirebaseFirestore.getInstance()
+        db.collection("activation_requests")
+            .whereEqualTo("userId", req.userId).whereEqualTo("status", "pending").get()
+            .addOnSuccessListener { q ->
+                val mine = req.items.associate { it.classId to termsOfItem(it.plan, it.termId) }
+                for (d in q.documents) {
+                    if (d.id == req.id) continue
+                    @Suppress("UNCHECKED_CAST")
+                    val its = d.get("items") as? List<Map<String, Any?>>
+                    val pairs: List<Pair<Long, Set<Int>>> = if (its != null) its.map {
+                        ((it["classId"] as? Number)?.toLong() ?: -1L) to termsOfItem(it["plan"] as? String ?: "single", (it["termId"] as? Number)?.toInt() ?: 2)
+                    } else listOf(((d.get("classId") as? Number)?.toLong() ?: -1L) to (if (d.id.contains("_23_")) setOf(2, 3) else setOf((d.get("termId") as? Number)?.toInt() ?: 2)))
+                    for ((cid, terms) in pairs) {
+                        if (mine[cid]?.intersect(terms)?.isNotEmpty() == true) {
+                            cb("يوجد طلب تفعيل آخر معلّق لنفس القسم والفصل (${if (its != null) "بالاستمارة" else "بالطريقة القديمة"}). عالج أحدهما أو ارفضه أولًا حتى لا يتعارض تفعيلان.")
+                            return@addOnSuccessListener
+                        }
+                    }
+                }
+                // هل القسم مفعّل أصلًا؟
+                var left = req.items.size
+                var problem: String? = null
+                if (left == 0) { cb(null); return@addOnSuccessListener }
+                req.items.forEach { it ->
+                    db.collection("teachers").document(req.userId).collection("classes").document(it.classId.toString()).get()
+                        .addOnSuccessListener { c ->
+                            val terms = termsOfItem(it.plan, it.termId)
+                            val active = terms.filter { t -> c.getBoolean("isTerm${t}Activated") == true }
+                            if (active.isNotEmpty() && problem == null) {
+                                problem = "القسم ${it.className} مفعّل مسبقًا للفصل ${active.joinToString("، ")} (ربما فُعّل بالطريقة القديمة). لا تفعّله مرة ثانية؛ ارفض هذا الطلب أو راجع الدفع."
+                            }
+                            if (!c.exists() && problem == null) problem = "القسم ${it.className} غير موجود عند المستخدم على الخادم."
+                            if (--left == 0) cb(problem)
+                        }
+                        .addOnFailureListener { e -> if (problem == null) problem = "تعذّر قراءة القسم ${it.className}: ${e.message}"; if (--left == 0) cb(problem) }
+                }
+            }
+            .addOnFailureListener { e -> cb("تعذّر التحقق من الطلبات الأخرى: ${e.message}") }
+    }
+
+    /** تفعيل كل أقسام الطلب واحدًا بعد الآخر ثم إغلاق الطلب. */
+    fun approvePayRequest(req: PaymentRequest, onResult: (Boolean, String) -> Unit) {
+        preflightApprove(req) { problem ->
+            if (problem != null) { onResult(false, problem); return@preflightApprove }
+            // لا منع عند وجود طلب آخر معلّق أو فصل مفعّل: يُفعَّل غير المفعّل فقط ويبقى المفعّل كما هو
+            doApprovePayRequest(req, onResult)
+        }
+    }
+
+    private fun doApprovePayRequest(req: PaymentRequest, onResult: (Boolean, String) -> Unit) {
+        if (req.kind == "course") {
+            finishPayRequest(req, "completed", onResult, "تم تفعيل الدورة ✅")
+            return
+        }
+        val remaining = req.items.toMutableList()
+        var activatedNow = 0
+        var alreadyActive = 0
+        fun next() {
+            val item = remaining.removeFirstOrNull()
+            if (item == null) {
+                val extra = if (alreadyActive > 0) " (منها $alreadyActive فصل كان مفعّلًا فبقي كما هو)" else ""
+                finishPayRequest(req, "completed", onResult, "تم تفعيل $activatedNow فصل جديد ✅$extra")
+                return
+            }
+            val ko: (String) -> Unit = { m -> onResult(false, "تعذّر تفعيل ${item.className}: $m") }
+            FirebaseFirestore.getInstance().collection("teachers").document(req.userId)
+                .collection("classes").document(item.classId.toString()).get()
+                .addOnSuccessListener { c ->
+                    val todo = termsOfItem(item.plan, item.termId).sorted().filter { t -> c.getBoolean("isTerm${t}Activated") != true }.toMutableList()
+                    alreadyActive += termsOfItem(item.plan, item.termId).size - todo.size
+                    fun nextTerm() {
+                        val t = todo.removeFirstOrNull()
+                        if (t == null) { next(); return }
+                        toggleClassTermActivation(teacherId = req.userId, classId = item.classId, termId = t, currentTermStatus = false,
+                            onSuccess = { activatedNow++; nextTerm() }, onFailure = ko)
+                    }
+                    nextTerm()
+                }
+                .addOnFailureListener { e -> ko(e.message ?: "") }
+        }
+        next()
+    }
+
+    fun rejectPayRequest(req: PaymentRequest, onResult: (Boolean, String) -> Unit) {
+        finishPayRequest(req, "rejected", onResult, "تم رفض الطلب", "الدفع غير سليم")
+    }
+
+    // ---------- «طلباتي» عند المستخدم ----------
+    private val _myRequestsVersion = MutableStateFlow(0)
+    val myRequestsVersion: StateFlow<Int> = _myRequestsVersion.asStateFlow()
+    private val _myRequestsUnseen = MutableStateFlow(0)
+    val myRequestsUnseen: StateFlow<Int> = _myRequestsUnseen.asStateFlow()
+
+    fun refreshMyRequestsBadge() {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        _myRequestsUnseen.value = com.example.ui.screens.MyRequestsStore.unseenCount(getApplication(), uid)
+    }
+
+    /** يقرأ حالة الطلبات المعلّقة من الخادم (يحتاج إنترنت) ويحدّث الحالة المحفوظة ويُنبّه المستخدم. */
+    fun refreshMyRequests() {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val app = getApplication<Application>()
+        refreshMyRequestsBadge()
+        com.example.ui.screens.MyRequestsStore.all(app, uid).filter { it.status == "pending" }.forEach { r ->
+            val coll = if (r.kind == "course") "course_activation_requests" else "activation_requests"
+            try {
+                FirebaseFirestore.getInstance().collection(coll).document(r.id).get()
+                    .addOnSuccessListener { d ->
+                        if (!d.exists()) return@addOnSuccessListener
+                        val st = d.getString("status") ?: return@addOnSuccessListener
+                        if (st != "completed" && st != "rejected") return@addOnSuccessListener
+                        val reason = d.getString("rejectReason") ?: if (st == "rejected") "الدفع غير سليم" else ""
+                        if (com.example.ui.screens.MyRequestsStore.updateStatus(app, uid, r.id, st, reason)) {
+                            _myRequestsVersion.value = _myRequestsVersion.value + 1
+                            refreshMyRequestsBadge()
+                            // الطلب فُعِّل عند المدير: اقرأ حالة الأقسام من الخادم الآن حتى تظهر الفصول المفعّلة فورًا
+                            if (st == "completed") viewModelScope.launch { try { syncActivationStatesFromServer() } catch (_: Throwable) {} }
+                            viewModelScope.launch {
+                                try {
+                                    if (st == "rejected") {
+                                        repository.insertLocalNotification(
+                                            LocalNotification(
+                                                title = "تم رفض طلب التفعيل ❌",
+                                                message = "$reason. يمكنك إعادة المحاولة من صفحة «التفعيل 🔓» في القائمة الجانبية.",
+                                                createdAt = System.currentTimeMillis(), isRead = false, classId = 0L
+                                            )
+                                        )
+                                    } else if (r.kind == "course") {
+                                        repository.insertLocalNotification(
+                                            LocalNotification(
+                                                title = "تم تفعيل الدورة ✅",
+                                                message = r.title + ". تجد حالة طلبك في صفحة «التفعيل 🔓».",
+                                                createdAt = System.currentTimeMillis(), isRead = false, classId = 0L
+                                            )
+                                        )
+                                    }
+                                } catch (_: Throwable) {}
+                            }
+                        }
+                    }
+            } catch (_: Throwable) {}
         }
     }
 
@@ -4982,7 +6011,10 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                                     sectionName = sectionNameVal,
                                     isTerm1Completed = isTerm1CompletedVal,
                                     isTerm2Completed = isTerm2CompletedVal,
-                                    isTerm3Completed = isTerm3CompletedVal
+                                    isTerm3Completed = isTerm3CompletedVal,
+                                    term2ActivatedAt = (doc.get("term2ActivatedAt") as? Number)?.toLong() ?: 0L,
+                                    term3ActivatedAt = (doc.get("term3ActivatedAt") as? Number)?.toLong() ?: 0L,
+                                    term4ActivatedAt = (doc.get("term4ActivatedAt") as? Number)?.toLong() ?: 0L
                                 )
                             } catch (e: Exception) {
                                 null
@@ -5523,12 +6555,16 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** سبب آخر فشل في البحث عن قسم (للمدير فقط): رمز خطأ Firebase ونصه، أو null إن لم يكن خطأً بل لا نتيجة. */
+    @Volatile var lastResolveError: String? = null
+
     fun resolveActivationTarget(
         classId: Long?,
         email: String?,
         onResult: (teacherUid: String?, className: String?) -> Unit
     ) {
         val db = FirebaseFirestore.getInstance()
+        lastResolveError = null
         if (classId != null) {
             db.collectionGroup("classes")
                 .whereEqualTo("id", classId)
@@ -5546,6 +6582,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
                 .addOnFailureListener {
+                    lastResolveError = ((it as? com.google.firebase.firestore.FirebaseFirestoreException)?.code?.name ?: "ERROR") + ": " + (it.message ?: "")
                     onResult(null, null)
                 }
         } else if (!email.isNullOrBlank()) {
@@ -5760,7 +6797,11 @@ data class ClassSectionForStats(
     val sectionName: String = "",
     val isTerm1Completed: Boolean = false,
     val isTerm2Completed: Boolean = false,
-    val isTerm3Completed: Boolean = false
+    val isTerm3Completed: Boolean = false,
+    /** وقت تفعيل كل فصل (0 = غير مسجَّل: تفعيل قديم قبل بدء تسجيل التواريخ). */
+    val term2ActivatedAt: Long = 0L,
+    val term3ActivatedAt: Long = 0L,
+    val term4ActivatedAt: Long = 0L
 ) {
     fun isTermUnlocked(termId: Int): Boolean {
         if (termId == 1) {
@@ -5788,3 +6829,31 @@ data class ClassSectionForStats(
     }
 }
 
+
+
+data class PaymentRequestItem(
+    val classId: Long,
+    val className: String,
+    val wilaya: String,
+    val academicYear: String,
+    val plan: String,
+    val termId: Int
+)
+
+data class PaymentRequest(
+    val id: String,
+    val userId: String,
+    val email: String,
+    val createdAt: Long,
+    val items: List<PaymentRequestItem>,
+    val amountDue: Int,
+    val grossAmount: Int,
+    val freeCount: Int,
+    val walletName: String,
+    val walletId: String,
+    val fromPhone: String,
+    val txnId: String,
+    val proofB64: String?,
+    val kind: String = "class",
+    val courseDays: Int = 0
+)

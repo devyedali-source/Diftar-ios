@@ -45,7 +45,12 @@ fun CompetencyAssessmentScreen(
     viewModel: TeacherViewModel,
     section: ClassSection,
     students: List<Student>,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    initialDisc: String? = null,
+    initialSphere: String? = null,
+    pullMode: String? = null,   // "all" مزدوج ، "ar" عربي ، "fr" فرنسي: يسحب الدفتر مباشرة ثم يغلق
+    pullCover: Boolean = false,
+    pullNames: String = "both"   // أسماء التلاميذ: "ar" عربي ، "fr" فرنسي ، "both" معًا
 ) {
     val ctx = LocalContext.current
     BackHandler { onClose() }
@@ -61,20 +66,31 @@ fun CompetencyAssessmentScreen(
         if (students.isEmpty()) (1..60).map { Student(id = -it.toLong(), name = "", classId = section.id) } else students
     }
 
-    var discIdx by remember { mutableStateOf(0) }
-    var chunkIdx by remember { mutableStateOf(0) }
+    var discIdx by remember { mutableStateOf(catalog.indexOfFirst { it.code == initialDisc }.coerceAtLeast(0)) }
+    var chunkIdx by remember {
+        mutableStateOf(
+            catalog.getOrNull(catalog.indexOfFirst { it.code == initialDisc }.coerceAtLeast(0))
+                ?.spheres?.indexOfFirst { it.code == initialSphere }?.takeIf { it >= 0 }?.div(3) ?: 0
+        )
+    }
     var tab by remember { mutableStateOf(0) } // 0 = دفتر المتابعة ، 1 = جدول الدعم
     var withCover by remember { mutableStateOf(false) }
     var withFrench by remember { mutableStateOf(false) }
     var coverJob by remember { mutableStateOf<((String?) -> Unit)?>(null) }
     // يسحب الدفتر، وإن فُعّل الغلاف تُفتح واجهة الغلاف أولاً ثم يُدرج في أول الملف
+    var frChoice by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
     val runExport: (String, () -> String) -> Unit = { fname, makeHtml ->
-        val build: (String?) -> Unit = { cover ->
+        val build: (String?, Boolean) -> Unit = { cover, fr ->
             var html = makeHtml()
             if (cover != null) html = com.example.ui.CoverDesign.insert(html, cover)
+            html = com.example.ui.BiHtml.mark(html, fr)
             com.example.ui.HtmlReportHelper.shareHtmlAsPdf(ctx, html, fname, isLandscape = true)
         }
-        if (withCover) coverJob = build else build(null)
+        // قبل السحب: يختار المستخدم مع الترجمة أو بدونها
+        frChoice = { fr -> if (withCover) coverJob = { c -> build(c, fr) } else build(null, fr) }
+    }
+    frChoice?.let { pick ->
+        TranslationChoiceDialog(onPick = { fr, _ -> frChoice = null; pick(fr) }, onDismiss = { frChoice = null })
     }
 
     val classEntries = remember(all, section.id) { all.filter { it.classId == section.id } }
@@ -89,17 +105,53 @@ fun CompetencyAssessmentScreen(
         CoverDialog(
             viewModel = viewModel,
             section = section,
-            bookTitle = "دفتر المتابعة",
-            onDismiss = { coverJob = null },
+            bookTitle = if (pullMode == "fr") "Cahier de suivi" else "دفتر المتابعة",
+            french = pullMode == "fr",
+            onDismiss = { coverJob = null; if (pullMode != null) onClose() },
             onResult = { c -> coverJob = null; job(c) }
         )
+    }
+    if (pullMode != null) {
+        // سحب مباشر للدفتر (مزدوج / عربي / فرنسي) من نافذة «دفاتر المعلم» دون المرور بصفحة المتابعة
+        val sel = when (pullMode) {
+            "fr" -> catalog.filter { it.code == "FR" }
+            "ar" -> catalog.filter { it.code != "FR" }
+            else -> catalog
+        }
+        val bi = pullMode != "ar"
+        LaunchedEffect(Unit) {
+            if (sel.isEmpty()) {
+                android.widget.Toast.makeText(ctx, com.example.ui.utils.uiT("لا توجد كفايات لهذا الدفتر في مستوى هذا القسم"), android.widget.Toast.LENGTH_LONG).show()
+                onClose()
+                return@LaunchedEffect
+            }
+            val fname = when (pullMode) {
+                "fr" -> "Cahier_de_suivi_francais_${section.name}.pdf"
+                "ar" -> "دفتر_متابعة_معلم_عربي_${section.name}.pdf"
+                else -> "دفتر_المتابعة_جميع_المواد_${section.name}.pdf"
+            }
+            val build: (String?) -> Unit = { cover ->
+                var html = com.example.ui.HtmlReportHelper.generateCompetencyAllHtml(
+                    ctx, section, exportStudents, sel, marks, notes, viewModel, bi,
+                    if (pullMode == "ar") "ar" else pullNames,
+                    frenchOnly = pullMode == "fr"
+                )
+                if (cover != null) html = com.example.ui.CoverDesign.insert(html, cover)
+                html = com.example.ui.BiHtml.mark(html, bi)
+                com.example.ui.HtmlReportHelper.shareHtmlAsPdf(ctx, html, fname, isLandscape = true)
+                onClose()
+            }
+            if (pullCover) coverJob = { c -> build(c) } else build(null)
+        }
+        Surface(modifier = Modifier.fillMaxSize(), color = BentoBg) {}
+        return
     }
     Surface(modifier = Modifier.fillMaxSize(), color = BentoBg) {
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع") }
                 Text(
-                    uiTf("دفتر المتابعة — {0}", section.name),
+                    uiTf("دفتر المتابعة — {0}", if (com.example.ui.utils.BiFr.enabled) com.example.ui.utils.BiFr.className(section.name) else section.name),
                     fontWeight = FontWeight.Bold, fontSize = 17.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -117,27 +169,25 @@ fun CompetencyAssessmentScreen(
                 ) { Text(uiT("سحب لوائح المتابعة (PDF) ▾"), maxLines = 1) }
                 DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
                     DropdownMenuItem(
-                        text = { Text(uiT("سحب لائحة المادة")) },
-                        enabled = disc0 != null,
-                        onClick = {
-                            exportMenu = false
-                            if (disc0 != null) {
-                                runExport("دفتر_المتابعة_${disc0.label}.pdf") {
-                                    com.example.ui.HtmlReportHelper.generateCompetencyHtml(
-                                        ctx, section, exportStudents, disc0, marks, notes, viewModel, withFrench
-                                    )
-                                }
-                            }
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(uiT("سحب لوائح كل المواد")) },
+                        text = { Text(uiT("سحب جميع المواد (معلم مزدوج)")) },
                         enabled = catalog.isNotEmpty(),
                         onClick = {
                             exportMenu = false
                             runExport("دفتر_المتابعة_جميع_المواد_${section.name}.pdf") {
                                 com.example.ui.HtmlReportHelper.generateCompetencyAllHtml(
                                     ctx, section, exportStudents, catalog, marks, notes, viewModel, withFrench
+                                )
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(uiT("سحب جميع المواد سوى الفرنسية (معلم عربي)")) },
+                        enabled = catalog.any { it.code != "FR" },
+                        onClick = {
+                            exportMenu = false
+                            runExport("دفتر_متابعة_معلم_عربي_${section.name}.pdf") {
+                                com.example.ui.HtmlReportHelper.generateCompetencyAllHtml(
+                                    ctx, section, exportStudents, catalog.filter { it.code != "FR" }, marks, notes, viewModel, withFrench
                                 )
                             }
                         }
@@ -241,7 +291,7 @@ fun CompetencyAssessmentScreen(
                         Row {
                             CmpCell("", 36.dp)
                             CmpCell("", 130.dp)
-                            chunk.forEach { _ -> for (k in 1..3) CmpCell("ك$k", 44.dp, bold = true) }
+                            chunk.forEach { _ -> for (k in 1..3) CmpCell(if (com.example.ui.utils.BiFr.enabled) "C$k" else "ك$k", 44.dp, bold = true) }
                         }
                         sorted.forEachIndexed { i, st ->
                             Row {
@@ -289,9 +339,9 @@ fun CompetencyAssessmentScreen(
                                     }
                                     fun lineOf(label: String, list: List<Triple<Int, String, String>>) =
                                         if (list.isEmpty()) "" else "$label: " + list.joinToString(" - ") { "${it.first} ${it.third}" }
-                                    val girlsLine = lineOf(uiT("بنات"), members.filter { it.second == "أنثى" })
-                                    val boysLine = lineOf(uiT("أولاد"), members.filter { it.second == "ذكر" })
-                                    val otherLine = lineOf(uiT("غير محدد"), members.filter { it.second != "أنثى" && it.second != "ذكر" })
+                                    val girlsLine = lineOf(uiT("بنات"), members.filter { com.example.ui.utils.isGirlGender(it.second) })
+                                    val boysLine = lineOf(uiT("أولاد"), members.filter { !com.example.ui.utils.isGirlGender(it.second) })
+                                    val otherLine = lineOf(uiT("غير محدد"), emptyList<Triple<Int, String, String>>())
                                     Text("${sp.label}:", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
                                     if (members.isEmpty()) {
                                         Text("—", fontSize = 13.sp)

@@ -19,5 +19,9 @@ data class Student(
     val healthNotes: String = "",
     val parentPhone1: String = "",
     val parentPhone2: String = "",
-    val gender: String = "ذكر"
+    val gender: String = "ذكر",
+    /** تاريخ الميلاد نصاً (اختياري). قابل للفراغ ليبقى آمناً مع النسخ الاحتياطية القديمة. */
+    val birthDate: String? = "",
+    /** مكان الولادة نصاً (اختياري). قابل للفراغ ليبقى آمناً مع النسخ الاحتياطية القديمة. */
+    val birthPlace: String? = ""
 )

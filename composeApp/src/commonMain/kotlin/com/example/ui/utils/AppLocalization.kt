@@ -8,14 +8,22 @@ import androidx.compose.runtime.setValue
 
 /** ترجمة نص واجهة (عربي ← فرنسي) حسب لغة التطبيق الحالية؛ تعيد النص العربي نفسه إن لم توجد ترجمة. */
 fun uiT(ar: String): String =
-    if (AppLocalization.lang == "fr") UiFrench.map[ar] ?: ar else ar
+    if (AppLocalization.lang == "fr") UiFrench.map[ar] ?: BiFr.of(ar) ?: ar else ar
 
 /** نفس uiT لكن لنصوص فيها متغيّرات {0} {1} ... */
 fun uiTf(ar: String, vararg args: Any?): String {
-    val template = if (AppLocalization.lang == "fr") UiFrench.map[ar] ?: ar else ar
+    val template = if (AppLocalization.lang == "fr") UiFrench.map[ar] ?: BiFr.of(ar) ?: ar else ar
     var out = template
     args.forEachIndexed { i, a -> out = out.replace("{" + i + "}", a?.toString() ?: "") }
     return out
+}
+
+/** «من 10.0 إلى 12.0 : مقبول» ← «De 10.0 à 12.0 : Passable» حسب لغة الواجهة. */
+fun uiRange(from: String, to: String, label: String): String {
+    val fr = AppLocalization.lang == "fr"
+    val l = if (fr && label.isNotEmpty()) (BiFr.of(label) ?: label) else label
+    val base = if (fr) "De $from à $to" else "من $from إلى $to"
+    return if (l.isEmpty()) base else "$base : $l"
 }
 
 object AppLocalization {
@@ -23,6 +31,9 @@ object AppLocalization {
     var lang by mutableStateOf("ar")
 
     private val frMap = mapOf(
+        "offers_tab" to "Offres 📋",
+        "announcement_form_tab" to "Annonce ✍️",
+        "my_posts_tab" to "Mes posts 👤",
         // Login & Auth
         "title" to "Connexion de l'Enseignant",
         "welcome" to "Bienvenue à nouveau ! Connectez-vous rapidement pour lier vos données, suivre et gérer les notes et les élèves de vos classes en toute sécurité.",
@@ -297,8 +308,8 @@ object AppLocalization {
     )
 
     fun tr(key: String, fallback: String, lang: String): String {
-        return if (lang == "fr") {
-            frMap[key] ?: fallback
+        return if (lang == "fr" || BiFr.enabled) {
+            frMap[key] ?: BiFr.of(fallback) ?: fallback
         } else {
             fallback
         }

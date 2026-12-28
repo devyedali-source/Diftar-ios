@@ -33,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.concours.ConcoursRepository
+import com.example.data.concours.ConcoursSolvedRepository
+import com.example.data.concours.ConcoursTranslatedRepository
 import com.example.ui.theme.BentoBg
 import com.example.ui.theme.BentoGrayOutline
 import com.example.ui.theme.BentoLightLavender
@@ -59,8 +60,101 @@ import kotlinx.coroutines.withContext
 
 private val CourseBadColor = Color(0xFFC62828)
 
+/** عدد مواضيع مسابقة دخول سنة أولى إعدادية (مع التصحيح). */
+fun concoursSolvedCount(ctx: android.content.Context): Int =
+    ConcoursSolvedRepository.totalEntries(ctx) + ConcoursTranslatedRepository.subjects(ctx).filter { !it.code.startsWith("imt_") }.sumOf { it.entries.size }
+
+/** عدد مواضيع مسابقة الامتياز. */
+fun concoursImtiazCount(ctx: android.content.Context): Int =
+    ConcoursTranslatedRepository.subjects(ctx).filter { it.code.startsWith("imt_") }.sumOf { it.entries.size }
+
+/** مدخل «دليل النجاح»: عنوان للتمارين الموجودة، وعنوان لحل مواضيع المسابقة. */
 @Composable
-fun ConcoursGuideScreen(onBack: () -> Unit) {
+fun ConcoursGuideScreen(onBack: () -> Unit, initialSection: String? = null) {
+    val ctx = LocalContext.current
+    // منع لقطات الشاشة وتسجيلها في كل صفحات دليل النجاح (ما عدا مدير الأقسام)
+    DisposableEffect(Unit) {
+        val activity = ctx as? android.app.Activity
+        val secureEnabled = !com.example.data.security.ScreenSecurity.isCaptureAllowedForCurrentUser()
+        if (secureEnabled) com.example.data.security.ScreenSecurity.acquire(activity)
+        onDispose { if (secureEnabled) com.example.data.security.ScreenSecurity.release(activity) }
+    }
+    var section by remember {
+        mutableStateOf<String?>(
+            if (initialSection != null) initialSection
+            else if (com.example.data.state.LastPlaceStore.getString(ctx, "concours_subject") != null) "ex"
+            else com.example.data.state.LastPlaceStore.getString(ctx, "concours_section")
+        )
+    }
+    LaunchedEffect(section) {
+        com.example.data.state.LastPlaceStore.putString(ctx, "concours_section", section)
+    }
+    when (section) {
+        "ex" -> { ConcoursExercisesScreen(onBack = { section = null }); return }
+        "solved" -> { ConcoursSolvedScreen(onBack = { section = null }); return }
+        "imtiaz" -> { ConcoursSolvedScreen(onBack = { section = null }, imtiaz = true); return }
+    }
+    BackHandler { onBack() }
+    val solvedCount = remember(ctx) { concoursSolvedCount(ctx) }
+    val imtiazCount = remember(ctx) { concoursImtiazCount(ctx) }
+    var guideSubjects by remember { mutableStateOf(0) }
+    var guideExercises by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        val (sc, ec) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.example.data.concours.ConcoursRepository.getSubjects(ctx).size to com.example.data.concours.ConcoursRepository.getTotalExercisesCount(ctx)
+        }
+        guideSubjects = sc; guideExercises = ec
+    }
+    Column(modifier = Modifier.fillMaxSize().background(BentoBg)) {
+        Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp, shadowElevation = 1.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.size(36.dp).background(BentoLightLavender, CircleShape)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "الرجوع", tint = BentoPrimary, modifier = Modifier.size(20.dp))
+                }
+                Text(
+                    text = uiT("دليل النجاح في مسابقة دخول سنة أولى إعدادية"),
+                    fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = BentoPrimary
+                )
+            }
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            @Composable
+            fun hubCard(title: String, sub: String, onClick: () -> Unit) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { onClick() },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.5.dp, BentoPrimary.copy(alpha = 0.4f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(text = title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = BentoPrimary)
+                        Text(text = sub, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = BentoPrimaryDesc)
+                    }
+                }
+            }
+            hubCard(uiT("دليل النجاح"), uiTf("{0} مواد • {1} تمرين", guideSubjects, guideExercises)) { section = "ex" }
+            hubCard(
+                uiT("مواضيع وحلول مسابقة دخول سنة أولى إعدادية"),
+                uiTf("{0} موضوعًا مع التصحيح • 2005 - 2026", solvedCount)
+            ) { section = "solved" }
+            hubCard(
+                uiT("مواضيع وحلول مسابقة الامتياز"),
+                uiTf("{0} موضوعًا • 2013 - 2022", imtiazCount)
+            ) { section = "imtiaz" }
+        }
+    }
+}
+
+@Composable
+private fun ConcoursExercisesScreen(onBack: () -> Unit) {
     val placeContext = LocalContext.current
     var openedSubject by remember {
         mutableStateOf<String?>(com.example.data.state.LastPlaceStore.getString(placeContext, "concours_subject"))

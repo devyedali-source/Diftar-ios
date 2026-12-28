@@ -31,9 +31,9 @@ import com.example.ui.CoverInfo
 import com.example.ui.utils.uiT
 
 @Composable
-private fun CoverPreview(section: ClassSection, title: String, info: CoverInfo, design: Int, stampHtml: String) {
+private fun CoverPreview(section: ClassSection, title: String, info: CoverInfo, design: Int, stampHtml: String, french: Boolean = false) {
     val context = LocalContext.current
-    val html = remember(section, title, info, design, stampHtml) { CoverDesign.previewHtml(context, section, title, info, design, stampHtml) }
+    val html = remember(section, title, info, design, stampHtml, french) { CoverDesign.previewHtml(context, section, title, info, design, stampHtml, french) }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val heightDp = maxWidth * (CoverDesign.H_MM.toFloat() / CoverDesign.W_MM.toFloat())
         HtmlPreview(html = html, modifier = Modifier.fillMaxWidth().height(heightDp))
@@ -50,10 +50,23 @@ fun CoverDialog(
     viewModel: com.example.ui.TeacherViewModel,
     section: ClassSection,
     bookTitle: String,
+    french: Boolean = false,
     onDismiss: () -> Unit,
     onResult: (String) -> Unit
 ) {
     val context = LocalContext.current
+    // عند دفتر الفرنسية تظهر كل نصوص النافذة بالفرنسية مهما كانت لغة التطبيق
+    val extraFr = mapOf(
+        "الزمردي الذهبي" to "Émeraude doré",
+        "راية موريتانيا" to "Drapeau de la Mauritanie",
+        "الكلاسيكي الأنيق" to "Classique élégant",
+        "العصري بشريط جانبي" to "Moderne à bandeau latéral",
+        "إضافة صورة (اختياري)" to "Ajouter une photo (facultatif)",
+        "تغيير الصورة" to "Changer la photo"
+    )
+    val uiT: (String) -> String = { ar ->
+        if (french) (extraFr[ar] ?: com.example.ui.utils.UiFrench.map[ar] ?: ar) else com.example.ui.utils.uiT(ar)
+    }
     var step by remember { mutableStateOf(0) }
     val saved = remember { CoverDesign.load(context) }
     var teacher by remember { mutableStateOf(saved.teacher) }
@@ -121,7 +134,7 @@ fun CoverDialog(
                                     Text(uiT(n), fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
                                 }
                                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Color.White)) {
-                                    CoverPreview(section, bookTitle, info, i, stampHtml)
+                                    CoverPreview(section, bookTitle, info, i, stampHtml, french)
                                     Box(Modifier.matchParentSize().clickable { design = i })
                                 }
                             }
@@ -131,7 +144,7 @@ fun CoverDialog(
                         TextButton(onClick = { step = 0 }) { Text(uiT("رجوع")) }
                         Button(onClick = {
                             CoverDesign.save(context, info)
-                            onResult(CoverDesign.body(context, section, bookTitle, info, design, stampHtml))
+                            onResult(CoverDesign.body(context, section, bookTitle, info, design, stampHtml, french))
                         }) { Text(uiT("اعتماد الغلاف وسحب الدفتر")) }
                     }
                 }

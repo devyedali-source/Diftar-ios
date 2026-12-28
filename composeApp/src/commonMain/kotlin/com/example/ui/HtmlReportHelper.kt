@@ -249,7 +249,9 @@ object HtmlReportHelper {
             }
             .header-column {
                 flex: 1;
-                font-size: 8px;
+                min-width: 0;
+                padding: 0 4px;
+                font-size: 13px;
                 line-height: 1.4;
             }
             .header-column.right {
@@ -265,14 +267,14 @@ object HtmlReportHelper {
                 font-weight: bold;
             }
             .header-title-main {
-                font-size: 11.5px;
+                font-size: 16px;
                 font-weight: 800;
                 margin-top: 2px;
                 color: #000000;
                 text-transform: uppercase;
             }
             .header-subtitle {
-                font-size: 9.5px;
+                font-size: 12px;
                 font-weight: bold;
                 margin-top: 1px;
                 color: #000000;
@@ -340,14 +342,18 @@ object HtmlReportHelper {
                 border: 1.5px solid #000000;
             }
             .grades-table th {
-                background-color: #ffffff;
+                background-color: #e3e3e3;
                 border: 1px solid #000000;
                 padding: 2px;
                 height: 20px;
-                font-weight: bold;
+                font-weight: 900;
                 text-align: center;
-                font-size: 9.5px;
+                font-size: 10.5px;
                 color: #000000;
+            }
+            .grades-table tr.row-bg-highlight td, .grades-table tr.row-summary-decision td, .grades-table tr.row-summary-rank td, .grades-table tr.row-bg-total td {
+                background-color: #e3e3e3 !important;
+                font-weight: 900 !important;
             }
             .grades-table td {
                 border: 1px solid #000000;
@@ -399,7 +405,7 @@ object HtmlReportHelper {
                 border-bottom: 1px dotted #000000;
             }
             .footer-stamp-slot {
-                height: 50px;
+                min-height: 50px;
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -535,25 +541,34 @@ object HtmlReportHelper {
         """.trimIndent()
     }
 
-    fun getRemarkString(avg: Double, viewModel: TeacherViewModel, classId: Long, level: Int): String {
+    /** عنوان عمود/نص ثنائي: العربية ثم الفرنسية تحتها عند تفعيل الشكل المزدوج. */
+    private fun bi(ar: String, fr: String): String =
+        if (DoubleSlips.enabled && fr.isNotBlank()) "$ar<br><span style=\"font-weight:normal;font-size:8.5px;direction:ltr;unicode-bidi:isolate;display:inline-block\">$fr</span>" else ar
+
+    fun getRemarkString(avg: Double, viewModel: TeacherViewModel, classId: Long, level: Int, termId: Int = 0): String {
         val is10 = viewModel.isOutOfTen.value
         val actualAvg = if (is10) avg / 2.0 else avg
 
-        val fail = viewModel.getFailBoundForClass(classId, level)
-        val pass = viewModel.getPassBoundForClass(classId)
-        val acc = viewModel.getAcceptableBoundForClass(classId)
-        val good = viewModel.getGoodBoundForClass(classId)
-        val veryGood = viewModel.getVeryGoodBoundForClass(classId)
+        val fail = viewModel.getFailBoundForClass(classId, level, termId)
+        val pass = viewModel.getPassBoundForClass(classId, termId)
+        val acc = viewModel.getAcceptableBoundForClass(classId, termId)
+        val good = viewModel.getGoodBoundForClass(classId, termId)
+        val veryGood = viewModel.getVeryGoodBoundForClass(classId, termId)
 
         return when {
-            actualAvg < fail -> viewModel.getRemarkTextForClass(classId, level, 0)
-            actualAvg < pass -> viewModel.getRemarkTextForClass(classId, level, 1)
-            actualAvg < acc -> viewModel.getRemarkTextForClass(classId, level, 2)
-            actualAvg < good -> viewModel.getRemarkTextForClass(classId, level, 3)
-            actualAvg < veryGood -> viewModel.getRemarkTextForClass(classId, level, 4)
-            else -> viewModel.getRemarkTextForClass(classId, level, 5)
+            actualAvg < fail -> viewModel.getRemarkTextForClass(classId, level, 0, termId)
+            actualAvg < pass -> viewModel.getRemarkTextForClass(classId, level, 1, termId)
+            actualAvg < acc -> viewModel.getRemarkTextForClass(classId, level, 2, termId)
+            actualAvg < good -> viewModel.getRemarkTextForClass(classId, level, 3, termId)
+            actualAvg < veryGood -> viewModel.getRemarkTextForClass(classId, level, 4, termId)
+            else -> viewModel.getRemarkTextForClass(classId, level, 5, termId)
         }
     }
+
+    /** الملاحظة مع مراعاة منع النجاح (غياب مبرر كثير أو غياب تام عن الفصل الأخير). */
+    fun remarkFor(avg: Double, viewModel: TeacherViewModel, studentId: Long, classId: Long, level: Int, termId: Int): String =
+        if (viewModel.passBlocked(studentId, classId, termId)) viewModel.getRemarkTextForClass(classId, level, 0, termId)
+        else getRemarkString(avg, viewModel, classId, level, termId)
 
     // Overload for backward compatibility / fallback
     fun getRemarkString(avg: Double, viewModel: TeacherViewModel? = null, termId: Int = 3): String {
@@ -691,23 +706,36 @@ object HtmlReportHelper {
     /** تكبير الأختام في اللوائح والكشوف ×1.5 */
     private const val STAMP_SCALE = 1.5f
 
-    fun getTeacherStampHtml(viewModel: TeacherViewModel, schoolName: String, sizePx: Int = 54): String {
-        if (!viewModel.showTeacherStampInReports.value) return ""
+    fun getTeacherStampHtml(viewModel: TeacherViewModel, schoolName: String, sizePx: Int = 54, force: Boolean = false): String {
+        if (!force && !viewModel.showTeacherStampInReports.value) return ""
         val name = viewModel.teacherStampName.value.trim()
         val role = "المعلم"
         val shape = "rectangle"
         val sizePx = (sizePx * STAMP_SCALE).toInt()
+        val stampWidthPx = (sizePx * 1.55).toInt()
         return """
-            <div style="display: flex; justify-content: center; align-items: center; transform: rotate(-2deg); opacity: 0.95;">
-                ${generateStampSvg(
-                    roleTitle = role,
-                    personName = name,
-                    schoolName = schoolName,
-                    shape = shape,
-                    sizePx = sizePx
-                )}
+            <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-start; flex-shrink: 0;">
+                <div style="display: flex; justify-content: center; align-items: center; flex-shrink: 0; transform: rotate(-2deg); opacity: 0.95;">
+                    ${generateStampSvg(
+                        roleTitle = role,
+                        personName = name,
+                        schoolName = schoolName,
+                        shape = shape,
+                        sizePx = sizePx
+                    )}
+                </div>
+                ${signatureHtml(viewModel, name, (stampWidthPx * 0.85).toInt())}
             </div>
         """.trimIndent()
+    }
+
+    /** التوقيع الخطي أسفل طابع المعلم إذا اختار المعلم توقيعًا. */
+    private fun signatureHtml(viewModel: TeacherViewModel, name: String, widthPx: Int): String {
+        val id = viewModel.teacherSignatureStyle.value
+        if (id <= 0 || name.isBlank()) return ""
+        return try {
+            com.example.ui.signature.SignatureStyles.imgHtml(viewModel.getApplication<android.app.Application>(), name, id, widthPx)
+        } catch (e: Exception) { "" }
     }
 
     fun getPrincipalStampHtml(viewModel: TeacherViewModel, schoolName: String, sizePx: Int = 54): String {
@@ -731,6 +759,28 @@ object HtmlReportHelper {
         """.trimIndent()
     }
 
+    /** علامة الغياب في خانة المادة: غ|م بمبرر، غ|غ|م بدون مبرر، وإلا null. */
+    fun absTag(vm: TeacherViewModel, sid: Long, subId: Long, term: Int, fr: Boolean = false): String? =
+        when (vm.absenceKind(sid, subId, if (term == 4) 3 else term)) {
+            1 -> if (fr) "<span style=\"white-space:nowrap;font-size:.72em\">A|J &nbsp;-&nbsp; <bdi dir=\"rtl\">غ|م</bdi></span>" else "غ|م"
+            2 -> if (fr) "<span style=\"white-space:nowrap;font-size:.72em\">A|NJ &nbsp;-&nbsp; <bdi dir=\"rtl\">غ|غ|م</bdi></span>" else "غ|غ|م"
+            else -> null
+        }
+
+    /** شرح اختصارات الغياب أسفل الجدول وفوق التوقيعات (يُكتب فقط ما ظهر منها في الكشف). */
+    fun absLegendAr(hasJ: Boolean, hasNJ: Boolean): String {
+        if (!hasJ && !hasNJ) return ""
+        val sb = StringBuilder("<div style=\"border-top:1px solid #000;margin:2mm 0 6mm 0;padding-top:1mm;font-size:9px;line-height:1.5;font-weight:normal;text-align:right;direction:rtl\">")
+        if (hasJ) sb.append("<div>غ|م : غائب بمبرر — لا تُحسب المادة في المعدل ولا في المجموع.</div>")
+        if (hasNJ) sb.append("<div>غ|غ|م : غائب بدون مبرر — تُحسب صفرًا في المادة.</div>")
+        sb.append("</div>")
+        return sb.toString()
+    }
+
+    /** مجموع سقف نقاط التلميذ في الفصل دون المواد المبررة غيابها. */
+    fun maxExcludingJustified(vm: TeacherViewModel, sid: Long, subs: List<Subject>, term: Int): Int =
+        subs.filter { vm.absenceKind(sid, it.id, if (term == 4) 3 else term) != 1 }.sumOf { it.maxPoints }
+
     fun generateReportCardsHtml(
         context: Context,
         className: String,
@@ -746,6 +796,19 @@ object HtmlReportHelper {
         val sortedSubjects = subjects.sortedByOfficialOrder()
         val alphabeticalPerformances = performances.sortedBy { it.student.id }
         val isFinalExamMode = (activeTermId == 3 || activeTermId == 4)
+        val prevWanted = DoubleSlips.printPrev ?: DoubleSlips.showPrev
+        DoubleSlips.printPrev = null // اختيار الفصول السابقة يخص هذا السحب فقط ولا يبقى للسحب التالي
+        val finalWithPrevReq = isFinalExamMode && prevWanted
+        val prevGrades = viewModel.grades.value.associateBy { Triple(it.studentId, it.subjectId, it.termId) }
+        // الفصول السابقة تظهر فقط إذا كانت فيها نتائج مرصودة لتلاميذ هذا القسم
+        val classStudentIds = performances.map { it.student.id }.toSet()
+        fun termHasData(t: Int) = prevGrades.keys.any { it.third == t && it.first in classStudentIds }
+        // الفصل الأخير: لا زر ولا أعمدة للفصلين السابقين؛ معدلاهما المدرجان يظهران دائمًا وبهما يُحسب المعدل العام
+        // الفصل الثالث وفصل التجاوز: معدلا الفصلين الأول والثاني والمعدل العام والرتبة العامة تظهر دائمًا؛ والزر يتحكم فقط في أعمدة نقاط المواد للفصلين السابقين (الفصل الرابع بلا أعمدة)
+        val lastTermMode = isFinalExamMode
+        val prevTerms: List<Int> = if (activeTermId == 4) emptyList() else (if (activeTermId == 2 && prevWanted) listOf(1) else if (finalWithPrevReq) listOf(1, 2) else emptyList()).filter { termHasData(it) }
+        val finalWithPrev = lastTermMode
+        val extraCols = prevTerms.size
         var sortedPerformances = if (isFinalExamMode) {
             performances.sortedWith(
                 compareBy<StudentPerformance> {
@@ -902,7 +965,7 @@ object HtmlReportHelper {
                 padding: 6px 8px !important;
                 height: 30px !important;
                 box-sizing: border-box !important;
-                background-color: #ffffff !important;
+                background-color: #e3e3e3 !important;
                 border: 1.5px solid #000000 !important;
                 color: #000000 !important;
             }
@@ -916,12 +979,12 @@ object HtmlReportHelper {
                 font-weight: bold !important;
             }
             .grades-table td.td-grade {
-                font-weight: 800 !important;
+                font-weight: 500 !important;
             }
             .grades-table tr.row-bg-total td {
                 font-size: 14px !important;
                 font-weight: 900 !important;
-                background-color: #ffffff !important;
+                background-color: #e3e3e3 !important;
                 color: #000000 !important;
                 padding: 5.5px 8px !important;
             }
@@ -934,7 +997,7 @@ object HtmlReportHelper {
             .grades-table tr.row-bg-highlight td {
                 font-size: 15px !important;
                 font-weight: 900 !important;
-                background-color: #ffffff !important;
+                background-color: #e3e3e3 !important;
                 border-top: 1.5px solid #000000 !important;
                 border-bottom: 1.5px solid #000000 !important;
                 color: #000000 !important;
@@ -943,17 +1006,24 @@ object HtmlReportHelper {
             .grades-table tr.row-summary-decision td {
                 font-size: 14px !important;
                 font-weight: 900 !important;
-                background-color: #ffffff !important;
+                background-color: #e3e3e3 !important;
                 color: #000000 !important;
                 padding: 5.5px 8px !important;
             }
             .grades-table tr.row-summary-rank td {
                 font-size: 14px !important;
                 font-weight: 900 !important;
-                background-color: #ffffff !important;
+                background-color: #e3e3e3 !important;
                 color: #000000 !important;
                 border-bottom: 1.5px solid #000000 !important;
                 padding: 5.5px 8px !important;
+            }
+            .grades-table tr td.td-grade {
+                font-size: 13.5px !important;
+                font-weight: 500 !important;
+            }
+            .grades-table tr td.td-subject {
+                font-weight: 900 !important;
             }
             .remarks-header {
                 font-size: 15px !important;
@@ -1004,7 +1074,7 @@ object HtmlReportHelper {
                 border-bottom: 1.5px dashed #000000 !important;
             }
             .footer-stamp-slot {
-                height: 64px !important;
+                min-height: 64px !important;
                 display: flex !important;
                 align-items: center !important;
                 justify-content: center !important;
@@ -1023,7 +1093,7 @@ object HtmlReportHelper {
         val scaleMax = if (isOutOfTen) 10 else 20
         
         val html = StringBuilder()
-        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>كشوف الدرجات</title>$styles$portraitSingleStyles${thirdCss(!onePerPortraitPage && perPage == 3, 0)}${PrintDesign.cardCss()}</head><body>")
+        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>كشوف الدرجات</title>$styles<style>.header-column{font-size:10px;font-weight:bold;white-space:nowrap}.header-column.center{flex:0.8}.header-title-main{font-size:13px;white-space:nowrap}.grades-table td.td-subject{font-weight:900 !important;font-size:12.5px !important;white-space:nowrap}</style>$portraitSingleStyles${thirdCss(!onePerPortraitPage && perPage == 3, 0)}${PrintDesign.cardCss()}${if (DoubleSlips.enabled) DoubleSlips.css() else ""}</head><body>")
 
         val teacherStampHtml = getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = if (onePerPortraitPage) 64 else 46)
         val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = if (onePerPortraitPage) 64 else 46)
@@ -1043,33 +1113,95 @@ object HtmlReportHelper {
                     """)
                 }
                 val callNumber = alphabeticalPerformances.indexOfFirst { it.student.id == perf.student.id } + 1
-                val totalMax = sortedSubjects.sumOf { it.maxPoints }
+                val totalMax = maxExcludingJustified(viewModel, perf.student.id, sortedSubjects, activeTermId)
                 val totalScore = sortedSubjects.sumOf { perf.gradesMap[it.id] ?: 0.0 }
+                val termAbsent = perf.termFullyAbsent
+                val yearAbsent = viewModel.isYearFullyAbsent(perf.student.id, activeClass.id)
+                val absentNow = if (isFinalExamMode && finalWithPrev) yearAbsent else termAbsent
                 
-                val remarkAvg = if (isFinalExamMode) {
+                val remarkAvg = if (isFinalExamMode && finalWithPrev) {
                     viewModel.calculateStudentGeneralAverage(perf.student.id, activeClass.id)
                 } else {
                     perf.averageScore
                 }
-                val remarkText = getRemarkString(remarkAvg, viewModel, activeClass.id, activeClass.level)
+                val remarkText = if (absentNow) "-" else remarkFor(remarkAvg, viewModel, perf.student.id, activeClass.id, activeClass.level, activeTermId.coerceAtMost(3))
 
-                val resultText = if (isFinalExamMode) {
+                val resultText = if (absentNow) (if (isFinalExamMode) viewModel.getDecisionFailWord(activeClass.id, activeClass.level, 3) else "غائب") else if (isFinalExamMode && finalWithPrev) {
                     val generalAverage = viewModel.calculateStudentGeneralAverage(perf.student.id, activeClass.id)
                     val generalAverageScaled = generalAverage / scaleFactor
-                    val failBoundValue = viewModel.getFailBoundForClass(activeClass.id, activeClass.level)
-                    val isPass = generalAverageScaled >= failBoundValue
-                    if (isPass) "ناجح" else if (activeClass.level == 1) "متجاوز" else "راسب"
+                    val failBoundValue = viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level, activeTermId.coerceAtMost(3))
+                    val isPass = generalAverageScaled >= failBoundValue && !viewModel.passBlocked(perf.student.id, activeClass.id, activeTermId.coerceAtMost(3))
+                    viewModel.decisionText(activeClass.id, activeClass.level, activeTermId.coerceAtMost(3), isPass)
                 } else {
                     val avg = perf.averageScore
                     val avgScaled = avg / scaleFactor
-                    val failBoundValue = viewModel.getFailBoundForClass(activeClass.id, activeClass.level)
-                    val isPass = avgScaled >= failBoundValue
-                    if (isPass) "ناجح" else if (activeClass.level == 1) "متجاوز" else "راسب"
+                    val failBoundValue = viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level, activeTermId.coerceAtMost(3))
+                    val isPass = avgScaled >= failBoundValue && !viewModel.passBlocked(perf.student.id, activeClass.id, activeTermId.coerceAtMost(3))
+                    viewModel.decisionText(activeClass.id, activeClass.level, activeTermId.coerceAtMost(3), isPass)
                 }
 
                 val remarksContentHtml = remarkText
 
                 val studentNameStyle = if (onePerPortraitPage) "font-size: 15px; font-weight: 900; color: #000000;" else ""
+
+                val termOnlyResult = if (termAbsent) (if (isFinalExamMode) viewModel.getDecisionFailWord(activeClass.id, activeClass.level, 3) else "غائب") else run {
+                    val sc = perf.averageScore / scaleFactor
+                    if (sc >= viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level, activeTermId.coerceAtMost(3)) && !viewModel.passBlocked(perf.student.id, activeClass.id, activeTermId.coerceAtMost(3))) viewModel.getDecisionPassWord(activeClass.id, activeTermId.coerceAtMost(3)) else viewModel.getDecisionFailWord(activeClass.id, activeClass.level, activeTermId.coerceAtMost(3))
+                }
+                if (DoubleSlips.enabled) {
+                    val dFr = DoubleSlips.frNames(context, activeClass)
+                    val dRows = ArrayList<DoubleSlips.Row>()
+                    fun cellOf(sub: Subject, t: Int): String {
+                        val tg = absTag(viewModel, perf.student.id, sub.id, t, true)
+                        if (tg != null) return tg
+                        val sc = if (t == activeTermId) perf.gradesMap[sub.id] else prevGrades[Triple(perf.student.id, sub.id, t)]?.score
+                        val mx = sub.maxPoints.toDouble()
+                        val v = if (sc != null) formatCleanNumber(sc) else "-"
+                        return "${formatCleanNumber(mx)} / $v"
+                    }
+                    val cols = prevTerms + activeTermId
+                    sortedSubjects.forEach { sub ->
+                        dRows.add(DoubleSlips.Row(DoubleSlips.frSubject(sub.name), cols.map { cellOf(sub, it) }, arabicSubjectName(sub.name)))
+                    }
+                    val tMax = totalMax
+                    val tScore = totalScore
+                    // الفصول السابقة تعرض نقاط المواد والمجموع والمعدل؛ النتيجة والرتبة للفصل الحالي وحده
+                    val totCells = cols.map { t -> if (t == activeTermId) (if (termAbsent) "-" else fracTot(tMax, formatCleanNumber(tScore))) else viewModel.calculateStudentTermTotalScore(perf.student.id, activeClass.id, t).let { if (it.second == 0) "-" else fracTot(it.second, formatCleanNumber(it.first)) } }
+                    dRows.add(DoubleSlips.Row("Total des points", totCells, "مجموع النقاط", true))
+                    val avgCells = cols.map { t -> if (t == activeTermId) (if (termAbsent) "-" else "$scaleMax / ${formatCleanNumber(perf.averageScore / scaleFactor)}") else (if (viewModel.isTermFullyAbsent(perf.student.id, activeClass.id, t)) "-" else "$scaleMax / ${formatCleanNumber(viewModel.calculateStudentTermAverage(perf.student.id, activeClass.id, t) / scaleFactor)}") }
+                    dRows.add(DoubleSlips.Row("Moyenne du trimestre", avgCells, "معدل الفصل", true))
+                    if (finalWithPrev) {
+                        if (lastTermMode && cols.size == 1) {
+                            dRows.add(dRows.size - 1, DoubleSlips.Row("Moyenne du 1er trimestre", listOf(if (viewModel.isTermFullyAbsent(perf.student.id, activeClass.id, 1)) "-" else "$scaleMax / ${formatCleanNumber(viewModel.calculateStudentTermAverage(perf.student.id, activeClass.id, 1) / scaleFactor)}"), "معدل الفصل الأول", true))
+                            dRows.add(dRows.size - 1, DoubleSlips.Row("Moyenne du 2e trimestre", listOf(if (viewModel.isTermFullyAbsent(perf.student.id, activeClass.id, 2)) "-" else "$scaleMax / ${formatCleanNumber(viewModel.calculateStudentTermAverage(perf.student.id, activeClass.id, 2) / scaleFactor)}"), "معدل الفصل الثاني", true))
+                        }
+                        val ga = viewModel.calculateStudentGeneralAverage(perf.student.id, activeClass.id)
+                        val gr = viewModel.calculateStudentGeneralRank(perf.student.id, activeClass.id)
+                        dRows.add(DoubleSlips.Row("Moyenne générale", listOf(if (yearAbsent) "-" else "$scaleMax / ${formatCleanNumber(ga / scaleFactor)}"), "المعدل العام", true))
+                        dRows.add(DoubleSlips.Row("Rang", listOf(if (gr > 0) "$generalRankedCount / $gr" else "-"), "الرتبة", true))
+                        dRows.add(DoubleSlips.Row("Décision", listOf(""), "القرار", false, DoubleSlips.frResult(resultText) to resultText))
+                        dRows.add(DoubleSlips.remarkRow(remarkText))
+                    } else {
+                        val dRes = if (isFinalExamMode) termOnlyResult else resultText
+                        dRows.add(DoubleSlips.Row("Rang dans la classe", cols.map { c -> if (c == activeTermId) (if (perf.rank > 0) "$rankedCount / ${perf.rank}" else "-") else "" }, "الرتبة في القسم", true))
+                        dRows.add(DoubleSlips.Row("Décision", listOf(""), "القرار", false, DoubleSlips.frResult(dRes) to dRes))
+                        dRows.add(DoubleSlips.remarkRow(remarkText))
+                    }
+                    html.append(DoubleSlips.card(
+                        "report-card-container", seal, activeClass, dFr,
+                        when (activeTermId) { 1 -> "كشف امتحان الفصل الأول"; 2 -> "كشف امتحان الفصل الثاني"; 4 -> "كشف امتحان الفصل الثالث"; else -> "كشف امتحان الفصل الثالث" },
+                        "Relevé de notes — " + DoubleSlips.frTerm(if (activeTermId == 4) 3 else activeTermId),
+                        if (activeTermId == 4) "(امتحان التجاوز)" else null, if (activeTermId == 4) "Composition de passage" else null,
+                        "Année scolaire : ${activeClass.academicYear.ifBlank { "2025 - 2026" }} &nbsp; Classe : ${getDisplayClassName(activeClass)}",
+                        "السنة الدراسية: <bdi dir=ltr>${activeClass.academicYear.ifBlank { "2025 - 2026" }}</bdi> &nbsp; القسم: ${getDisplayClassName(activeClass)}",
+                        perf.student.name, callNumber, perf.student.schoolId,
+                        "Matières", "المواد",
+                        if (cols.size == 1) listOf("Notes" to "النقاط") else cols.map { (if (it == 4) "Dernier trimestre" else "Trimestre $it") to (if (it == 4) "الفصل الأخير" else "الفصل $it") },
+                        dRows, teacherStampHtml, principalStampHtml, onePerPortraitPage
+                    ,
+                        studentFr = perf.student.frenchName))
+                    return@forEachIndexed
+                }
 
                 html.append("""
                 <div class="report-card-container">
@@ -1080,23 +1212,23 @@ object HtmlReportHelper {
                             وزارة التربية وإصلاح النظام التعليمي<br>
                             الإدارة الجهوية: ${activeClass.wilaya.ifBlank { "غوركل" }}<br>
                             مفتشية مقاطعة: ${activeClass.moughataa.ifBlank { "لكصيبه 1" }}<br>
-                            مدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
+                            المدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
                         </div>
                         <div class="header-column center">
                             $seal
                             <div class="header-title-main">
                                 ${when (activeTermId) {
-                                    1 -> "كشف الامتحان الأول"
-                                    2 -> "كشف الامتحان الثاني"
-                                    4 -> "كشف درجات الفصل الأخير"
-                                    else -> "كشف الامتحان الثالث"
+                                    1 -> "كشف امتحان الفصل الأول"
+                                    2 -> "كشف امتحان الفصل الثاني"
+                                    4 -> "كشف امتحان الفصل الثالث"
+                                    else -> "كشف امتحان الفصل الثالث"
                                 }}
                             </div>
                             ${if (activeTermId == 4) """<div class="header-subtitle">(امتحان التجاوز)</div>""" else ""}
                         </div>
                         <div class="header-column left">
-                            شرف - إخاء - عدالة<br>
-                            السنة الدراسية: ${activeClass.academicYear.ifBlank { "2025 - 2026" }}<br>
+                            شرف - إخاء - عدل<br>
+                            السنة الدراسية: <bdi dir=ltr>${activeClass.academicYear.ifBlank { "2025 - 2026" }}</bdi><br>
                             القسم: ${getDisplayClassName(activeClass)}<br>
                             الفصل: ${when(activeTermId) { 1 -> "الأول" 2 -> "الثاني" 4 -> "الأخير" else -> "الثالث" }}
                         </div>
@@ -1107,7 +1239,7 @@ object HtmlReportHelper {
                         <tr>
                             <td>الاسم الكامل: <span style="$studentNameStyle">${perf.student.name}</span></td>
                             <td style="text-align: center;">رقم النداء: $callNumber</td>
-                            <td style="text-align: left; padding-left: 15px;">الرقم المدرسي: <span style="display: inline-block; min-width: 60px; text-align: center; margin-left: 6px; ${if (perf.student.schoolId.isBlank()) "border-bottom: 1px dotted #000000;" else ""}">${perf.student.schoolId.ifBlank { "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;" }}</span></td>
+                            <td style="text-align: left; padding-left: 15px;">الرقم المدرسي: <span style="display: inline-block; min-width: 60px; text-align: center; margin-left: 6px; ">${perf.student.schoolId.ifBlank { "..............." }}</span></td>
                         </tr>
                     </table>
                     
@@ -1117,8 +1249,9 @@ object HtmlReportHelper {
                             <table class="grades-table" style="width: 100%;">
                             <thead>
                                 <tr>
-                                    <th style="width: ${if (onePerPortraitPage) "65%" else "60%"};">المادة</th>
-                                    <th style="width: ${if (onePerPortraitPage) "35%" else "40%"};">النقاط</th>
+                                    <th style="width: ${if (extraCols > 0) "40%" else if (onePerPortraitPage) "65%" else "60%"};">المادة</th>
+                                    ${prevTerms.joinToString("") { "<th>الفصل $it</th>" }}
+                                    <th style="width: ${if (extraCols > 0) "" else if (onePerPortraitPage) "35%" else "40%"};">${if (extraCols > 0) "الفصل $activeTermId" else "النقاط"}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1126,36 +1259,33 @@ object HtmlReportHelper {
 
                 sortedSubjects.forEach { sub ->
                     val score = perf.gradesMap[sub.id]
-                    val maxPointsToShow = if (isOutOfTen) 10.0 else sub.maxPoints.toDouble()
-                    val scoreValue = if (score != null) {
-                        if (isOutOfTen) (score / sub.maxPoints.toDouble()) * 10.0 else score
-                    } else null
+                    val maxPointsToShow = sub.maxPoints.toDouble()
+                    val scoreValue = score
+                    val scoreTag = absTag(viewModel, perf.student.id, sub.id, activeTermId)
                     val scoreStr = if (scoreValue != null) formatCleanNumber(scoreValue) else "-"
                     html.append("""
                         <tr>
-                            <td class="td-subject" style="text-align: right; padding-right: 12px;">${sub.name}</td>
-                            <td class="td-grade" style="direction: ltr;">${if (isOutOfTen) "10" else sub.maxPoints} / $scoreStr</td>
+                            <td class="td-subject" style="text-align: right; padding-right: 12px;">${arabicSubjectName(sub.name)}</td>
+                            ${prevTerms.joinToString("") { t -> val ps = prevGrades[Triple(perf.student.id, sub.id, t)]?.score; val pg = absTag(viewModel, perf.student.id, sub.id, t); "<td class=\"td-grade\" style=\"direction: ltr;\">${if (pg != null) pg else if (ps != null) formatCleanNumber(ps) else "-"}</td>" }}
+                            <td class="td-grade" style="direction: ltr;">${if (scoreTag != null) scoreTag else "${sub.maxPoints} / $scoreStr"}</td>
                         </tr>
                     """)
                 }
 
                 // Add Row for Totals
-                val totalMaxToShow = if (isOutOfTen) sortedSubjects.size * 10 else totalMax
-                val totalScoreToShow = if (isOutOfTen) {
-                    sortedSubjects.sumOf { sub ->
-                        perf.gradesMap[sub.id]?.let { s -> (s / sub.maxPoints.toDouble()) * 10.0 } ?: 0.0
-                    }
-                } else totalScore
+                val totalMaxToShow = totalMax
+                val totalScoreToShow = totalScore
 
+                val emptyPrevCells = if (extraCols > 0) "<td colspan=\"$extraCols\" style=\"background:#ffffff !important;border-top:none !important;border-bottom:none !important;\"></td>" else ""
                 html.append("""
                     <tr class="row-bg-total">
                         <td class="td-subject" style="text-align: right; padding-right: 12px; font-weight: bold;">مجموع النقاط</td>
-                        <td class="td-grade" style="direction: ltr; font-weight: bold;">$totalMaxToShow / ${formatCleanNumber(totalScoreToShow)}</td>
+                        ${if (extraCols > 0) prevTerms.joinToString("") { pt -> val tp = viewModel.calculateStudentTermTotalScore(perf.student.id, activeClass.id, pt); "<td class=\"td-grade\" style=\"direction: ltr; font-weight: bold;\">${if (tp.second == 0) "-" else fracTot(tp.second, formatCleanNumber(tp.first))}</td>" } else emptyPrevCells}<td class="td-grade" style="direction: ltr; font-weight: bold;">${if (termAbsent) "-" else fracTot(totalMaxToShow, formatCleanNumber(totalScoreToShow))}</td>
                     </tr>
                 """)
 
                 // Add Averages block depending on term
-                if (isFinalExamMode) {
+                if (finalWithPrev) {
                     val avg1 = viewModel.calculateStudentTermAverage(perf.student.id, activeClass.id, 1)
                     val avg2 = viewModel.calculateStudentTermAverage(perf.student.id, activeClass.id, 2)
                     val avg3 = perf.averageScore
@@ -1169,30 +1299,36 @@ object HtmlReportHelper {
                     
                     val generalAverageScaled = generalAverage / scaleFactor
 
-                    html.append("""
+                    val avgRowsHtml = if (extraCols > 0) """
+                        <tr class="row-bg-highlight">
+                            <td class="td-subject" style="text-align: right; padding-right: 12px;">معدل الفصل</td>
+                            ${prevTerms.joinToString("") { pt -> "<td class=\"td-grade\" style=\"direction: ltr;\">${if (viewModel.isTermFullyAbsent(perf.student.id, activeClass.id, pt)) "-" else "$scaleMax / ${formatCleanNumber(viewModel.calculateStudentTermAverage(perf.student.id, activeClass.id, pt) / scaleFactor)}"}</td>" }}<td class="td-grade" style="direction: ltr;">${if (termAbsent) "-" else "$scaleMax / ${formatCleanNumber(avg3 / scaleFactor)}"}</td>
+                        </tr>""" else """
                         <tr class="row-term-avg">
                             <td class="td-subject" style="text-align: right; padding-right: 12px;">معدل الامتحان الأول</td>
-                            <td class="td-grade" style="direction: ltr;">$scaleMax / ${formatCleanNumber(avg1 / scaleFactor)}</td>
+                            <td class="td-grade"${if (extraCols > 0) " colspan=\"${extraCols + 1}\"" else ""} style="direction: ltr;">${if (viewModel.isTermFullyAbsent(perf.student.id, activeClass.id, 1)) "-" else "$scaleMax / ${formatCleanNumber(avg1 / scaleFactor)}"}</td>
                         </tr>
                         <tr class="row-term-avg">
                             <td class="td-subject" style="text-align: right; padding-right: 12px;">معدل الامتحان الثاني</td>
-                            <td class="td-grade" style="direction: ltr;">$scaleMax / ${formatCleanNumber(avg2 / scaleFactor)}</td>
+                            <td class="td-grade"${if (extraCols > 0) " colspan=\"${extraCols + 1}\"" else ""} style="direction: ltr;">${if (viewModel.isTermFullyAbsent(perf.student.id, activeClass.id, 2)) "-" else "$scaleMax / ${formatCleanNumber(avg2 / scaleFactor)}"}</td>
                         </tr>
                         <tr class="row-term-avg">
                             <td class="td-subject" style="text-align: right; padding-right: 12px;">معدل الامتحان الثالث</td>
-                            <td class="td-grade" style="direction: ltr;">$scaleMax / ${formatCleanNumber(avg3 / scaleFactor)}</td>
+                            <td class="td-grade"${if (extraCols > 0) " colspan=\"${extraCols + 1}\"" else ""} style="direction: ltr;">${if (termAbsent) "-" else "$scaleMax / ${formatCleanNumber(avg3 / scaleFactor)}"}</td>
                         </tr>
+                    """
+                    html.append(avgRowsHtml + """
                         <tr class="row-bg-highlight">
                             <td class="td-subject" style="text-align: right; padding-right: 12px; color: #000000;">المعدل العام (السنوي)</td>
-                            <td class="td-grade" style="direction: ltr; color: #000000;">$scaleMax / ${formatCleanNumber(generalAverageScaled)}</td>
+                            <td class="td-grade"${if (extraCols > 0) " colspan=\"${extraCols + 1}\"" else ""} style="direction: ltr; color: #000000;">${if (yearAbsent) "-" else "$scaleMax / ${formatCleanNumber(generalAverageScaled)}"}</td>
                         </tr>
                         <tr class="row-summary-decision">
-                            <td class="td-subject" style="text-align: right; padding-right: 12px;">القرار أو الملاحظة</td>
-                            <td class="td-grade">$resultText</td>
+                            <td class="td-subject" style="text-align: right; padding-right: 12px;">القرار</td>
+                            <td class="td-grade"${if (extraCols > 0) " colspan=\"${extraCols + 1}\"" else ""}>$resultText</td>
                         </tr>
                         <tr class="row-summary-rank">
                             <td class="td-subject" style="text-align: right; padding-right: 12px;">الرتبة العامة في القسم</td>
-                            <td class="td-grade" style="direction: ltr;">${if (generalRank > 0) "$generalRankedCount / $generalRank" else "-"}</td>
+                            <td class="td-grade"${if (extraCols > 0) " colspan=\"${extraCols + 1}\"" else ""} style="direction: ltr;">${if (generalRank > 0) "$generalRankedCount / $generalRank" else "-"}</td>
                         </tr>
                     """)
                 } else {
@@ -1202,19 +1338,22 @@ object HtmlReportHelper {
                     html.append("""
                         <tr class="row-bg-highlight">
                             <td class="td-subject" style="text-align: right; padding-right: 12px; color: #000000;">معدل الفصل</td>
-                            <td class="td-grade" style="direction: ltr; color: #000000;">$scaleMax / ${formatCleanNumber(avgScaled)}</td>
+                            ${if (extraCols > 0) prevTerms.joinToString("") { pt -> "<td class=\"td-grade\" style=\"direction: ltr; color: #000000;\">${if (viewModel.isTermFullyAbsent(perf.student.id, activeClass.id, pt)) "-" else "$scaleMax / ${formatCleanNumber(viewModel.calculateStudentTermAverage(perf.student.id, activeClass.id, pt) / scaleFactor)}"}</td>" } else ""}<td class="td-grade" style="direction: ltr; color: #000000;">${if (termAbsent) "-" else "$scaleMax / ${formatCleanNumber(avgScaled)}"}</td>
                         </tr>
                         <tr class="row-summary-decision">
-                            <td class="td-subject" style="text-align: right; padding-right: 12px;">النتيجة</td>
-                            <td class="td-grade">$resultText</td>
+                            <td class="td-subject" style="text-align: right; padding-right: 12px;">القرار</td>
+                            ${emptyPrevCells}<td class="td-grade">${if (isFinalExamMode) termOnlyResult else resultText}</td>
                         </tr>
                         <tr class="row-summary-rank">
                             <td class="td-subject" style="text-align: right; padding-right: 12px;">الرتبة في القسم</td>
-                            <td class="td-grade" style="direction: ltr;">${if (perf.rank > 0) "$rankedCount / ${perf.rank}" else "-"}</td>
+                            ${emptyPrevCells}<td class="td-grade" style="direction: ltr;">${if (perf.rank > 0) "$rankedCount / ${perf.rank}" else "-"}</td>
                         </tr>
                     """)
                 }
 
+                val legendCols = prevTerms + activeTermId
+                val legendTags = sortedSubjects.flatMap { sub -> legendCols.map { t -> absTag(viewModel, perf.student.id, sub.id, t) } }
+                val legendAr = absLegendAr(legendTags.contains("غ|م"), legendTags.contains("غ|غ|م"))
                 html.append("""
                                 </tbody>
                             </table>
@@ -1222,11 +1361,12 @@ object HtmlReportHelper {
                         
                         <!-- Remarks section side-by-side -->
                         <div class="remarks-section">
-                            <div class="remarks-header">الملاحظات والقرار</div>
+                            <div class="remarks-header">الملاحظات</div>
                             <div class="remarks-body" style="color: #000000;">$remarksContentHtml</div>
                         </div>
                     </div>
                     
+                    $legendAr
                     <!-- Signatures block directly below the split content -->
                     <div class="footer-signature-block">
                         <div class="footer-signature-item">
@@ -1274,6 +1414,7 @@ object HtmlReportHelper {
     private fun thirdCss(enabled: Boolean, kind: Int): String {
         if (!enabled) return ""
         val css = if (kind == 0) """
+            .report-card-container .header-column{font-size:9px;}
             .report-card-container{zoom:0.68;width:129.4mm !important;height:286.8mm !important;max-height:286.8mm !important;}
             .report-card-container .content-split{flex:0 0 auto;height:150mm;}
             .report-card-container .grades-section,.report-card-container .remarks-section{height:100%;}
@@ -1281,6 +1422,7 @@ object HtmlReportHelper {
             .report-card-container .footer-signature-block{margin-top:auto;height:80mm;align-items:flex-start;padding-top:10mm;}
             .report-card-container .footer-stamp-slot{height:48mm;}
         """ else """
+            .three-term-card .header-col{font-size:8.5px;}
             .three-term-card{zoom:0.68;width:129.4mm !important;height:286.8mm !important;max-height:286.8mm !important;}
             .three-term-card .compact-table{height:140mm;}
             .three-term-card .signatures-block{margin-top:auto;height:80mm;padding-top:10mm;}
@@ -1301,7 +1443,10 @@ object HtmlReportHelper {
         showNationalId: Boolean = true,
         showPhone1: Boolean = false,
         showPhone2: Boolean = false,
-        showHealth: Boolean = true
+        showHealth: Boolean = true,
+        showBirthDate: Boolean = false,
+        showAge: Boolean = false,
+        showBirthPlace: Boolean = false
     ): String {
         val teacherStampHtml = if (viewModel != null) getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
         val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
@@ -1315,10 +1460,22 @@ object HtmlReportHelper {
         )
         
         val html = StringBuilder()
-        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><meta name=\"format-detection\" content=\"telephone=no, date=no, address=no, email=no\"><title>لائحة التلاميذ</title>$styles${PrintDesign.listCss()}</head><body>")
+        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><meta name=\"format-detection\" content=\"telephone=no, date=no, address=no, email=no\"><title>لائحة التلاميذ</title>$styles<style>.header-column{font-size:13px;line-height:1.5}.header-title-main{font-size:16px}</style>${PrintDesign.listCss()}</head><body>")
         
         html.append("<div class=\"sheet-card\">")
         
+        val isDbl = DoubleSlips.enabled
+        if (isDbl) {
+            // لا ترجمة تلقائية فوق الترجمة اليدوية المزدوجة
+            html.append("<style>/*bi-fr-css*/</style>")
+            val frN = DoubleSlips.frNames(context, activeClass)
+            val yr = activeClass.academicYear.ifBlank { "2025 - 2026" }
+            html.append(DoubleSlips.listHeader(
+                seal, activeClass, frN, "لائحة التلاميذ", "Liste des élèves",
+                "Année scolaire : <bdi dir=ltr>$yr</bdi> &nbsp;|&nbsp; Classe : ${getDisplayClassName(activeClass)}",
+                "السنة الدراسية: <bdi dir=ltr>$yr</bdi> &nbsp;|&nbsp; القسم: ${getDisplayClassName(activeClass)}"
+            ))
+        } else {
         // First page header (Full official header)
         html.append("""
         <div class="header-section">
@@ -1327,43 +1484,53 @@ object HtmlReportHelper {
                 وزارة التربية وإصلاح النظام التعليمي<br>
                 الإدارة الجهوية للتربية: ${activeClass.wilaya.ifBlank { "غوركل" }}<br>
                 مفتشية مقاطعة: ${activeClass.moughataa.ifBlank { "لكصيبه 1" }}<br>
-                مدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
+                المدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
             </div>
             <div class="header-column center">
                 $seal
                 <div class="header-title-main" style="margin-top: 6px;">لائحة التلاميذ</div>
             </div>
             <div class="header-column left">
-                شرف - إخاء - عدالة<br>
-                السنة الدراسية: ${activeClass.academicYear.ifBlank { "2025 - 2026" }}<br>
+                شرف - إخاء - عدل<br>
+                السنة الدراسية: <bdi dir=ltr>${activeClass.academicYear.ifBlank { "2025 - 2026" }}</bdi><br>
                 القسم: ${getDisplayClassName(activeClass)}
             </div>
         </div>
-        <div class="sheet-title">اللائحة الرسمية لتلاميذ القسم</div>
         """)
         
+        }
+
         // الأعمدة حسب اختيار المستخدم قبل السحب
         data class DirCol(val title: String, val weight: Int, val cell: (Student, Int) -> String)
         val cols = mutableListOf<DirCol>()
-        cols.add(DirCol("الرقم", 6) { _, idx -> "${idx + 1}" })
+        cols.add(DirCol(bi("الرقم","N°"), 6) { _, idx -> "${idx + 1}" })
         if (nameMode == "ar" || nameMode == "both") {
-            cols.add(DirCol("الاسم الكامل (عربي)", 24) { st, _ ->
+            cols.add(DirCol(bi("الاسم الكامل (عربي)","Nom complet (arabe)"), 24) { st, _ ->
                 "<span style=\"display:block;text-align:right;font-weight:bold;padding-right:6px;\">${escCompHtml(st.name)}</span>"
             })
         }
         if (nameMode == "fr" || nameMode == "both") {
-            cols.add(DirCol("الاسم بالفرنسية", 24) { st, _ ->
+            cols.add(DirCol(bi("الاسم بالفرنسية","Nom en français"), 24) { st, _ ->
                 "<span style=\"display:block;text-align:left;padding-left:6px;\">${escCompHtml(st.frenchName)}</span>"
             })
         }
-        if (showSchoolId) cols.add(DirCol("الرقم المدرسي", 12) { st, _ ->
+        if (showSchoolId) cols.add(DirCol(bi("الرقم المدرسي","RIM"), 12) { st, _ ->
             "<span style=\"display:inline-block;min-width:45px;text-align:center;${if (st.schoolId.isBlank()) "border-bottom:1px dotted #000000;" else ""}\">${escCompHtml(st.schoolId).ifBlank { "&nbsp;&nbsp;&nbsp;&nbsp;" }}</span>"
         })
-        if (showNationalId) cols.add(DirCol("الرقم الوطني", 14) { st, _ -> escCompHtml(st.nationalId) })
-        if (showPhone1) cols.add(DirCol("هاتف الوكيل 1", 13) { st, _ -> escCompHtml(st.parentPhone1) })
-        if (showPhone2) cols.add(DirCol("هاتف الوكيل 2", 13) { st, _ -> escCompHtml(st.parentPhone2) })
-        if (showHealth) cols.add(DirCol("الملاحظات الصحية", 13) { st, _ -> escCompHtml(st.healthNotes.ifBlank { "سليم" }) })
+        if (showBirthDate) cols.add(DirCol(bi("تاريخ الميلاد","Date de naissance"), 13) { st, _ -> escCompHtml(st.birthDate ?: "") })
+        if (showBirthPlace) cols.add(DirCol(bi("مكان الولادة","Lieu de naissance"), 14) { st, _ -> escCompHtml(st.birthPlace ?: "") })
+        if (showAge) cols.add(DirCol(bi("السن","Âge"), 9) { st, _ -> com.example.ui.screens.studentAgeText(st.birthDate) ?: "" })
+        if (showNationalId) cols.add(DirCol(bi("الرقم الوطني","N° national"), 14) { st, _ -> escCompHtml(st.nationalId) })
+        if (showPhone1) cols.add(DirCol(bi("هاتف الوكيل 1","Tél. parent 1"), 13) { st, _ -> escCompHtml(st.parentPhone1) })
+        if (showPhone2) cols.add(DirCol(bi("هاتف الوكيل 2","Tél. parent 2"), 13) { st, _ -> escCompHtml(st.parentPhone2) })
+        if (showHealth) cols.add(DirCol(bi("الملاحظات الصحية","Notes de santé"), 13) { st, _ -> escCompHtml(st.healthNotes.ifBlank { "سليم" }) })
         val totalW = cols.sumOf { it.weight }.coerceAtLeast(1)
+
+        // ملخص الأعداد قبل الجدول: التلاميذ والأولاد والبنات
+        val girlsN = sortedStudents.count { com.example.ui.utils.isGirlGender(it.gender) }
+        val boysN = sortedStudents.size - girlsN
+        html.append("<div style=\"display:flex;justify-content:space-around;border:1.5px solid #000;font-weight:bold;font-size:12px;padding:4px 6px;margin:6px 0;\">" +
+            "<span>${bi("عدد التلاميذ: ${sortedStudents.size}","Effectif : ${sortedStudents.size}")}</span><span>${bi("الأولاد: $boysN","Garçons : $boysN")}</span><span>${bi("البنات: $girlsN","Filles : $girlsN")}</span></div>")
 
         html.append("<table class=\"sheet-table\"><thead><tr>")
         cols.forEach { c -> html.append("<th style=\"width: ${c.weight * 100 / totalW}%;\">${c.title}</th>") }
@@ -1383,16 +1550,16 @@ object HtmlReportHelper {
         html.append("""
         <div class="sheet-footer-signals" style="margin-top: 25px; margin-bottom: 5px; page-break-inside: avoid; break-inside: avoid;">
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع المعلم</div>
+                <div style="font-weight: 800; font-size: 11px;">${bi("توقيع المعلم","Signature de l'enseignant")}</div>
                 <div style="width: 80%; border-bottom: 1px dotted #000000; margin: 4px auto 0 auto; height: 35px;"></div>
-                <div style="height: 46px; display: flex; align-items: center; justify-content: center;">
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">
                     $teacherStampHtml
                 </div>
             </div>
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع المدير</div>
+                <div style="font-weight: 800; font-size: 11px;">${bi("توقيع المدير","Signature du directeur")}</div>
                 <div style="width: 80%; border-bottom: 1px dotted #000000; margin: 4px auto 0 auto; height: 35px;"></div>
-                <div style="height: 46px; display: flex; align-items: center; justify-content: center;">
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">
                     $principalStampHtml
                 </div>
             </div>
@@ -1405,10 +1572,10 @@ object HtmlReportHelper {
         return html.toString()
     }
 
-    /** سطر أسفل الورقة: المستوى + اسم التطبيق */
+    /** سطر أسفل الورقة: المستوى */
     private fun appLevelFooterHtml(activeClass: ClassSection): String {
         val level = com.example.ui.screens.getLevelArabicName(activeClass.level)
-        return "<div style=\"text-align:center;font-size:9px;font-weight:700;color:#444;margin-top:6px;\">المستوى: $level &nbsp;|&nbsp; تطبيق دفتر المعلم</div>"
+        return "<div style=\"text-align:center;font-size:9px;font-weight:700;color:#444;margin-top:6px;\">المستوى: $level</div>"
     }
 
     // الجدول الزمني الأسبوعي للقسم (الرسمي أو الشخصي) كملف PDF
@@ -1417,8 +1584,12 @@ object HtmlReportHelper {
         activeClass: ClassSection,
         slots: List<com.example.data.planning.OfficialTimetableSlot>,
         isPersonal: Boolean,
-        viewModel: TeacherViewModel? = null
+        viewModel: TeacherViewModel? = null,
+        afternoonRange: String = "12:00 - 14:00",
+        mode: Int = 0 // 0 عربي، 1 مزدوج كامل، 2 مزدوج بحصص الفرنسية فقط
     ): String {
+        val dbl = mode != 0
+        val slots = if (mode == 2) slots.filter { it.isFrench } else slots
         val teacherStampHtml = if (viewModel != null) getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
         val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
         val seal = getMauritanianSealImg(context)
@@ -1431,17 +1602,42 @@ object HtmlReportHelper {
         val days = com.example.data.planning.DayOfWeekAr.values().filter { d -> slots.any { it.day == d } }
         val periods = listOf(
             Triple(com.example.data.planning.TimetablePeriodType.MORNING_BEFORE_RECESS, "الفترة الصباحية الأولى", "08:00 - 10:00"),
-            Triple(com.example.data.planning.TimetablePeriodType.MORNING_AFTER_RECESS, "الفترة الصباحية الثانية", "بعد الاستراحة - 12:00"),
-            Triple(com.example.data.planning.TimetablePeriodType.AFTERNOON, "الفترة المسائية", "12:00 - 14:00")
+            Triple(com.example.data.planning.TimetablePeriodType.MORNING_AFTER_RECESS, "الفترة الصباحية الثانية", "10:15 - 12:00"),
+            Triple(com.example.data.planning.TimetablePeriodType.AFTERNOON, "الفترة المسائية", afternoonRange)
         )
         fun esc(t: String) = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        val ttFr = mapOf(
+            "اللغة العربية" to "Langue arabe", "الرياضيات" to "Mathématiques", "التربية الإسلامية" to "Éducation islamique",
+            "التربية المدنية" to "Éducation civique", "التربية البدنية" to "Éducation physique", "التربية الفنية" to "Éducation artistique",
+            "العلوم" to "Sciences", "التربية العلمية والتكنولوجية" to "Éducation scientifique et technologique",
+            "التاريخ والجغرافيا" to "Histoire et géographie", "التاريخ" to "Histoire", "الجغرافيا" to "Géographie",
+            "الحساب" to "Calcul", "الهندسة" to "Géométrie", "القياس" to "Mesure", "التعبير" to "Expression", "الكتابة" to "Écriture",
+            "القراءة" to "Lecture", "القراءة والفهم" to "Lecture et compréhension", "القرآن الكريم" to "Coran", "العبادات" to "Cultes",
+            "الحديث الشريف" to "Hadith", "التربية على المواطنة" to "Éducation à la citoyenneté", "النحو والصرف" to "Grammaire et conjugaison",
+            "قواعد النحو والصرف" to "Grammaire et conjugaison", "المهارات الحياتية" to "Compétences de vie", "العقيدة" to "Croyance",
+            "السلوك المدني" to "Comportement civique", "البيئة" to "Environnement", "الأخلاق" to "Morale", "قواعد السلامة" to "Règles de sécurité",
+            "تقنيات الإعلام والاتصال" to "TIC", "الصحة" to "Santé", "السيرة النبوية" to "Biographie du Prophète", "الرياضة" to "Sport",
+            "التقنيات" to "Techniques"
+        )
+        fun trFr(a: String): String = ttFr[a.trim()] ?: ""
+        val ttTitle = "الجدول الزمني الأسبوعي" + (if (mode == 2) " (الفرنسية)" else "") +
+            (if (dbl) "<br><span style=\"font-weight:normal;font-size:11px;direction:ltr;unicode-bidi:isolate;display:inline-block\">Emploi du temps hebdomadaire" + (if (mode == 2) " (français)" else "") + "</span>" else "")
+        val frSmall = "font-weight:normal;font-size:8.5px;direction:ltr;unicode-bidi:isolate;display:inline-block"
         fun slotText(x: com.example.data.planning.OfficialTimetableSlot): String {
+            if (dbl) {
+                val hasBr = x.branch.isNotBlank() && x.branch != x.subject
+                val arName = if (x.isFrench) "Français" else if (hasBr) "${x.subject} (${x.branch})" else x.subject
+                val frName = if (x.isFrench) (if (hasBr) "${x.subject} (${x.branch})" else x.subject)
+                else { val a = trFr(x.subject); val b = if (hasBr) trFr(x.branch) else ""; if (b.isNotBlank() && a.isNotBlank()) "$a ($b)" else a }
+                return "<div style=\"margin:2px 0;\"><b>${esc(arName)}</b> <span style=\"font-size:9px;\">— ${x.durationMinutes} د</span>" +
+                    (if (frName.isNotBlank()) "<br><span style=\"$frSmall\">${esc(frName)} — ${x.durationMinutes} min</span>" else "") + "</div>"
+            }
             val name = if (x.branch.isNotBlank() && x.branch != x.subject) "${x.subject} (${x.branch})" else x.subject
             return "<div style=\"margin:2px 0;${if (x.isFrench) "direction:ltr;" else ""}\"><b>${esc(name)}</b> <span style=\"font-size:9px;\">— ${x.durationMinutes} د</span></div>"
         }
 
         val html = StringBuilder()
-        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>الجدول الزمني</title>$styles${PrintDesign.listCss()}")
+        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>الجدول الزمني</title>$styles${PrintDesign.listCss()}${if (dbl) "<style>/*bi-fr-css*/</style>" else ""}")
         html.append("<style>.tt td, .tt th { font-size: 11px !important; padding: 5px 4px !important; vertical-align: top; } .tt .pn { background: #EEF2FF; font-weight: bold; width: 110px; }</style>")
         html.append("</head><body><div class=\"sheet-card\">")
         html.append("""
@@ -1451,47 +1647,56 @@ object HtmlReportHelper {
                 وزارة التربية وإصلاح النظام التعليمي<br>
                 الإدارة الجهوية للتربية: ${activeClass.wilaya.ifBlank { "غوركل" }}<br>
                 مفتشية مقاطعة: ${activeClass.moughataa.ifBlank { "لكصيبه 1" }}<br>
-                مدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
+                المدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
             </div>
             <div class="header-column center">
                 $seal
-                <div class="header-title-main" style="margin-top: 6px;">الجدول الزمني الأسبوعي</div>
+                <div class="header-title-main" style="margin-top: 6px;">$ttTitle</div>
             </div>
             <div class="header-column left">
-                شرف - إخاء - عدالة<br>
-                السنة الدراسية: ${activeClass.academicYear.ifBlank { "2025 - 2026" }}<br>
+                شرف - إخاء - عدل<br>
+                السنة الدراسية: <bdi dir=ltr>${activeClass.academicYear.ifBlank { "2025 - 2026" }}</bdi><br>
                 القسم: ${getDisplayClassName(activeClass)}<br>
                 ${if (isPersonal) "جدول شخصي" else "الجدول الرسمي"}
             </div>
         </div>
         """)
-        html.append("<table class=\"sheet-table tt\" style=\"table-layout: fixed;\"><thead><tr><th class=\"pn\">الفترة</th>")
-        days.forEach { html.append("<th>${it.arabicName}</th>") }
+        if (dbl) {
+            val frT = DoubleSlips.frNames(context, activeClass)
+            html.append("<div style=\"direction:ltr;text-align:left;font-weight:bold;font-size:10px;margin:2px 0 4px;border:1px solid #999;padding:2px 6px\">République Islamique de Mauritanie — Honneur - Fraternité - Justice &nbsp;|&nbsp; DREN : ${esc(frT.dren)} &nbsp;|&nbsp; IDEN : ${esc(frT.iden)} &nbsp;|&nbsp; École : ${esc(frT.school)} &nbsp;|&nbsp; Année scolaire : ${activeClass.academicYear.ifBlank { "2025 - 2026" }} &nbsp;|&nbsp; Classe : ${getDisplayClassName(activeClass)} &nbsp;|&nbsp; ${if (isPersonal) "Emploi du temps personnel" else "Emploi du temps officiel"}</div>")
+        }
+        html.append("<table class=\"sheet-table tt\" style=\"table-layout: fixed;\"><thead><tr><th class=\"pn\">${if (dbl) dbi("الفترة", "Période") else "الفترة"}</th>")
+        days.forEach { html.append("<th>${if (dbl) dbi(it.arabicName, it.frenchName) else it.arabicName}</th>") }
         html.append("</tr></thead><tbody>")
         periods.forEachIndexed { idx, (type, title, range) ->
-            html.append("<tr><td class=\"pn\">$title<br><span style=\"font-size:9px;font-weight:normal;\">$range</span></td>")
+            val titleFr = when (type) {
+                com.example.data.planning.TimetablePeriodType.MORNING_BEFORE_RECESS -> "Première période du matin"
+                com.example.data.planning.TimetablePeriodType.MORNING_AFTER_RECESS -> "Deuxième période du matin"
+                else -> "Période de l'après-midi"
+            }
+            html.append("<tr><td class=\"pn\">${if (dbl) dbi(title, titleFr) else title}<br><span style=\"font-size:9px;font-weight:normal;\">$range</span></td>")
             days.forEach { d ->
                 val list = slots.filter { it.day == d && it.periodType == type }.sortedBy { it.slotIndex }
                 html.append("<td>${if (list.isEmpty()) "&nbsp;" else list.joinToString("") { slotText(it) }}</td>")
             }
             html.append("</tr>")
             if (idx == 0) {
-                html.append("<tr><td colspan=\"${days.size + 1}\" style=\"text-align:center;background:#FFF3E0;font-weight:bold;\">استراحة</td></tr>")
+                html.append("<tr><td colspan=\"${days.size + 1}\" style=\"text-align:center;background:#FFF3E0;font-weight:bold;\">${if (dbl) "استراحة / Récréation" else "استراحة"}</td></tr>")
             }
         }
         html.append("</tbody></table>")
         html.append("""
         <div class="sheet-footer-signals" style="margin-top: 14px; page-break-inside: avoid; break-inside: avoid;">
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع المعلم</div>
-                <div style="height: 46px; display: flex; align-items: center; justify-content: center;">$teacherStampHtml</div>
+                <div style="font-weight: 800; font-size: 11px;">${if (dbl) dbi("توقيع المعلم", "Signature de l'enseignant") else "توقيع المعلم"}</div>
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">$teacherStampHtml</div>
             </div>
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع المدير</div>
-                <div style="height: 46px; display: flex; align-items: center; justify-content: center;">$principalStampHtml</div>
+                <div style="font-weight: 800; font-size: 11px;">${if (dbl) dbi("توقيع المدير", "Signature du directeur") else "توقيع المدير"}</div>
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">$principalStampHtml</div>
             </div>
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع المفتش</div>
+                <div style="font-weight: 800; font-size: 11px;">${if (dbl) dbi("توقيع المفتش", "Signature de l'inspecteur") else "توقيع المفتش"}</div>
                 <div style="height: 46px;"></div>
             </div>
         </div>
@@ -1516,6 +1721,41 @@ object HtmlReportHelper {
     }
 
     // سجل النداء (الغياب) لشهر واحد
+    /** عدد الأسطر الفارغة بعد آخر تلميذ في دفتر الغياب ودفتر متابعة القسم */
+    private const val BLANK_EXTRA_ROWS = 7
+
+    /**
+     * عدد الأسطر الفارغة في سجل النداء: نزيدها (7 على الأقل) حتى لا تنزل التواقيع وحدها إلى صفحة شبه فارغة،
+     * وحتى ينتهي الجدول في النصف الأول من آخر صفحة فتبقى المساحة السفلية للتواقيع وللتلاميذ الجدد.
+     * السعة مقيسة بطباعة فعلية (مع هامش أمان): الصفحة الأولى نحو 30 سطرًا (مع الرأسية) والتالية نحو 35.
+     */
+    internal fun attendanceBlankRows(studentCount: Int): Int {
+        val cap1 = 30; val capN = 35
+        fun ok(total: Int): Boolean {
+            if (total <= 24) return true          // صفحة واحدة والتواقيع تتسع
+            if (total <= cap1) return false       // التواقيع ستنزل وحدها
+            val used = (total - cap1 - 1) % capN + 1
+            return used in 3..17               // ينتهي الجدول في نصف آخر صفحة
+        }
+        for (b in BLANK_EXTRA_ROWS..120) if (ok(studentCount + b)) return b
+        return BLANK_EXTRA_ROWS
+    }
+
+    /** مثل [attendanceBlankRows] لدفتر متابعة القسم (الصفحة الأولى نحو 48 سطرًا عند ضغط الصفوف، والتالية نحو 57). */
+    internal fun followUpBlankRows(studentCount: Int): Int {
+        val cap1 = 48; val capN = 57
+        fun ok(total: Int): Boolean {
+            if (total <= 25) return true                 // صفحة واحدة بالتنسيق العادي
+            if (total <= 28) return false                // التنسيق العادي لا يتسع للتواقيع
+            if (total <= 39) return true                 // صفحة واحدة بعد ضغط الصفوف
+            if (total <= cap1) return false              // التواقيع تنزل وحدها
+            val used = (total - cap1 - 1) % capN + 1
+            return used in 3..24
+        }
+        for (b in BLANK_EXTRA_ROWS..120) if (ok(studentCount + b)) return b
+        return BLANK_EXTRA_ROWS
+    }
+
     fun generateAttendanceMonthHtml(
         context: Context,
         activeClass: ClassSection,
@@ -1525,7 +1765,8 @@ object HtmlReportHelper {
         monthLabel: String,
         viewModel: TeacherViewModel? = null,
         monthClosed: Boolean = false,
-        withFrench: Boolean = false
+        withFrench: Boolean = false,
+        nameMode: String? = null
     ): String {
         val teacherStampHtml = if (viewModel != null) getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
         val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
@@ -1553,15 +1794,15 @@ object HtmlReportHelper {
                 وزارة التربية وإصلاح النظام التعليمي<br>
                 الإدارة الجهوية للتربية: ${activeClass.wilaya.ifBlank { "غوركل" }}<br>
                 مفتشية مقاطعة: ${activeClass.moughataa.ifBlank { "لكصيبه 1" }}<br>
-                مدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
+                المدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
             </div>
             <div class="header-column center">
                 $seal
                 <div class="header-title-main" style="margin-top: 6px;">سجل النداء</div>
             </div>
             <div class="header-column left">
-                شرف - إخاء - عدالة<br>
-                السنة الدراسية: ${activeClass.academicYear.ifBlank { "2025 - 2026" }}<br>
+                شرف - إخاء - عدل<br>
+                السنة الدراسية: <bdi dir=ltr>${activeClass.academicYear.ifBlank { "2025 - 2026" }}</bdi><br>
                 القسم: ${getDisplayClassName(activeClass)}<br>
                 الشهر: $monthLabel
             </div>
@@ -1575,7 +1816,7 @@ object HtmlReportHelper {
         html.append("</tr></thead><tbody>")
         sorted.forEachIndexed { index, st ->
             var abs = 0
-            html.append("<tr class=\"${if (index % 2 == 1) "row-bg-accent" else ""}\"><td>${index + 1}</td><td class=\"nm\">${nameTwoLinesIf(st, withFrench)}</td>")
+            html.append("<tr class=\"${if (index % 2 == 1) "row-bg-accent" else ""}\"><td>${index + 1}</td><td class=\"nm\">${attNameHtml(st, withFrench, nameMode)}</td>")
             days.forEach { d ->
                 val r = byKey[st.id to d.toString()]
                 val inCount = d.toString() in recordedDates
@@ -1593,16 +1834,23 @@ object HtmlReportHelper {
                 html.append("<td>$expected<br>100%</td><td>$abs<br>${pct(abs)}%</td><td>$actual<br>${pct(actual)}%</td></tr>")
             }
         }
+        // 7 أسطر فارغة بعد آخر تلميذ لتلاميذ يلتحقون لاحقًا فيكتبهم المعلم بخطّ يده
+        for (k in 0 until attendanceBlankRows(sorted.size)) {
+            val idx = sorted.size + k
+            html.append("<tr class=\"${if (idx % 2 == 1) "row-bg-accent" else ""}\"><td>${idx + 1}</td><td class=\"nm\">&nbsp;</td>")
+            days.forEach { _ -> html.append("<td>&nbsp;</td><td>&nbsp;</td>") }
+            html.append("<td>&nbsp;<br>&nbsp;</td><td>&nbsp;<br>&nbsp;</td><td>&nbsp;<br>&nbsp;</td></tr>")
+        }
         html.append("</tbody></table>")
         html.append("""
         <div class="sheet-footer-signals" style="margin-top: 14px; page-break-inside: avoid; break-inside: avoid;">
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
                 <div style="font-weight: 800; font-size: 11px;">توقيع المعلم</div>
-                <div style="height: 46px; display: flex; align-items: center; justify-content: center;">$teacherStampHtml</div>
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">$teacherStampHtml</div>
             </div>
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
                 <div style="font-weight: 800; font-size: 11px;">توقيع المدير</div>
-                <div style="height: 46px; display: flex; align-items: center; justify-content: center;">$principalStampHtml</div>
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">$principalStampHtml</div>
             </div>
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
                 <div style="font-weight: 800; font-size: 11px;">توقيع المفتش</div>
@@ -1612,6 +1860,384 @@ object HtmlReportHelper {
         """)
         html.append(appLevelFooterHtml(activeClass))
         html.append("</div></body></html>")
+        return html.toString()
+    }
+
+    /**
+     * دفتر غياب المعلمين: كل صفحة جدول (الاسم، التاريخ، ساعة البدء، ساعة المغادرة، التوقيع)
+     * فيه أسماء المعلمين مع [extraRows] خانات فارغة لأسماء معلمين جدد، والدفتر [pages] صفحة.
+     */
+    fun generateTeachersRegisterHtml(
+        context: Context,
+        activeClass: ClassSection,
+        teachers: List<String>,
+        pages: Int = 60,
+        extraRows: Int = 3
+    ): String {
+        val names = teachers.map { it.trim() }.filter { it.isNotEmpty() }
+        // الكتلة = الأسماء + الخانات الفارغة. تتكرر الكتلة في الصفحة الواحدة قدر ما يتسع توفيراً للورق.
+        // الترويسة في الصفحة الأولى فقط، فلبقية الصفحات مساحة أكبر (فتتسع صفوف أكثر).
+        // سطر التاريخ يسبق كل دورة من أسماء المعلمين (بدل عمود التاريخ) فيُحسب ضمن الكتلة
+        val block = 1 + names.size + extraRows
+        fun layout(availMm: Double): Triple<Int, String, Int> {
+            val repeats = maxOf(1, (availMm / 7.5).toInt() / block)
+            val rowMm = (availMm / (repeats * block)).coerceIn(6.8, 14.0)
+            return Triple(repeats, String.format(java.util.Locale.US, "%.2f", rowMm), if (rowMm < 9.0) 10 else 12)
+        }
+        val (repeats1, rowMm1, font1) = layout(242.0)
+        val (repeatsN, rowMmN, fontN) = layout(259.0)
+        val school = escCompHtml(activeClass.schoolName.ifBlank { "المدرسة" })
+        val year = escCompHtml(activeClass.academicYear.ifBlank { "2025 - 2026" })
+
+        val css = "@page{size:A4 portrait;margin:8mm;}" +
+            "*{box-sizing:border-box;}" +
+            "body{font-family:'Cairo','Noto Sans Arabic','Arial',sans-serif;direction:rtl;margin:0;padding:0;background:#fff;color:#000;font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}" +
+            ".tr-page{width:100%;height:279mm;overflow:hidden;page-break-after:always;break-after:page;}" +
+            ".tr-page:last-child{page-break-after:auto;break-after:auto;}" +
+            ".tr-head{display:flex;justify-content:space-between;align-items:flex-start;height:16mm;border-bottom:2px solid #000;margin-bottom:2mm;}" +
+            ".tr-head .r{flex:1;text-align:right;font-weight:bold;font-size:11px;line-height:1.7;}" +
+            ".tr-head .c{flex:1.2;text-align:center;font-weight:900;font-size:18px;padding-top:2mm;}" +
+            ".tr-head .l{flex:1;text-align:left;font-weight:bold;font-size:11px;line-height:1.7;}" +
+            ".tr-key{height:5mm;line-height:5mm;font-size:9.5px;font-weight:bold;text-align:center;white-space:nowrap;}" +
+            ".tr-pn{height:4mm;margin-top:1mm;text-align:center;font-size:9px;font-weight:bold;line-height:4mm;}" +
+            "table.tr{width:100%;border-collapse:collapse;table-layout:fixed;}" +
+            "table.tr th,table.tr td{border:1.5px solid #000;text-align:center;vertical-align:middle;padding:0 3px;overflow:hidden;}" +
+            "table.tr th{height:10mm;font-weight:900;background:#efefef;font-size:11px;}" +
+            "table.t1 td{height:${rowMm1}mm;font-size:${font1}px;}" +
+            "table.tn td{height:${rowMmN}mm;font-size:${fontN}px;}" +
+            "table.tr td.nm{text-align:right;font-weight:bold;padding-right:6px;white-space:nowrap;}" +
+            "table.tr tr.first td{border-top:3px solid #000;}" +
+            "table.tr tr.dt td{background:#f3f3f3;font-weight:900;text-align:center;}" +
+            ".cv{text-align:center;}" +
+            ".cv .t{font-size:26px;font-weight:900;margin-top:70mm;}" +
+            ".cv .t2{font-size:18px;font-weight:bold;margin-top:4mm;}" + COVER_CSS
+
+        val html = StringBuilder()
+        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>دفتر غياب المعلمين</title><style>$css</style></head><body>")
+        // الغلاف: رأسية التطبيق وشعار الدولة كباقي الدفاتر الإدارية
+        html.append("<div class=\"tr-page cv\">${coverHeaderHtml(context, activeClass, false)}")
+        html.append("<div class=\"t\">دفتر غياب المعلمين</div><div class=\"t2\">Cahier de présence des maîtres</div></div>")
+        for (page in 1..pages) {
+            val isFirst = page == 1
+            val repeats = if (isFirst) repeats1 else repeatsN
+            html.append("<div class=\"tr-page\">")
+            if (isFirst) {
+                html.append("<div class=\"tr-head\"><div class=\"r\">المدرسة: $school<br>السنة الدراسية: $year<br><span style=\"font-weight:normal;direction:ltr;unicode-bidi:isolate;display:inline-block\">École : $school | Année scolaire : $year</span></div>")
+                html.append("<div class=\"c\">دفتر غياب المعلمين<br><span style=\"font-size:11px\">Cahier de présence des maîtres</span></div>")
+                html.append("<div class=\"l\">دفتر من $pages صفحة<br><span style=\"font-weight:normal\">Cahier de $pages pages</span></div></div>")
+            }
+            html.append("<div class=\"tr-key\">× ليس من أيام تدريس المعلم / Jour non enseigné &nbsp;|&nbsp; − غائب بدون تبرير / Absent non justifié &nbsp;|&nbsp; + غائب مع تبرير / Absent justifié</div>")
+            html.append("<table class=\"tr ${if (isFirst) "t1" else "tn"}\"><colgroup><col style=\"width:40%\"><col style=\"width:18%\"><col style=\"width:19%\"><col style=\"width:23%\"></colgroup>")
+            html.append("<thead><tr><th>${dbi("الاسم", "Nom")}</th><th>${dbi("ساعة البدء", "Heure d'arrivée")}</th><th>${dbi("ساعة المغادرة", "Heure de départ")}</th><th>${dbi("التوقيع", "Signature")}</th></tr></thead><tbody>")
+            repeat(repeats) { r ->
+                val cls = if (r > 0) " first" else ""
+                html.append("<tr class=\"dt$cls\"><td colspan=\"4\">التاريخ / Date : ............ / ............ / ..................</td></tr>")
+                names.forEach { n ->
+                    html.append("<tr><td class=\"nm\">${escCompHtml(n)}</td><td></td><td></td><td></td></tr>")
+                }
+                repeat(extraRows) { html.append("<tr><td class=\"nm\"></td><td></td><td></td><td></td></tr>") }
+            }
+            html.append("</tbody></table><div class=\"tr-pn\">$page</div></div>")
+        }
+        html.append("</body></html>")
+        return html.toString()
+    }
+
+    /** رأسية الغلاف: نفس رأسية التطبيق (الإدارة الجهوية/المفتشية/المدرسة) مع شعار الدولة الحديث في الوسط. */
+    /** سطر عربي مع ترجمته الفرنسية الصغيرة تحته (وثائق المدير مزدوجة دائماً). */
+    private fun dbi(ar: String, fr: String): String =
+        "$ar<br><span style=\"font-weight:normal;font-size:.78em;direction:ltr;unicode-bidi:isolate;display:inline-block\">$fr</span>"
+
+    /** نص عربي / فرنسي في السطر نفسه (للخلايا الضيقة) */
+    private fun dbs(ar: String, fr: String): String =
+        "$ar <span style=\"font-weight:normal;font-size:.8em;direction:ltr;unicode-bidi:isolate;display:inline-block\">/ $fr</span>"
+
+    private fun coverHeaderHtml(context: Context, c: ClassSection, withClass: Boolean): String {
+        val seal = getMauritanianSealImg(context).replace("width: 76px; height: 76px", "width: 34mm; height: 34mm")
+        val wilaya = escCompHtml(c.wilaya.ifBlank { "............" })
+        val moughataa = escCompHtml(c.moughataa.ifBlank { "............" })
+        val school = escCompHtml(c.schoolName.ifBlank { "............" })
+        val year = escCompHtml(c.academicYear.ifBlank { "2025 - 2026" })
+        val frN = DoubleSlips.frNames(context, c)
+        val clsAr = if (withClass) "<br>القسم: ............" else ""
+        val clsFr = if (withClass) "<br>Classe : ............" else ""
+        return "<div class=\"ch\"><div class=\"l\" style=\"direction:ltr;text-align:left\">République Islamique de Mauritanie<br>Honneur - Fraternité - Justice<br>Ministère de l'Éducation nationale et de la RSE<br>DREN : ${escCompHtml(frN.dren)}<br>IDEN : ${escCompHtml(frN.iden)}<br>École : ${escCompHtml(frN.school)}<br>Année scolaire : $year$clsFr</div>" +
+            "<div class=\"c\">$seal</div>" +
+            "<div class=\"r\">الجمهورية الإسلامية الموريتانية<br>شرف - إخاء - عدل<br>وزارة التربية وإصلاح النظام التعليمي<br>الإدارة الجهوية للتربية: $wilaya<br>مفتشية مقاطعة: $moughataa<br>المدرسة: $school<br>السنة الدراسية: $year$clsAr</div></div>"
+    }
+
+    private const val COVER_CSS = ".ch{display:flex;justify-content:space-between;align-items:flex-start;font-weight:bold;font-size:12px;line-height:1.7;}" +
+        ".ch .r{flex:1;text-align:right;}.ch .c{flex:1;text-align:center;}.ch .l{flex:1;text-align:left;direction:rtl;}"
+
+    /**
+     * دفتر أثاث القسم (Cahier d'inventaire de la classe): غلاف ثم [pages] صفحة جدول
+     * (الرقم، التعيين، الوضعية: جيدة/متوسطة/رديئة، العدد، تاريخ الوصول، الملاحظات) على نموذج الدفتر الورقي.
+     */
+    fun generateClassInventoryHtml(context: Context, activeClass: ClassSection, pages: Int = 10, rows: Int = 18, withCover: Boolean = true, french: Boolean = true): String {
+        val dd: (String, String) -> String = { ar, fr -> if (french) dbi(ar, fr) else ar }
+        val school = escCompHtml(activeClass.schoolName.ifBlank { "............" })
+        val year = escCompHtml(activeClass.academicYear.ifBlank { "2025 - 2026" })
+        val wilaya = escCompHtml(activeClass.wilaya.ifBlank { "............" })
+        val moughataa = escCompHtml(activeClass.moughataa.ifBlank { "............" })
+        val css = "@page{size:A4 portrait;margin:8mm;}" +
+            "*{box-sizing:border-box;}" +
+            "body{font-family:'Cairo','Noto Sans Arabic','Arial',sans-serif;direction:rtl;margin:0;padding:0;background:#fff;color:#000;font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}" +
+            ".iv-page{width:100%;height:279mm;overflow:hidden;page-break-after:always;break-after:page;position:relative;}" +
+            ".iv-page:last-child{page-break-after:auto;break-after:auto;}" +
+            ".iv-head{display:flex;justify-content:space-between;align-items:flex-start;height:30mm;}" +
+            ".iv-head .r{flex:1;text-align:right;font-weight:bold;font-size:11px;line-height:1.55;}" +
+            ".iv-head .l{flex:1;text-align:left;font-weight:bold;font-size:11px;line-height:1.7;direction:rtl;}" +
+            ".iv-title{text-align:center;font-weight:900;font-size:17px;height:11mm;line-height:11mm;}" +
+            "table.iv{width:100%;border-collapse:collapse;table-layout:fixed;}" +
+            "table.iv th,table.iv td{border:1.5px solid #000;text-align:center;vertical-align:middle;padding:0 3px;overflow:hidden;}" +
+            "table.iv th{background:#efefef;font-weight:900;font-size:10px;height:7mm;}" +
+            "table.iv td{height:9.6mm;font-size:12px;}" +
+            ".iv-foot{display:flex;justify-content:space-between;margin-top:5mm;font-weight:bold;font-size:11px;}" +
+            ".iv-pn{position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:9px;font-weight:bold;}" +
+            ".cv{text-align:center;}" +
+            ".cv .t{font-size:26px;font-weight:900;margin-top:70mm;}" +
+            ".cv .t2{font-size:18px;font-weight:bold;margin-top:4mm;}" +
+            ".cv .f{text-align:right;margin:14mm 18mm 0 18mm;font-size:16px;font-weight:bold;line-height:2.6;}"
+        val css2 = css + COVER_CSS
+        val html = StringBuilder()
+        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>دفتر أثاث القسم</title><style>$css2</style></head><body>")
+        // الغلاف
+        if (withCover) {
+        html.append("<div class=\"iv-page cv\">${coverHeaderHtml(context, activeClass, true)}")
+        html.append("<div class=\"t\">دفتر أثاث القسم</div>${if (french) "<div class=\"t2\">Cahier d'inventaire de la classe</div>" else ""}</div>")
+        }
+        for (page in 1..pages) {
+            val frInv = DoubleSlips.frNames(context, activeClass)
+            html.append("<div class=\"iv-page\"><div class=\"iv-head\"><div class=\"r\">الجمهورية الإسلامية الموريتانية<br>شرف - إخاء - عدل<br>وزارة التربية وإصلاح النظام التعليمي<br>الإدارة الجهوية للتربية: $wilaya<br>مفتشية مقاطعة: $moughataa</div>")
+            html.append("<div class=\"c\" style=\"flex:.7;text-align:center\">${getMauritanianSealImg(context).replace("width: 76px; height: 76px", "width: 23mm; height: 23mm")}</div>")
+            if (french) {
+                html.append("<div class=\"l\" style=\"direction:ltr;text-align:left\">République Islamique de Mauritanie<br>Honneur - Fraternité - Justice<br>Ministère de l'Éducation nationale et de la RSE<br>DREN : ${escCompHtml(frInv.dren)}<br>IDEN : ${escCompHtml(frInv.iden)}</div></div>")
+            } else {
+                html.append("<div class=\"l\"></div></div>")
+            }
+            html.append("<div style=\"display:flex;justify-content:space-between;border:1.5px solid #000;padding:1mm 3mm;font-weight:bold;font-size:10.5px;margin-bottom:1mm\">${if (french) "<div style=\"direction:ltr\">Année scolaire : $year &nbsp;|&nbsp; Trimestre : ........ &nbsp;|&nbsp; École : ${escCompHtml(frInv.school)} &nbsp;|&nbsp; Classe : ........</div>" else ""}<div>السنة الدراسية: $year &nbsp;|&nbsp; الفصل الدراسي: ........ &nbsp;|&nbsp; المدرسة: $school &nbsp;|&nbsp; القسم: ........</div></div>")
+            html.append("<div class=\"iv-title\">سجل أثاث القسم${if (french) " &nbsp;&nbsp; Cahier d'inventaire de la classe" else ""}</div>")
+            html.append("<table class=\"iv\"><colgroup><col style=\"width:6%\"><col style=\"width:26%\"><col style=\"width:7%\"><col style=\"width:7%\"><col style=\"width:7%\"><col style=\"width:8%\"><col style=\"width:15%\"><col style=\"width:24%\"></colgroup>")
+            html.append("<thead><tr><th rowspan=\"2\">${dd("الرقم", "N°")}</th><th rowspan=\"2\">${dd("التعيين", "Désignation")}</th><th colspan=\"3\">${dd("الوضعية", "État")}</th><th rowspan=\"2\">${dd("العدد", "Nombre")}</th><th rowspan=\"2\">${dd("تاريخ الوصول", "Date d'arrivée")}</th><th rowspan=\"2\">${dd("الملاحظات", "Observations")}</th></tr>")
+            html.append("<tr><th>${dd("جيدة", "Bon")}</th><th>${dd("متوسطة", "Moyen")}</th><th>${dd("رديئة", "Mauvais")}</th></tr></thead><tbody>")
+            repeat(rows) { i ->
+                html.append("<tr><td>${(page - 1) * rows + i + 1}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>")
+            }
+            html.append("</tbody></table>")
+            html.append("<div class=\"iv-foot\"><div>${dd("اسم وتوقيع المدير وختم المدرسة", "Nom, signature du directeur et cachet de l'école")}</div><div>${dd("توقيع المعلم أو المعلمين", "Signature de l'enseignant ou des enseignants")}</div></div>")
+            html.append("<div class=\"iv-pn\">$page</div></div>")
+        }
+        html.append("</body></html>")
+        return html.toString()
+    }
+
+    /**
+     * دفتر محاضر اجتماع المعلمين (Cahier des PV du conseil des maîtres): غلاف ثم [pages] صفحة،
+     * كل صفحة محضر: التاريخ، المعلمون الغائبون والحاضرون، جدول الأعمال، المشاكل والقرارات، والتوقيعات.
+     */
+    fun generateCouncilPvHtml(context: Context, activeClass: ClassSection, pages: Int = 30): String {
+        val school = escCompHtml(activeClass.schoolName.ifBlank { "............" })
+        val wilaya = escCompHtml(activeClass.wilaya.ifBlank { "............" })
+        val moughataa = escCompHtml(activeClass.moughataa.ifBlank { "............" })
+        val year = escCompHtml(activeClass.academicYear.ifBlank { "2025 - 2026" })
+        fun lines(n: Int, numbered: Boolean, hMm: Double): String {
+            val sb = StringBuilder()
+            for (i in 1..n) sb.append("<div class=\"ln\" style=\"height:${hMm}mm\"><span class=\"nb\">${if (numbered) i.toString() else ""}</span></div>")
+            return sb.toString()
+        }
+        val css = "@page{size:A4 portrait;margin:8mm;}" +
+            "*{box-sizing:border-box;}" +
+            "body{font-family:'Cairo','Noto Sans Arabic','Arial',sans-serif;direction:rtl;margin:0;padding:0;background:#fff;color:#000;font-size:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}" +
+            ".pv-page{width:100%;height:279mm;overflow:hidden;page-break-after:always;break-after:page;position:relative;}" +
+            ".pv-page:last-child{page-break-after:auto;break-after:auto;}" +
+            ".pv-bar{background:#d9d9d9;border:1.5px solid #000;text-align:center;font-weight:900;font-size:15px;height:10mm;line-height:10mm;}" +
+            ".pv-date{margin-top:6mm;font-weight:bold;font-size:13px;}" +
+            ".pv-two{display:flex;gap:8mm;margin-top:6mm;}" +
+            ".pv-two>div{flex:1;}" +
+            ".pv-h{font-weight:900;font-size:12px;margin-bottom:2mm;}" +
+            ".ln{border-bottom:1.2px dotted #000;position:relative;}" +
+            ".ln .nb{position:absolute;left:0;bottom:1mm;font-size:11px;}" +
+            ".pv-sec{text-align:center;font-weight:900;font-size:13px;margin:8mm 0 1mm;}" +
+            ".pv-rule{border-top:1.5px solid #000;margin-top:5mm;}" +
+            ".pv-foot{position:absolute;left:0;right:0;bottom:8mm;border-top:1.5px solid #000;padding-top:2mm;display:flex;justify-content:space-between;font-weight:bold;font-size:12px;height:30mm;}" +
+            ".pv-pn{position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:9px;font-weight:bold;}" +
+            ".iv-head{display:flex;justify-content:space-between;height:30mm;}" +
+            ".iv-head .r{flex:1;text-align:right;font-weight:bold;font-size:11px;line-height:1.55;}" +
+            ".cv{text-align:center;}" +
+            ".cv .t{font-size:26px;font-weight:900;margin-top:70mm;}" +
+            ".cv .t2{font-size:18px;font-weight:bold;margin-top:4mm;}" +
+            ".cv .f{text-align:right;margin:14mm 18mm 0 18mm;font-size:16px;font-weight:bold;line-height:2.6;}"
+        val css2 = css + COVER_CSS
+        val html = StringBuilder()
+        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>دفتر محاضر اجتماع المعلمين</title><style>$css2</style></head><body>")
+        html.append("<div class=\"pv-page cv\">${coverHeaderHtml(context, activeClass, false)}")
+        html.append("<div class=\"t\">دفتر محاضر اجتماع المعلمين</div><div class=\"t2\">Cahier des PV du Conseil des maîtres</div></div>")
+        for (page in 1..pages) {
+            html.append("<div class=\"pv-page\"><div class=\"pv-bar\">دفتر محاضر اجتماع المعلمين &nbsp;&nbsp; Cahier des PV du conseil des maîtres</div>")
+            html.append("<div class=\"pv-date\">التاريخ: ........................................................................ &nbsp; date</div>")
+            html.append("<div class=\"pv-two\"><div><div class=\"pv-h\">${dbs("أسماء المعلمين الحاضرين", "Enseignants présents")}</div>${lines(4, false, 8.0)}</div>")
+            html.append("<div><div class=\"pv-h\">${dbs("أسماء المعلمين الغائبين", "Enseignants absents")}</div>${lines(4, false, 8.0)}</div></div>")
+            html.append("<div class=\"pv-rule\"></div><div class=\"pv-sec\">جدول الأعمال &nbsp; Ordre du jour</div>${lines(3, true, 10.0)}")
+            html.append("<div class=\"pv-sec\">${dbs("المشاكل التي أبديت والقرارات المتخذة", "Problèmes soulevés et décisions prises")}</div>${lines(11, true, 10.0)}")
+            html.append("<div class=\"pv-foot\"><div>${dbi("اسم وتوقيع سكرتير الجلسة", "Nom et signature du secrétaire de séance")}</div><div>${dbi("توقيع المدير", "Signature du directeur")}</div></div>")
+            html.append("<div class=\"pv-pn\">$page</div></div>")
+        }
+        html.append("</body></html>")
+        return html.toString()
+    }
+
+    /**
+     * دفتر زيارات المدرسة (Cahier des visites de l'école): غلاف ثم [pages] صفحة جدول
+     * (التاريخ، اسم الزائر، الوظيفة، هدف الزيارة، الملاحظات، التوقيع).
+     */
+    fun generateSchoolVisitsHtml(context: Context, activeClass: ClassSection, pages: Int = 30, rows: Int = 22): String {
+        val school = escCompHtml(activeClass.schoolName.ifBlank { "............" })
+        val wilaya = escCompHtml(activeClass.wilaya.ifBlank { "............" })
+        val moughataa = escCompHtml(activeClass.moughataa.ifBlank { "............" })
+        val rowMm = String.format(java.util.Locale.US, "%.2f", 249.0 / rows)
+        val css = "@page{size:A4 portrait;margin:8mm;}" +
+            "*{box-sizing:border-box;}" +
+            "body{font-family:'Cairo','Noto Sans Arabic','Arial',sans-serif;direction:rtl;margin:0;padding:0;background:#fff;color:#000;font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}" +
+            ".sv-page{width:100%;height:279mm;overflow:hidden;page-break-after:always;break-after:page;position:relative;}" +
+            ".sv-page:last-child{page-break-after:auto;break-after:auto;}" +
+            ".sv-bar{background:#d9d9d9;border:1.5px solid #000;text-align:center;font-weight:900;font-size:15px;height:10mm;line-height:10mm;margin-bottom:3mm;}" +
+            "table.sv{width:100%;border-collapse:collapse;table-layout:fixed;}" +
+            "table.sv th,table.sv td{border:1.5px solid #000;text-align:center;vertical-align:middle;padding:0 3px;overflow:hidden;}" +
+            "table.sv th{background:#efefef;font-weight:900;font-size:11px;height:11mm;}" +
+            "table.sv td{height:${rowMm}mm;}" +
+            ".sv-pn{position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:9px;font-weight:bold;}" +
+            ".iv-head{display:flex;justify-content:space-between;height:30mm;}" +
+            ".iv-head .r{flex:1;text-align:right;font-weight:bold;font-size:11px;line-height:1.55;}" +
+            ".cv{text-align:center;}" +
+            ".cv .t{font-size:26px;font-weight:900;margin-top:70mm;}" +
+            ".cv .t2{font-size:18px;font-weight:bold;margin-top:4mm;}" +
+            ".cv .f{text-align:right;margin:14mm 18mm 0 18mm;font-size:16px;font-weight:bold;line-height:2.6;}"
+        val css2 = css + COVER_CSS
+        val html = StringBuilder()
+        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>دفتر زيارات المدرسة</title><style>$css2</style></head><body>")
+        html.append("<div class=\"sv-page cv\">${coverHeaderHtml(context, activeClass, false)}")
+        html.append("<div class=\"t\">دفتر زيارات المدرسة</div><div class=\"t2\">Cahier des visites de l'école</div></div>")
+        for (page in 1..pages) {
+            html.append("<div class=\"sv-page\"><div class=\"sv-bar\">دفتر زيارات المدرسة &nbsp;&nbsp; Cahier des visites de l'école</div>")
+            html.append("<table class=\"sv\"><colgroup><col style=\"width:13%\"><col style=\"width:20%\"><col style=\"width:13%\"><col style=\"width:20%\"><col style=\"width:20%\"><col style=\"width:14%\"></colgroup>")
+            html.append("<thead><tr><th>التاريخ<br>Date</th><th>اسم الزائر<br>Nom du visiteur</th><th>الوظيفة<br>Fonction</th><th>هدف الزيارة<br>Objet de la visite</th><th>الملاحظات<br>Remarques et observations</th><th>التوقيع<br>Signature</th></tr></thead><tbody>")
+            repeat(rows) { html.append("<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>") }
+            html.append("</tbody></table><div class=\"sv-pn\">$page</div></div>")
+        }
+        html.append("</body></html>")
+        return html.toString()
+    }
+
+    /**
+     * سجل إداري عام بجدول: غلاف ثم [pages] صفحة، كل صفحة شريط عنوان وجدول فارغ بالأعمدة [cols]
+     * (كل عمود: العنوان العربي مع الفرنسي اختيارياً مفصولين بـ «|»)، وعمود «الرقم» متسلسل.
+     * [widths] نسب الأعمدة (دون عمود الرقم). يُسحب أفقياً إذا كان [landscape].
+     */
+    fun generateAdminRegisterHtml(
+        context: Context,
+        activeClass: ClassSection,
+        titleAr: String,
+        titleFr: String,
+        cols: List<String>,
+        widths: List<Int>,
+        pages: Int = 30,
+        rows: Int = if (cols.size > 6) 14 else 22,
+        landscape: Boolean = cols.size > 6
+    ): String {
+        val pageH = if (landscape) 190.0 else 279.0
+        val rowMm = String.format(java.util.Locale.US, "%.2f", (pageH - 28.0) / rows)
+        val coverTop = if (landscape) 35 else 70
+        val css = "@page{size:A4 ${if (landscape) "landscape" else "portrait"};margin:8mm;}" +
+            "*{box-sizing:border-box;}" +
+            "body{font-family:'Cairo','Noto Sans Arabic','Arial',sans-serif;direction:rtl;margin:0;padding:0;background:#fff;color:#000;font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}" +
+            ".ar-page{width:100%;height:${pageH}mm;overflow:hidden;page-break-after:always;break-after:page;position:relative;}" +
+            ".ar-page:last-child{page-break-after:auto;break-after:auto;}" +
+            ".ar-bar{background:#d9d9d9;border:1.5px solid #000;text-align:center;font-weight:900;font-size:15px;height:10mm;line-height:10mm;margin-bottom:3mm;}" +
+            "table.ar{width:100%;border-collapse:collapse;table-layout:fixed;}" +
+            "table.ar th,table.ar td{border:1.5px solid #000;text-align:center;vertical-align:middle;padding:0 3px;overflow:hidden;}" +
+            "table.ar th{background:#efefef;font-weight:900;font-size:11px;height:12mm;}" +
+            "table.ar td{height:${rowMm}mm;font-size:12px;}" +
+            ".ar-pn{position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:9px;font-weight:bold;}" +
+            ".cv{text-align:center;}" +
+            ".cv .t{font-size:26px;font-weight:900;margin-top:${coverTop}mm;}" +
+            ".cv .t2{font-size:18px;font-weight:bold;margin-top:4mm;}" + COVER_CSS
+        val html = StringBuilder()
+        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>${escCompHtml(titleAr)}</title><style>$css</style></head><body>")
+        html.append("<div class=\"ar-page cv\">${coverHeaderHtml(context, activeClass, false)}")
+        html.append("<div class=\"t\">${escCompHtml(titleAr)}</div><div class=\"t2\">${escCompHtml(titleFr)}</div></div>")
+        val colgroup = "<colgroup><col style=\"width:5%\">" + widths.joinToString("") { "<col style=\"width:${it * 95 / widths.sum()}%\">" } + "</colgroup>"
+        val head = "<thead><tr><th>الرقم<br>N°</th>" + cols.joinToString("") { c ->
+            "<th>" + c.split("|").joinToString("<br>") { escCompHtml(it) } + "</th>"
+        } + "</tr></thead>"
+        for (page in 1..pages) {
+            html.append("<div class=\"ar-page\"><div class=\"ar-bar\">${escCompHtml(titleAr)} &nbsp;&nbsp; ${escCompHtml(titleFr)}</div>")
+            html.append("<table class=\"ar\">$colgroup$head<tbody>")
+            repeat(rows) { i ->
+                html.append("<tr><td>${(page - 1) * rows + i + 1}</td>" + "<td></td>".repeat(cols.size) + "</tr>")
+            }
+            html.append("</tbody></table><div class=\"ar-pn\">$page</div></div>")
+        }
+        html.append("</body></html>")
+        return html.toString()
+    }
+
+    /**
+     * سجل العمل التربوي (الوسائل والممارسات التربوية في المدرسة): غلاف ثم [pages] صفحة،
+     * كل صفحة ثلاثة جداول (التجهيزات الأساسية، ممارسات المعلمين، نتائج التلاميذ) وإجراءات مقترحة وتوقيعات.
+     */
+    fun generatePedagogicalWorkHtml(context: Context, activeClass: ClassSection, pages: Int = 10): String {
+        val school = escCompHtml(activeClass.schoolName.ifBlank { "............" })
+        val year = escCompHtml(activeClass.academicYear.ifBlank { "2025 - 2026" })
+        val css = "@page{size:A4 portrait;margin:8mm;}" +
+            "*{box-sizing:border-box;}" +
+            "body{font-family:'Cairo','Noto Sans Arabic','Arial',sans-serif;direction:rtl;margin:0;padding:0;background:#fff;color:#000;font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}" +
+            ".pw-page{width:100%;height:279mm;overflow:hidden;page-break-after:always;break-after:page;position:relative;}" +
+            ".pw-page:last-child{page-break-after:auto;break-after:auto;}" +
+            ".pw-bar{background:#d9d9d9;border:1.5px solid #000;text-align:center;font-weight:900;font-size:14px;height:9mm;line-height:9mm;margin:3mm 0 1.5mm;}" +
+            ".pw-top{display:flex;justify-content:space-between;font-weight:bold;font-size:11px;height:6mm;}" +
+            "table.pw{width:100%;border-collapse:collapse;table-layout:fixed;}" +
+            "table.pw th,table.pw td{border:1.5px solid #000;text-align:center;vertical-align:middle;padding:0 3px;overflow:hidden;}" +
+            "table.pw th{background:#efefef;font-weight:900;font-size:9.5px;height:9mm;}" +
+            "table.pw td{height:6.4mm;font-size:11px;}" +
+            "table.pw td.nm{text-align:right;font-weight:bold;padding-right:5px;}" +
+            ".pw-box{border:1.5px solid #000;height:30mm;margin-top:2mm;padding:1mm 3px;font-weight:900;font-size:11px;}" +
+            ".pw-sig{display:flex;justify-content:space-between;margin-top:3mm;font-weight:bold;font-size:11px;}" +
+            ".pw-pn{position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:9px;font-weight:bold;}" +
+            ".cv{text-align:center;}" +
+            ".cv .t{font-size:26px;font-weight:900;margin-top:70mm;}" +
+            ".cv .t2{font-size:18px;font-weight:bold;margin-top:4mm;}" + COVER_CSS
+        val equipment = listOf(
+            dbs("البرامج", "Programmes"), dbs("التوزيع الشهري", "Répartition mensuelle"), dbs("أمانة المعلم", "Agenda de l'enseignant"),
+            dbs("الكتب: العربية", "Manuels : arabe"), dbs("الكتب: Français", "Manuels : français"), dbs("الكتب: الحساب", "Manuels : calcul"),
+            dbs("كتب أخرى", "Autres livres"), dbs("سجل النداء", "Registre d'appel"), dbs("دفاتر المعلم", "Cahiers de l'enseignant"),
+            dbs("دفاتر المدير", "Cahiers du directeur"), dbs("سجلات المدير", "Registres du directeur"), dbs("حافظات الوثائق", "Classeurs de documents"), dbs("السبورات", "Tableaux")
+        )
+        val practices = listOf(dbs("البرامج والتخطيط", "Programmes et planification"), dbs("تمارين التطبيق", "Exercices d'application"), dbs("التقييمات", "Évaluations"), dbs("الامتحانات الفصلية", "Examens trimestriels"))
+        val html = StringBuilder()
+        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>سجل العمل التربوي</title><style>$css</style></head><body>")
+        html.append("<div class=\"pw-page cv\">${coverHeaderHtml(context, activeClass, false)}")
+        html.append("<div class=\"t\">سجل العمل التربوي</div><div class=\"t2\">Registre du travail pédagogique</div></div>")
+        for (page in 1..pages) {
+            html.append("<div class=\"pw-page\"><div class=\"pw-top\"><div>${dbs("المدرسة", "École")}: $school</div><div>${dbs("السنة الدراسية", "Année scolaire")}: $year</div><div>${dbs("التاريخ", "Date")}: ........ / ........ / ............</div></div>")
+            html.append("<div class=\"pw-bar\">${dbs("الوسائل والممارسات التربوية في المدرسة", "Moyens et pratiques pédagogiques de l'école")}</div>")
+            html.append("<table class=\"pw\"><colgroup><col style=\"width:30%\"><col style=\"width:14%\"><col style=\"width:14%\"><col style=\"width:14%\"><col style=\"width:28%\"></colgroup>")
+            html.append("<thead><tr><th>${dbi("التجهيزات الأساسية (أركان)", "Équipements de base")}</th><th>${dbi("الموجود", "Existant")}</th><th>${dbi("المساحة", "Espace")}</th><th>${dbi("الميزان", "Balance")}</th><th>${dbi("الملاحظات", "Observations")}</th></tr></thead><tbody>")
+            equipment.forEach { html.append("<tr><td class=\"nm\">$it</td><td></td><td></td><td></td><td></td></tr>") }
+            html.append("</tbody></table>")
+            html.append("<div class=\"pw-bar\">${dbs("ممارسات المعلمين", "Pratiques des enseignants")}</div>")
+            html.append("<table class=\"pw\"><colgroup><col style=\"width:28%\"><col style=\"width:24%\"><col style=\"width:24%\"><col style=\"width:24%\"></colgroup>")
+            html.append("<thead><tr><th>${dbi("الممارسة", "Pratique")}</th><th>${dbi("المعلمون الذين يطبقونها", "Enseignants qui l'appliquent")}</th><th>${dbi("المعلمون الذين لا يطبقونها", "Enseignants qui ne l'appliquent pas")}</th><th>${dbi("الإجراءات المتخذة", "Mesures prises")}</th></tr></thead><tbody>")
+            practices.forEach { html.append("<tr><td class=\"nm\">$it</td><td></td><td></td><td></td></tr>") }
+            html.append("</tbody></table>")
+            html.append("<div class=\"pw-bar\">${dbs("نتائج التلاميذ", "Résultats des élèves")}</div>")
+            html.append("<table class=\"pw\"><thead><tr><th>${dbi("السنة", "Année")}</th><th>${dbi("الناجحون", "Admis")}</th><th>${dbi("الراسبون", "Redoublants")}</th><th>${dbi("المجموع", "Total")}</th><th>%</th></tr></thead><tbody>")
+            for (y in 1..6) html.append("<tr><td class=\"nm\">${dbs("السنة $y", "Année $y")}</td><td></td><td></td><td></td><td></td></tr>")
+            html.append("<tr><td class=\"nm\">${dbs("المجموع", "Total")}</td><td></td><td></td><td></td><td></td></tr></tbody></table>")
+            html.append("<div class=\"pw-box\">${dbs("الإجراءات والملاحظات المقترحة", "Mesures et observations proposées")}</div>")
+            html.append("<div class=\"pw-sig\"><div>${dbs("توقيع المدير", "Signature du directeur")}</div><div>${dbs("توقيع المفتش", "Signature de l'inspecteur")}</div></div>")
+            html.append("<div class=\"pw-pn\">$page</div></div>")
+        }
+        html.append("</body></html>")
         return html.toString()
     }
 
@@ -1630,46 +2256,85 @@ object HtmlReportHelper {
         marks: Map<String, Int>,
         notes: Map<String, String>,
         viewModel: TeacherViewModel? = null,
-        withFrench: Boolean = false
+        withFrench: Boolean = false,
+        nameMode: String? = null,
+        frenchOnly: Boolean = false
     ): String {
         val teacherStampHtml = if (viewModel != null) getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
         val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
+        val fo = frenchOnly
+        val frN = if (fo) DoubleSlips.frNames(context, activeClass) else null
         val sorted = students.sortedBy { it.id }
         val seal = getMauritanianSealImg(context)
         val styles = getCommonStyles(isLandscape = true, isList = true, schoolName = activeClass.schoolName, fileTitle = "دفتر متابعة القسم")
         val discLabel = escCompHtml(discipline.label)
 
-        fun header(title: String) = """
+        fun header(title: String) = if (fo) """
+        <div class="header-section" style="direction:ltr;">
+            <div class="header-column" style="text-align:left;font-weight:bold;">
+                République Islamique de Mauritanie<br>
+                Honneur - Fraternité - Justice<br>
+                Ministère de l'Éducation nationale et de la RSE<br>
+                DREN : ${escCompHtml(frN!!.dren)}<br>
+                IDEN : ${escCompHtml(frN.iden)}<br>
+                École : ${escCompHtml(frN.school)}
+            </div>
+            <div class="header-column center">
+                $seal
+                <div class="header-title-main" style="margin-top: 6px;">$title</div>
+            </div>
+            <div class="header-column" style="text-align:right;font-weight:bold;">
+                Année scolaire : <bdi dir=ltr>${escCompHtml(activeClass.academicYear.ifBlank { "2025 - 2026" })}</bdi><br>
+                Classe : ${escCompHtml(getDisplayClassName(activeClass))}<br>
+                Matière : $discLabel
+            </div>
+        </div>
+        """ else """
         <div class="header-section">
             <div class="header-column right">
                 الجمهورية الإسلامية الموريتانية<br>
                 وزارة التربية وإصلاح النظام التعليمي<br>
                 الإدارة الجهوية للتربية: ${escCompHtml(activeClass.wilaya.ifBlank { "غوركل" })}<br>
                 مفتشية مقاطعة: ${escCompHtml(activeClass.moughataa.ifBlank { "لكصيبه 1" })}<br>
-                مدرسة: ${escCompHtml(activeClass.schoolName.ifBlank { "الطلحايه 1" })}
+                المدرسة: ${escCompHtml(activeClass.schoolName.ifBlank { "الطلحايه 1" })}
             </div>
             <div class="header-column center">
                 $seal
                 <div class="header-title-main" style="margin-top: 6px;">$title</div>
             </div>
             <div class="header-column left">
-                شرف - إخاء - عدالة<br>
-                السنة الدراسية: ${escCompHtml(activeClass.academicYear.ifBlank { "2025 - 2026" })}<br>
+                شرف - إخاء - عدل<br>
+                السنة الدراسية: <bdi dir=ltr>${escCompHtml(activeClass.academicYear.ifBlank { "2025 - 2026" })}</bdi><br>
                 القسم: ${escCompHtml(getDisplayClassName(activeClass))}<br>
                 المادة: $discLabel
             </div>
         </div>
         """
 
-        val footer = """
+        val footer = if (fo) """
+        <div class="sheet-footer-signals" style="margin-top: 14px; page-break-inside: avoid; break-inside: avoid;direction:ltr;">
+            <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
+                <div style="font-weight: 800; font-size: 11px;">Signature de l'enseignant</div>
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">$teacherStampHtml</div>
+            </div>
+            <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
+                <div style="font-weight: 800; font-size: 11px;">Signature du directeur</div>
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">$principalStampHtml</div>
+            </div>
+            <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
+                <div style="font-weight: 800; font-size: 11px;">Signature de l'inspecteur</div>
+                <div style="height: 46px;"></div>
+            </div>
+        </div>
+        """ else """
         <div class="sheet-footer-signals" style="margin-top: 14px; page-break-inside: avoid; break-inside: avoid;">
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
                 <div style="font-weight: 800; font-size: 11px;">توقيع المعلم</div>
-                <div style="height: 46px; display: flex; align-items: center; justify-content: center;">$teacherStampHtml</div>
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">$teacherStampHtml</div>
             </div>
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
                 <div style="font-weight: 800; font-size: 11px;">توقيع المدير</div>
-                <div style="height: 46px; display: flex; align-items: center; justify-content: center;">$principalStampHtml</div>
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">$principalStampHtml</div>
             </div>
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
                 <div style="font-weight: 800; font-size: 11px;">توقيع المفتش</div>
@@ -1681,7 +2346,9 @@ object HtmlReportHelper {
         val html = StringBuilder()
         html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>دفتر متابعة القسم</title>$styles${PrintDesign.listCss()}")
         html.append("<style>.cmp td, .cmp th { padding: 2px 3px !important; font-size: 9px !important; } .cmp .nm { text-align: right; padding-right: 5px !important; font-weight: bold; white-space: nowrap; } .cmp .mk { font-size: 12px !important; font-weight: 900; } .cmp .lg { font-size: 8px; text-align: right; margin-top: 6px; line-height: 1.5; } .pg { page-break-after: always; break-after: page; } .pg:last-child { page-break-after: auto; break-after: auto; }</style>")
-        if (sorted.size > 28) {
+        if (fo) html.append("<style>body,.sheet-card{direction:ltr !important}.cmp .nm{text-align:left !important;padding-left:5px !important;padding-right:3px !important}.cmp .lg{text-align:left !important}</style>")
+        val followBlank = followUpBlankRows(sorted.size)
+        if (sorted.size + followBlank > 28) {
             // أقسام كبيرة: نضغط الصفوف والتوقيعات حتى لا تنزل التواقيع وحدها في صفحة فارغة
             html.append("<style>.cmp td, .cmp th { padding: 0px 3px !important; line-height: 1.05 !important; } .sheet-footer-signals { margin-top: 3px !important; } .sheet-footer-signals div[style*=\"height: 46px\"] { height: 22px !important; }</style>")
         }
@@ -1692,21 +2359,22 @@ object HtmlReportHelper {
             val isLast = ci == chunks.lastIndex
             // ---------- الصفحة 1: دفتر متابعة القسم ----------
             html.append("<div class=\"sheet-card pg\">")
-            html.append(header("دفتر متابعة القسم<br><span style=\"font-size:10px;font-weight:600;\">Cahier de suivi de classe</span>"))
-            html.append("<div style=\"font-size:10px;font-weight:700;margin:4px 0;\">نبيّن بإشارة (+) الكفايات التي امتلكها التلاميذ وبإشارة (−) الكفايات التي لم يمتلكوها.</div>")
+            html.append(header(if (fo) "CAHIER DE SUIVI DE CLASSE" else "دفتر متابعة القسم<br><span style=\"font-size:10px;font-weight:600;\">Cahier de suivi de classe</span>"))
+            html.append(if (fo) "<div style=\"font-size:10px;font-weight:700;margin:4px 0;direction:ltr;text-align:left;\">Nous marquons par (+) les compétences acquises par les élèves et par (−) celles qu'ils n'ont pas acquises.</div>" else "<div style=\"font-size:10px;font-weight:700;margin:4px 0;\">نبيّن بإشارة (+) الكفايات التي امتلكها التلاميذ وبإشارة (−) الكفايات التي لم يمتلكوها.</div>")
             val legend = StringBuilder()
             chunk.forEach { sp ->
-                sp.cbs.forEach { (k, t) -> legend.append("<b>${escCompHtml(sp.label)} — الكفاية $k (CB$k):</b> ${escCompHtml(t)}<br>") }
+                sp.cbs.forEach { (k, t) -> legend.append(if (fo) "<b>${escCompHtml(sp.label)} — Compétence $k (CB$k) :</b> ${escCompHtml(t)}<br>" else "<b>${escCompHtml(sp.label)} — الكفاية $k (CB$k):</b> ${escCompHtml(t)}<br>") }
             }
             if (legend.isNotEmpty()) html.append("<div class=\"cmp\"><div class=\"lg\" style=\"font-size:9px;border:1px solid #999;padding:3px 6px;margin-bottom:5px;\">$legend</div></div>")
             html.append("<table class=\"sheet-table cmp\" style=\"table-layout: auto;\"><thead>")
-            html.append("<tr><th rowspan=\"2\">الرقم</th><th rowspan=\"2\">اسم التلميذ<br>Nom de l'élève</th>")
-            chunk.forEach { sp -> html.append("<th colspan=\"3\">المجال / Sphère<br>${escCompHtml(sp.label)}</th>") }
+            if (fo) html.append("<tr><th rowspan=\"2\">N°</th><th rowspan=\"2\">Nom de l'élève</th>")
+            else html.append("<tr><th rowspan=\"2\">الرقم</th><th rowspan=\"2\">اسم التلميذ<br>Nom de l'élève</th>")
+            chunk.forEach { sp -> html.append(if (fo) "<th colspan=\"3\">Sphère<br>${escCompHtml(sp.label)}</th>" else "<th colspan=\"3\">المجال / Sphère<br>${escCompHtml(sp.label)}</th>") }
             html.append("</tr><tr>")
-            chunk.forEach { _ -> for (k in 1..3) html.append("<th>الكفاية $k<br>CB$k</th>") }
+            chunk.forEach { _ -> for (k in 1..3) html.append(if (fo) "<th>CB$k</th>" else "<th>الكفاية $k<br>CB$k</th>") }
             html.append("</tr></thead><tbody>")
             sorted.forEachIndexed { i, st ->
-                html.append("<tr class=\"${if (i % 2 == 1) "row-bg-accent" else ""}\"><td>${i + 1}</td><td class=\"nm\">${if (withFrench) nameTwoLines(st) else escCompHtml(compNameCell(st, discipline))}</td>")
+                html.append("<tr class=\"${if (i % 2 == 1) "row-bg-accent" else ""}\"><td>${i + 1}</td><td class=\"nm\">${compNameHtml(st, discipline, withFrench, nameMode)}</td>")
                 chunk.forEach { sp ->
                     for (k in 1..3) {
                         val v = marks["${st.id}|${discipline.code}|${sp.code}|$k"] ?: 0
@@ -1716,41 +2384,52 @@ object HtmlReportHelper {
                 }
                 html.append("</tr>")
             }
+            // 7 أسطر فارغة بعد آخر تلميذ لتلاميذ يلتحقون لاحقًا فيكتبهم المعلم بخطّ يده
+            for (k in 0 until followBlank) {
+                val idx = sorted.size + k
+                html.append("<tr class=\"${if (idx % 2 == 1) "row-bg-accent" else ""}\"><td>${idx + 1}</td><td class=\"nm\">&nbsp;</td>")
+                chunk.forEach { _ -> for (m in 1..3) html.append("<td class=\"mk\">&nbsp;</td>") }
+                html.append("</tr>")
+            }
             html.append("</tbody></table>")
             html.append(footer)
-            html.append(appLevelFooterHtml(activeClass))
+            html.append(if (fo) "<div style=\"text-align:center;font-size:9px;font-weight:700;color:#444;margin-top:6px;\">Niveau : ${com.example.ui.screens.getLevelArabicName(activeClass.level, "fr")}</div>" else appLevelFooterHtml(activeClass))
             html.append("</div>")
 
             // ---------- الصفحة 2: جدول دعم المجموعات ----------
             html.append("<div class=\"sheet-card${if (isLast) "" else " pg"}\">")
-            html.append(header("جدول دعم مجموعات التلاميذ الذين لم يمتلكوا بعض الكفايات في مادة $discLabel<br><span style=\"font-size:10px;font-weight:600;\">Tableau de soutien des groupes des élèves n'ayant pas acquis certaines CB</span>"))
-            html.append("<div style=\"font-size:10px;font-weight:700;margin:4px 0;\">أفراد المجموعات (من لم يمتلك الكفاية) برقم التلميذ في اللائحة واسمه، مفصولين إلى بنات وأولاد.</div>")
+            html.append(header(if (fo) "TABLEAU DE SOUTIEN DES GROUPES D'ÉLÈVES N'AYANT PAS ACQUIS CERTAINES CB" else "جدول دعم مجموعات التلاميذ الذين لم يمتلكوا بعض الكفايات في مادة $discLabel<br><span style=\"font-size:10px;font-weight:600;\">Tableau de soutien des groupes des élèves n'ayant pas acquis certaines CB</span>"))
+            html.append(if (fo) "<div style=\"font-size:10px;font-weight:700;margin:4px 0;direction:ltr;text-align:left;\">Membres des groupes (élèves n'ayant pas acquis la compétence) : numéro dans la liste et nom, séparés en filles et garçons.</div>" else "<div style=\"font-size:10px;font-weight:700;margin:4px 0;\">أفراد المجموعات (من لم يمتلك الكفاية) برقم التلميذ في اللائحة واسمه، مفصولين إلى بنات وأولاد.</div>")
             html.append("<table class=\"sheet-table cmp\" style=\"table-layout: auto;\"><thead><tr>")
-            html.append("<th>الدعم المدرسي<br>Soutien scolaire</th><th>المجموعات<br>Groupes</th>")
-            chunk.forEach { sp -> html.append("<th>المجال / Sphère<br>${escCompHtml(sp.label)}</th>") }
+            if (fo) html.append("<th>Groupes</th><th>Soutien scolaire</th>") else html.append("<th>الدعم المدرسي<br>Soutien scolaire</th><th>المجموعات<br>Groupes</th>")
+            chunk.forEach { sp -> html.append(if (fo) "<th>Sphère<br>${escCompHtml(sp.label)}</th>" else "<th>المجال / Sphère<br>${escCompHtml(sp.label)}</th>") }
             html.append("</tr></thead><tbody>")
             for (k in 1..3) {
                 val note = notes["SUP|${discipline.code}|$k"].orEmpty()
-                html.append("<tr style=\"height:44px;\"><td>${escCompHtml(note)}</td>")
-                html.append("<td style=\"font-weight:800;\">المجموعة التي لم تمتلك الكفاية $k<br>Le groupe n'ayant pas acquis la CB$k</td>")
+                if (fo) {
+                    html.append("<tr style=\"height:44px;\"><td style=\"font-weight:800;\">Le groupe n'ayant pas acquis la CB$k</td><td>${escCompHtml(note)}</td>")
+                } else {
+                    html.append("<tr style=\"height:44px;\"><td>${escCompHtml(note)}</td>")
+                    html.append("<td style=\"font-weight:800;\">المجموعة التي لم تمتلك الكفاية $k<br>Le groupe n'ayant pas acquis la CB$k</td>")
+                }
                 chunk.forEach { sp ->
                     // أعضاء المجموعة برقمهم واسمهم، مفصولين إلى بنات وأولاد (يسهّل اقتراح مجموعات الدعم)
                     val members = sorted.mapIndexedNotNull { i, st ->
-                        if ((marks["${st.id}|${discipline.code}|${sp.code}|$k"] ?: 0) < 0) Triple(i + 1, st, compNameCell(st, discipline)) else null
+                        if ((marks["${st.id}|${discipline.code}|${sp.code}|$k"] ?: 0) < 0) Triple(i + 1, st, compNamePlain(st, discipline, nameMode)) else null
                     }
                     fun line(label: String, list: List<Triple<Int, Student, String>>) =
-                        if (list.isEmpty()) "" else "<div style=\"text-align:right;margin-bottom:2px;\"><b>$label:</b> " +
+                        if (list.isEmpty()) "" else "<div style=\"text-align:${if (fo) "left" else "right"};margin-bottom:2px;\"><b>$label:</b> " +
                             list.joinToString(" - ") { "${it.first} ${escCompHtml(it.third)}" } + "</div>"
-                    val girls = members.filter { it.second.gender == "أنثى" }
-                    val boys = members.filter { it.second.gender == "ذكر" }
-                    val others = members.filter { it.second.gender != "أنثى" && it.second.gender != "ذكر" }
-                    html.append("<td style=\"vertical-align:top;\">${line("بنات", girls)}${line("أولاد", boys)}${line("غير محدد", others)}</td>")
+                    val girls = members.filter { com.example.ui.utils.isGirlGender(it.second.gender) }
+                    val boys = members.filter { !com.example.ui.utils.isGirlGender(it.second.gender) }
+                    val others = emptyList<Triple<Int, Student, String>>()
+                    html.append("<td style=\"vertical-align:top;\">${if (fo) line("Filles", girls) + line("Garçons", boys) + line("Non précisé", others) else line("بنات", girls) + line("أولاد", boys) + line("غير محدد", others)}</td>")
                 }
                 html.append("</tr>")
             }
             html.append("</tbody></table>")
             html.append(footer)
-            html.append(appLevelFooterHtml(activeClass))
+            html.append(if (fo) "<div style=\"text-align:center;font-size:9px;font-weight:700;color:#444;margin-top:6px;\">Niveau : ${com.example.ui.screens.getLevelArabicName(activeClass.level, "fr")}</div>" else appLevelFooterHtml(activeClass))
             html.append("</div>")
         }
         html.append("</body></html>")
@@ -1758,6 +2437,53 @@ object HtmlReportHelper {
     }
 
     /** في دفتر متابعة الفرنسية: الاسم بالعربية ثم « - » ثم الاسم بالفرنسية (إن وُجد). */
+    /** كشف عربي: يُبقي الاسم العربي للمادة ويحذف مقابله الفرنسي ("التربية الإسلامية - Education Islamique" → "التربية الإسلامية"). */
+    private fun arabicSubjectName(n: String): String {
+        val ar = Regex("[\\u0600-\\u06FF]")
+        val parts = n.split(Regex("\\s+[-–/]\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
+        val keep = parts.filter { ar.containsMatchIn(it) }
+        return if (keep.isEmpty() || keep.size == parts.size) n else keep.joinToString(" - ")
+    }
+
+    /** اسم التلميذ في اللوائح المزدوجة: العربي ثم الفرنسي بخط صغير تحته إن وُجد. */
+    /** حجم خط الاسم في اللوائح التفصيلية: يصغر قليلًا مع أطول اسم حتى يبقى الاسم في سطر واحد. */
+    private fun nameFontPx(students: List<Student>): Double {
+        val longest = students.maxOfOrNull { maxOf(it.name.trim().length + 5, (it.frenchName.trim().length * 0.9).toInt()) } ?: 0
+        return when {
+            longest > 44 -> 8.5
+            longest > 38 -> 9.5
+            longest > 32 -> 10.5
+            else -> 11.0
+        }
+    }
+
+    /** مجموع النقاط في سطر واحد دائمًا «الكلي / المحصَّل»؛ يصغر الخط قليلًا إذا طال بدل أن ينكسر على سطرين. */
+    fun fracTot(max: Any, score: String): String {
+        val s = "$max / $score"
+        val k = when {
+            s.length <= 9 -> "1"
+            s.length <= 11 -> ".85"
+            s.length <= 13 -> ".75"
+            else -> ".65"
+        }
+        return "<span style=\"display:inline-block;direction:ltr;white-space:nowrap;font-size:${k}em\">$s</span>"
+    }
+
+    private fun nameDbl(st: Student): String {
+        val fr = st.frenchName.trim()
+        return if (DoubleSlips.enabled && fr.isNotBlank())
+            "${st.name}<br><span style=\"direction:ltr;unicode-bidi:isolate;display:inline-block;font-size:7.5px;font-weight:normal;line-height:1.1;\">${escCompHtml(fr)}</span>"
+        else st.name
+    }
+
+    /** اسم التلميذ في سجل النداء: عربي / فرنسي / معًا (nameMode)، وإلا السلوك القديم. */
+    private fun attNameHtml(st: Student, withFrench: Boolean, nameMode: String?): String = when (nameMode) {
+        "ar" -> st.name
+        "fr" -> escCompHtml(st.frenchName.trim().ifBlank { st.name })
+        "both" -> nameTwoLines(st)
+        else -> nameTwoLinesIf(st, withFrench)
+    }
+
     private fun nameTwoLinesIf(st: Student, withFrench: Boolean): String = if (withFrench) nameTwoLines(st) else st.name
 
     /** الاسم بالعربية في السطر الأول ويليه الاسم بالفرنسية في السطر الثاني داخل الخانة نفسها. */
@@ -1765,6 +2491,30 @@ object HtmlReportHelper {
         val fr = st.frenchName.trim()
         return escCompHtml(st.name) +
             if (fr.isBlank()) "" else "<div style=\"direction:ltr;text-align:right;font-weight:normal;\">${escCompHtml(fr)}</div>"
+    }
+
+    /** اسم التلميذ في خانة اللائحة: عربي / فرنسي / عربي وفرنسي (nameMode)، وإلا السلوك القديم. */
+    private fun compNameHtml(
+        st: Student,
+        discipline: com.example.data.planning.LessonPreparationRepository.CompDiscipline,
+        withFrench: Boolean,
+        nameMode: String?
+    ): String = when (nameMode) {
+        "ar" -> escCompHtml(st.name)
+        "fr" -> escCompHtml(st.frenchName.trim().ifBlank { st.name })
+        "both" -> nameTwoLines(st)
+        else -> if (withFrench) nameTwoLines(st) else escCompHtml(compNameCell(st, discipline))
+    }
+
+    private fun compNamePlain(
+        st: Student,
+        discipline: com.example.data.planning.LessonPreparationRepository.CompDiscipline,
+        nameMode: String?
+    ): String = when (nameMode) {
+        "ar" -> st.name
+        "fr" -> st.frenchName.trim().ifBlank { st.name }
+        "both" -> if (st.frenchName.isNotBlank()) "${st.name} - ${st.frenchName.trim()}" else st.name
+        else -> compNameCell(st, discipline)
     }
 
     private fun compNameCell(
@@ -1786,12 +2536,14 @@ object HtmlReportHelper {
         marks: Map<String, Int>,
         notes: Map<String, String>,
         viewModel: TeacherViewModel? = null,
-        withFrench: Boolean = false
+        withFrench: Boolean = false,
+        nameMode: String? = null,
+        frenchOnly: Boolean = false
     ): String {
         var head = ""
         val bodies = StringBuilder()
         disciplines.forEachIndexed { i, d ->
-            val h = generateCompetencyHtml(context, activeClass, students, d, marks, notes, viewModel, withFrench)
+            val h = generateCompetencyHtml(context, activeClass, students, d, marks, notes, viewModel, withFrench, nameMode, frenchOnly)
             if (i == 0) head = h.substringBefore("<body>")
             bodies.append("<div style=\"page-break-after: always; break-after: page;\">")
             bodies.append(h.substringAfter("<body>").substringBeforeLast("</body>"))
@@ -1807,8 +2559,14 @@ object HtmlReportHelper {
         students: List<Student>,
         activeClass: ClassSection,
         frenchMaxPoints: Int,
-        viewModel: TeacherViewModel? = null
+        viewModel: TeacherViewModel? = null,
+        /** نتائج مُعبّأة: رقم التلميذ ← (رقم الفصل ← "15.5" أو "GJ" غائب بمبرر أو "GN" بدون مبرر). null = سجل فارغ */
+        filled: Map<Long, Map<Int, String>>? = null,
+        terms: List<Int> = listOf(1, 2, 3)
     ): String {
+        // سجل معلم الفرنسية مزدوج دائماً (عربي + فرنسي)
+        val prevDbl = DoubleSlips.enabled
+        DoubleSlips.enabled = true
         val teacherStampHtml = if (viewModel != null) getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
         val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
         val sortedStudents = students.sortedBy { it.id }
@@ -1825,29 +2583,17 @@ object HtmlReportHelper {
         
         html.append("<div class=\"sheet-card\">")
         
-        // First page header (Full official header)
+        html.append("<style>/*bi-fr-css*/</style>")
+        val frN = DoubleSlips.frNames(context, activeClass)
+        val yr = activeClass.academicYear.ifBlank { "2025 - 2026" }
+        html.append(DoubleSlips.listHeader(
+            seal, activeClass, frN, "سجل معلم الفرنسية", "Registre du professeur de français",
+            "Année scolaire : <bdi dir=ltr>$yr</bdi> &nbsp;|&nbsp; Classe : ${getDisplayClassName(activeClass)}",
+            "السنة الدراسية: <bdi dir=ltr>$yr</bdi> &nbsp;|&nbsp; القسم: ${getDisplayClassName(activeClass)}"
+        ))
         html.append("""
-        <div class="header-section">
-            <div class="header-column right">
-                الجمهورية الإسلامية الموريتانية<br>
-                وزارة التربية وإصلاح النظام التعليمي<br>
-                الإدارة الجهوية للتربية: ${activeClass.wilaya.ifBlank { "غوركل" }}<br>
-                مفتشية مقاطعة: ${activeClass.moughataa.ifBlank { "لكصيبه 1" }}<br>
-                مدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
-            </div>
-            <div class="header-column center">
-                ${seal}
-                <div class="header-title-main" style="margin-top: 6px;">سجل معلم الفرنسية</div>
-            </div>
-            <div class="header-column left">
-                شرف - إخاء - عدالة<br>
-                السنة الدراسية: ${activeClass.academicYear.ifBlank { "2025 - 2026" }}<br>
-                القسم: ${getDisplayClassName(activeClass)}
-            </div>
-        </div>
-        <div class="sheet-title">جدول رصد درجات مادة اللغة الفرنسية يدوياً</div>
-        <div style="text-align: center; font-size: 11px; color: #555; margin-bottom: 12px; font-weight: bold;">
-            (يسحب هذا الجدول ويسلم لمعلم اللغة الفرنسية لتدوين النتائج يدوياً، ثم يعاد تسليمه للمعلم المسير لإدخالها في التطبيق)
+        <div style="text-align: center; font-size: 11px; color: #555; margin: 8px 0 12px 0; font-weight: bold;">
+            ${if (filled == null) bi("(يسحب هذا الجدول ويسلم لمعلم اللغة الفرنسية لتدوين النتائج يدوياً، ثم يعاد تسليمه للمعلم المسير لإدخالها في التطبيق)", "(Ce tableau est remis à l'enseignant de français pour noter les résultats à la main, puis rendu à l'enseignant gestionnaire pour les saisir dans l'application.)") else bi("(نتائج مادة الفرنسية، تُسلَّم للمعلم المسؤول عن الكشوف لإدخالها في صفحة النتائج)", "(Résultats de français, remis à l'enseignant responsable des relevés pour les saisir dans la page des résultats.)")}
         </div>
         """)
         
@@ -1855,10 +2601,11 @@ object HtmlReportHelper {
         <table class="sheet-table">
             <thead>
                 <tr>
-                    <th style="width: 15%; font-size: 12px; padding: 8px 4px;">رقم النداء (N°)</th>
-                    <th style="width: 32%; font-size: 12px; padding: 8px 4px;">الاسم الكامل بالعربية</th>
-                    <th style="width: 33%; font-size: 12px; padding: 8px 4px;">Nom de l'élève (Français)</th>
-                    <th style="width: 20%; font-size: 12px; padding: 8px 4px; background-color: #f1f1f1; border-bottom: 2px solid #333;">خانة النتيجة (Note /${frenchMaxPoints})</th>
+                    <th style="width: 7%; font-size: 11px; padding: 8px 2px;">${bi("رقم النداء","N°")}</th>
+                    <th style="width: 27%; font-size: 12px; padding: 8px 4px;">${bi("الاسم الكامل بالعربية","Nom complet en arabe")}</th>
+                    ${terms.joinToString("") { t -> "<th style=\"width: ${30 / terms.size}%; font-size: 10px; padding: 8px 2px; background-color: #f1f1f1; border-bottom: 2px solid #333;\">" + bi(listOf("الفصل الأول","الفصل الثاني","الفصل الثالث")[t - 1], "Trimestre $t") + "<br><span dir=\"ltr\">/$frenchMaxPoints</span></th>" }}
+                    <th style="width: 29%; font-size: 12px; padding: 8px 4px;">Nom de l'élève (Français)</th>
+                    <th style="width: 7%; font-size: 11px; padding: 8px 2px;">N°<br>d'appel</th>
                 </tr>
             </thead>
             <tbody>
@@ -1868,10 +2615,15 @@ object HtmlReportHelper {
             val isAccent = if (index % 2 == 1) "row-bg-accent" else ""
             html.append("""
                 <tr class="${isAccent}">
-                    <td style="font-weight: bold; font-size: 12px; padding: 10px 4px;">${index + 1}</td>
+                    <td style="font-weight: bold; font-size: 12px; padding: 10px 2px;">${index + 1}</td>
                     <td style="text-align: right; font-weight: bold; padding: 10px 6px; font-size: 12px;">${student.name}</td>
+                    ${terms.joinToString("") { t ->
+                        val v = filled?.get(student.id)?.get(t).orEmpty()
+                        val shown = when (v) { "GJ" -> "غ م / A.J"; "GN" -> "غ غ م / A.N.J"; else -> v }
+                        "<td style=\"background-color: #fafafa; border: 1.5px solid #666; height: 35px; font-weight: 800; font-size: 13px; color: #000;\"><bdi dir=\"ltr\">$shown</bdi></td>"
+                    }}
                     <td style="text-align: left; padding: 10px 6px; font-family: monospace, sans-serif; font-size: 12px;">${student.frenchName}</td>
-                    <td style="background-color: #fafafa; border: 1.5px solid #666; height: 35px;"></td>
+                    <td style="font-weight: bold; font-size: 12px; padding: 10px 2px;">${index + 1}</td>
                 </tr>
             """)
         }
@@ -1881,21 +2633,28 @@ object HtmlReportHelper {
         </table>
         """)
         
+        if (filled != null) {
+            html.append("""
+            <div style="margin-top: 10px; font-size: 11px; font-weight: 800; color: #000; text-align: center; line-height: 1.9; page-break-inside: avoid; break-inside: avoid;">
+                ${bi("غ م = غائب بمبرر  |  غ غ م = غائب بدون مبرر", "A.J = Absent justifié  |  A.N.J = Absent non justifié")}
+            </div>
+            """)
+        }
         // Show signatures block at the end
         html.append("""
         <div class="sheet-footer-signals" style="margin-top: 25px; margin-bottom: 5px; page-break-inside: avoid; break-inside: avoid;">
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع معلم الفرنسية</div>
+                <div style="font-weight: 800; font-size: 11px;">${bi("توقيع معلم الفرنسية","Signature du professeur de français")}</div>
                 <div style="width: 80%; border-bottom: 1px dotted #000000; margin: 4px auto 0 auto; height: 35px;"></div>
-                <div style="height: 46px; display: flex; align-items: center; justify-content: center;">
-                    $teacherStampHtml
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">
+                    
                 </div>
             </div>
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع المعلم المدير/المسير</div>
+                <div style="font-weight: 800; font-size: 11px;">${bi("توقيع المعلم/المسير","Signature de l'enseignant responsable")}</div>
                 <div style="width: 80%; border-bottom: 1px dotted #000000; margin: 4px auto 0 auto; height: 35px;"></div>
-                <div style="height: 46px; display: flex; align-items: center; justify-content: center;">
-                    $principalStampHtml
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">
+                    $teacherStampHtml
                 </div>
             </div>
         </div>
@@ -1904,6 +2663,7 @@ object HtmlReportHelper {
         html.append("</div>") // Close sheet-card
         
         html.append("</body></html>")
+        DoubleSlips.enabled = prevDbl
         return html.toString()
     }
 
@@ -1921,51 +2681,67 @@ object HtmlReportHelper {
         val seal = getMauritanianSealImg(context)
         val styles = getCommonStyles(isLandscape = false)
         
-        // Group students into 5 lists
-        val groups = List(5) { mutableListOf<Student>() }
-        sortedStudents.forEachIndexed { index, student ->
-            groups[index % 5].add(student)
+        // Group students into 5 lists (تلقائي) أو مجموعات حدّدها المستخدم بنفسه
+        val manualGroups = com.example.ui.utils.ManualGroups.resolve(context, com.example.ui.utils.ManualGroups.HYMNS, activeClass.id, sortedStudents)
+        val groups: List<List<Student>> = manualGroups?.map { it.second } ?: run {
+            val auto = List(5) { mutableListOf<Student>() }
+            sortedStudents.forEachIndexed { index, student -> auto[index % 5].add(student) }
+            auto
         }
 
         val html = StringBuilder()
         html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>لائحة الأناشيد</title>$styles${PrintDesign.listCss()}</head><body>")
         html.append("<div class=\"a4-page\"><div class=\"sheet-card\">")
         
-        html.append("""
-        <div>
-            <!-- Header -->
+        html.append("<div>")
+        if (DoubleSlips.enabled) {
+            html.append("<style>/*bi-fr-css*/</style>")
+            val frN = DoubleSlips.frNames(context, activeClass)
+            val yr = activeClass.academicYear.ifBlank { "2025 - 2026" }
+            html.append(DoubleSlips.listHeader(
+                seal, activeClass, frN, "مجموعات النشيد المدرسي", "Groupes de l'hymne scolaire",
+                "Année scolaire : <bdi dir=ltr>$yr</bdi> &nbsp;|&nbsp; Classe : ${getDisplayClassName(activeClass)}",
+                "السنة الدراسية: <bdi dir=ltr>$yr</bdi> &nbsp;|&nbsp; القسم: ${getDisplayClassName(activeClass)}"
+            ))
+        } else {
+            html.append("""
             <div class="header-section">
                 <div class="header-column right">
                     الجمهورية الإسلامية الموريتانية<br>
                     وزارة التربية وإصلاح النظام التعليمي<br>
                     الإدارة الجهوية للتربية: ${activeClass.wilaya.ifBlank { "غوركل" }}<br>
                     مفتشية مقاطعة: ${activeClass.moughataa.ifBlank { "لكصيبه 1" }}<br>
-                    مدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
+                    المدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
                 </div>
                 <div class="header-column center">
                     $seal
                     <div class="header-title-main" style="margin-top: 6px;">مجموعات النشيد المدرسي</div>
                 </div>
                 <div class="header-column left">
-                    شرف - إخاء - عدالة<br>
-                    السنة الدراسية: ${activeClass.academicYear.ifBlank { "2025 - 2026" }}<br>
+                    شرف - إخاء - عدل<br>
+                    السنة الدراسية: <bdi dir=ltr>${activeClass.academicYear.ifBlank { "2025 - 2026" }}</bdi><br>
                     القسم: ${getDisplayClassName(activeClass)}
                 </div>
             </div>
             
-            <div class="sheet-title" style="margin-bottom: 20px;">توزيع طلاب القسم إلى خمس مجموعات للإنشاد</div>
-            
+            """)
+        }
+        html.append("""
+            <div style="height:4px"></div>
+            ${com.example.ui.utils.ListIcons.hymn}
+            <div style="height:10px"></div>
             <div class="groups-grid">
         """)
 
-        val groupTitles = listOf("المجموعة الأولى", "المجموعة الثانية", "المجموعة الثالثة", "المجموعة الرابعة", "المجموعة الخامسة")
-        val bgColors = listOf("#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff")
+        val groupTitles = manualGroups?.map { escCompHtml(it.first) } ?: listOf("المجموعة الأولى", "المجموعة الثانية", "المجموعة الثالثة", "المجموعة الرابعة", "المجموعة الخامسة")
+        val bgColors = List(groupTitles.size) { "#ffffff" }
+        val boxStyle = if (manualGroups != null) "flex: 0 0 calc(20% - 8px); " else ""
 
-        for (i in 0 until 5) {
+        for (i in groupTitles.indices) {
             html.append("""
-                <div class="group-box" style="border-color: #000000;">
+                <div class="group-box" style="${boxStyle}border-color: #000000;">
                     <div class="group-box-title" style="background-color: ${bgColors[i]}; border-bottom-color: #000000; font-size: 11px;">
-                        ${groupTitles[i]} (${groups[i].size} طالباً)
+                        ${bi(groupTitles[i] + " (${groups[i].size} تلميذاً)", if (manualGroups == null) "Groupe ${i + 1} (${groups[i].size} élèves)" else "")}
                     </div>
                     <ul class="group-box-content">
             """)
@@ -1989,16 +2765,16 @@ object HtmlReportHelper {
         
         <div class="sheet-footer-signals" style="margin-top: 25px; margin-bottom: 5px; page-break-inside: avoid; break-inside: avoid;">
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع المعلم</div>
+                <div style="font-weight: 800; font-size: 11px;">${bi("توقيع المعلم","Signature de l'enseignant")}</div>
                 <div style="width: 80%; border-bottom: 1px dotted #000000; margin: 4px auto 0 auto; height: 35px;"></div>
-                <div style="height: 46px; display: flex; align-items: center; justify-content: center;">
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">
                     $teacherStampHtml
                 </div>
             </div>
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع المدير</div>
+                <div style="font-weight: 800; font-size: 11px;">${bi("توقيع المدير","Signature du directeur")}</div>
                 <div style="width: 80%; border-bottom: 1px dotted #000000; margin: 4px auto 0 auto; height: 35px;"></div>
-                <div style="height: 46px; display: flex; align-items: center; justify-content: center;">
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">
                     $principalStampHtml
                 </div>
             </div>
@@ -2025,56 +2801,72 @@ object HtmlReportHelper {
         val styles = getCommonStyles(isLandscape = false)
         
         // Group students into 5 lists
-        val groups = List(5) { mutableListOf<Student>() }
-        sortedStudents.forEachIndexed { index, student ->
-            groups[index % 5].add(student)
-        }
+        val manualGroups = com.example.ui.utils.ManualGroups.resolve(context, com.example.ui.utils.ManualGroups.CLEANING, activeClass.id, sortedStudents)
+        val split = com.example.ui.utils.CleaningGroups.split(sortedStudents, 5)
+        val groups: List<List<Student>> = manualGroups?.map { it.second } ?: split.groups
+        val groupLabels = split.labels
 
         val html = StringBuilder()
         html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>لائحة الكناسة والنظافة</title>$styles${PrintDesign.listCss()}</head><body>")
         html.append("<div class=\"a4-page\"><div class=\"sheet-card\">")
         
-        html.append("""
-        <div>
-            <!-- Header -->
+        html.append("<div>")
+        if (DoubleSlips.enabled) {
+            html.append("<style>/*bi-fr-css*/</style>")
+            val frN = DoubleSlips.frNames(context, activeClass)
+            val yr = activeClass.academicYear.ifBlank { "2025 - 2026" }
+            html.append(DoubleSlips.listHeader(
+                seal, activeClass, frN, "جدول النظافة والكناسة الدوري", "Tableau périodique de nettoyage",
+                "Année scolaire : <bdi dir=ltr>$yr</bdi> &nbsp;|&nbsp; Classe : ${getDisplayClassName(activeClass)}",
+                "السنة الدراسية: <bdi dir=ltr>$yr</bdi> &nbsp;|&nbsp; القسم: ${getDisplayClassName(activeClass)}"
+            ))
+        } else {
+            html.append("""
             <div class="header-section">
                 <div class="header-column right">
                     الجمهورية الإسلامية الموريتانية<br>
                     وزارة التربية وإصلاح النظام التعليمي<br>
                     الإدارة الجهوية للتربية: ${activeClass.wilaya.ifBlank { "غوركل" }}<br>
                     مفتشية مقاطعة: ${activeClass.moughataa.ifBlank { "لكصيبه 1" }}<br>
-                    مدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
+                    المدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
                 </div>
                 <div class="header-column center">
                     $seal
                     <div class="header-title-main" style="margin-top: 6px;">جدول النظافة والكناسة الدوري</div>
                 </div>
                 <div class="header-column left">
-                    شرف - إخاء - عدالة<br>
-                    السنة الدراسية: ${activeClass.academicYear.ifBlank { "2025 - 2026" }}<br>
+                    شرف - إخاء - عدل<br>
+                    السنة الدراسية: <bdi dir=ltr>${activeClass.academicYear.ifBlank { "2025 - 2026" }}</bdi><br>
                     القسم: ${getDisplayClassName(activeClass)}
                 </div>
             </div>
             
-            <div class="sheet-title" style="margin-bottom: 20px;">توزيع الطلاب إلى خمس مجموعات نظافة دورية للتطوير الصحي والتربوي</div>
-            
+            """)
+        }
+        html.append("""
+            <div style="height:4px"></div>
+            ${com.example.ui.utils.ListIcons.cleaning}
+            <div style="height:10px"></div>
             <div class="groups-grid">
         """)
 
-        val groupTitles = listOf(
+        val groupTitles = manualGroups?.map { escCompHtml(it.first) } ?: listOf(
             "المجموعة الأولى (يوم الاثنين)",
             "المجموعة الثانية (يوم الثلاثاء)",
             "المجموعة الثالثة (يوم الأربعاء)",
             "المجموعة الرابعة (يوم الخميس)",
             "المجموعة الخامسة (يوم الجمعة)"
         )
-        val bgColors = listOf("#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff")
+        val grpFr = listOf("Groupe 1 (lundi)", "Groupe 2 (mardi)", "Groupe 3 (mercredi)", "Groupe 4 (jeudi)", "Groupe 5 (vendredi)")
+        val bgColors = List(groupTitles.size) { "#ffffff" }
+        val boxStyle = if (manualGroups != null) "flex: 0 0 calc(20% - 8px); " else ""
 
-        for (i in 0 until 5) {
+        for (i in groupTitles.indices) {
+            val subLine = if (manualGroups != null) "(${groups[i].size})" else "${groupLabels[i]} (${groups[i].size})"
             html.append("""
-                <div class="group-box" style="border-color: #000000;">
+                <div class="group-box" style="${boxStyle}border-color: #000000;">
                     <div class="group-box-title" style="background-color: ${bgColors[i]}; border-bottom-color: #000000; font-size: 11px;">
-                        ${groupTitles[i]}<br>(${groups[i].size} طالباً)
+                        ${bi(groupTitles[i], if (manualGroups == null) grpFr[i] else "")}<br>${bi(subLine, if (manualGroups == null) (if (groupLabels[i] == "أولاد") "Garçons" else "Filles") + " (${groups[i].size})" else "")}
                     </div>
                     <ul class="group-box-content">
             """)
@@ -2098,16 +2890,16 @@ object HtmlReportHelper {
         
         <div class="sheet-footer-signals" style="margin-top: 25px; margin-bottom: 5px; page-break-inside: avoid; break-inside: avoid;">
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع وإمضاء المعلم</div>
+                <div style="font-weight: 800; font-size: 11px;">${bi("توقيع وإمضاء المعلم","Signature de l'enseignant")}</div>
                 <div style="width: 80%; border-bottom: 1px dotted #000000; margin: 4px auto 0 auto; height: 35px;"></div>
-                <div style="height: 46px; display: flex; align-items: center; justify-content: center;">
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">
                     $teacherStampHtml
                 </div>
             </div>
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع وإمضاء المدير</div>
+                <div style="font-weight: 800; font-size: 11px;">${bi("توقيع وإمضاء المدير","Signature du directeur")}</div>
                 <div style="width: 80%; border-bottom: 1px dotted #000000; margin: 4px auto 0 auto; height: 35px;"></div>
-                <div style="height: 46px; display: flex; align-items: center; justify-content: center;">
+                <div style="min-height: 46px; display: flex; align-items: center; justify-content: center;">
                     $principalStampHtml
                 </div>
             </div>
@@ -2120,6 +2912,33 @@ object HtmlReportHelper {
     }
 
     // 5. Detailed Term Ledger (Landscape mode)
+
+    private class GenderStats(results: List<Pair<Student, Boolean>>) {
+        private fun girl(s: Student) = com.example.ui.utils.isGirlGender(s.gender)
+        private fun boy(s: Student) = !girl(s)
+        val boysAll = results.count { boy(it.first) }
+        val girlsAll = results.count { girl(it.first) }
+        val boysPass = results.count { boy(it.first) && it.second }
+        val girlsPass = results.count { girl(it.first) && it.second }
+        val boysFail = results.count { boy(it.first) && !it.second }
+        val girlsFail = results.count { girl(it.first) && !it.second }
+        private fun pct(a: Int, b: Int) = if (b > 0) formatCleanNumber(a.toDouble() / b * 100.0) + "%" else "0%"
+        val boysPct get() = pct(boysPass, boysAll)
+        val girlsPct get() = pct(girlsPass, girlsAll)
+        /** سطران صغيران (الأولاد ثم البنات) بالعربية */
+        fun headAr() = "<br><span style=\"font-size:.82em;font-weight:normal\">الأولاد: $boysAll</span><br><span style=\"font-size:.82em;font-weight:normal\">البنات: $girlsAll</span>"
+        fun headFr() = "<br><span style=\"font-size:.82em;font-weight:normal\">Garçons : $boysAll</span><br><span style=\"font-size:.82em;font-weight:normal\">Filles : $girlsAll</span>"
+    }
+
+    private fun genderStatCell(ar: String, fr: String?, v: String, b: String, g: String): String {
+        val gb = "display:inline-block;vertical-align:middle;font-size:8.5px;font-weight:normal;line-height:1.15;margin-inline-start:5px;text-align:right"
+        val ltr = "direction:ltr;unicode-bidi:isolate;display:inline-block;"
+        var h = "<div>$ar : <b style=\"font-size:12.5px\">$v</b><span style=\"$gb\">الأولاد: $b<br>البنات: $g</span>"
+        if (fr != null) h += "<br><span style=\"${ltr}font-weight:normal\">$fr : <b style=\"font-size:12px\">$v</b></span>" +
+            "<span style=\"$ltr$gb;text-align:left\">Garçons : $b<br>Filles : $g</span>"
+        return h + "</div>"
+    }
+
     fun generateDetailedTermLedgerHtml(
         context: Context,
         className: String,
@@ -2133,14 +2952,16 @@ object HtmlReportHelper {
         val classStudents = viewModel.students.value.filter { it.classId == activeClass.id }.sortedBy { it.id }
         // Sort by rank and average score (first to last)
         val isFinalExamMode = (activeTermId == 3 || activeTermId == 4)
+        fun isAbsentRow(p: StudentPerformance): Boolean =
+            if (isFinalExamMode) viewModel.isYearFullyAbsent(p.student.id, activeClass.id) else p.termFullyAbsent
         val sortedPerformances = if (isFinalExamMode) {
             performances.sortedWith(
-                compareBy<StudentPerformance> { viewModel.calculateStudentGeneralRank(it.student.id, activeClass.id) }
+                compareBy<StudentPerformance> { viewModel.calculateStudentGeneralRank(it.student.id, activeClass.id).let { r -> if (r <= 0) Int.MAX_VALUE else r } }
                     .thenByDescending { viewModel.calculateStudentGeneralAverage(it.student.id, activeClass.id) }
             )
         } else {
             performances.sortedWith(
-                compareBy<StudentPerformance> { it.rank }
+                compareBy<StudentPerformance> { if (it.rank <= 0) Int.MAX_VALUE else it.rank }
                     .thenByDescending { it.averageScore }
             )
         }
@@ -2161,35 +2982,55 @@ object HtmlReportHelper {
         html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><meta name=\"format-detection\" content=\"telephone=no, date=no, address=no, email=no\"><title>لائحة النتائج للقسم</title>$styles${PrintDesign.listCss()}</head><body>")
         
         // Pre-calculate statistics for the entire section
-        val failBoundValue = viewModel.getFailBoundForClass(activeClass.id, activeClass.level)
+        val failBoundValue = viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level, activeTermId.coerceAtMost(3))
         var passCount = 0
         var failCount = 0
+        val genderResults = ArrayList<Pair<Student, Boolean>>()
         sortedPerformances.forEach { perf ->
             val avgScaled = if (isFinalExamMode) {
                 viewModel.calculateStudentGeneralAverage(perf.student.id, activeClass.id) / scaleFactor
             } else {
                 perf.averageScore / scaleFactor
             }
-            if (avgScaled >= failBoundValue) {
-                passCount++
+            if (isAbsentRow(perf)) {
+                // الغائب بمبرر عن كل مواد الفصل: في الأول والثاني لا ناجح ولا راسب، وفي الثالث يُحسب راسبًا
+                genderResults.add(perf.student to false)
+                if (isFinalExamMode) failCount++
             } else {
-                failCount++
+                val okPass = avgScaled >= failBoundValue && !viewModel.passBlocked(perf.student.id, activeClass.id, activeTermId.coerceAtMost(3))
+                genderResults.add(perf.student to okPass)
+                if (okPass) {
+                    passCount++
+                } else {
+                    failCount++
+                }
             }
         }
+        val gs = GenderStats(genderResults)
         val totalCount = sortedPerformances.size
         val passPercentage = if (totalCount > 0) (passCount.toDouble() / totalCount * 100.0) else 0.0
 
         html.append("<div class=\"sheet-card\">")
         
-        // First page header (Full official header)
+        if (DoubleSlips.enabled) {
+            val frN = DoubleSlips.frNames(context, activeClass)
+            val yr = activeClass.academicYear.ifBlank { "2025 - 2026" }
+            html.append(DoubleSlips.listHeader(
+                seal, activeClass, frN, "لائحة النتائج التفصيلية - " + when (activeTermId) { 1 -> "الفصل الأول"; 2 -> "الفصل الثاني"; 4 -> "الفصل الأخير والسنوي"; else -> "الفصل الثالث" }, "Liste détaillée des résultats — " + when (activeTermId) { 1 -> "1er trimestre"; 2 -> "2e trimestre"; 4 -> "Dernier trimestre et annuel"; else -> "3e trimestre" },
+                "Année scolaire : <bdi dir=ltr>$yr</bdi> &nbsp;|&nbsp; Classe : ${getDisplayClassName(activeClass)}",
+                "السنة الدراسية: <bdi dir=ltr>$yr</bdi> &nbsp;|&nbsp; القسم: ${getDisplayClassName(activeClass)}"
+            ))
+            html.append("<div class=\"sheet-title\" style=\"font-size: 13px; margin-top: 4px; margin-bottom: 8px;\">جدول كشف رصد الدرجات التفصيلي والنتائج العامة<br><span style=\"direction:ltr;unicode-bidi:isolate;display:inline-block;font-size:11.5px\">Tableau détaillé de saisie des notes et des résultats généraux</span></div>")
+        } else {
+                // First page header (Full official header)
         html.append("""
         <div class="header-section">
-            <div class="header-column right" style="font-size: 9px;">
+            <div class="header-column right" style="font-size: 13px;">
                 الجمهورية الإسلامية الموريتانية<br>
                 وزارة التربية وإصلاح النظام التعليمي<br>
                 الإدارة الجهوية للتربية: ${activeClass.wilaya.ifBlank { "غوركل" }}<br>
                 مفتشية مقاطعة: ${activeClass.moughataa.ifBlank { "لكصيبه 1" }}<br>
-                مدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
+                المدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
             </div>
             <div class="header-column center" style="flex: 1;">
                 $seal
@@ -2202,50 +3043,60 @@ object HtmlReportHelper {
                     }}
                 </div>
             </div>
-            <div class="header-column left" style="font-size: 9px;">
-                شرف - إخاء - عدالة<br>
-                السنة الدراسية: ${activeClass.academicYear.ifBlank { "2025 - 2026" }}<br>
-                القسم: ${getDisplayClassName(activeClass)}<br>
-                العدد الكلي للطلاب: ${sortedPerformances.size} طالباً
+            <div class="header-column left" style="font-size: 13px;">
+                شرف - إخاء - عدل<br>
+                السنة الدراسية: <bdi dir=ltr>${activeClass.academicYear.ifBlank { "2025 - 2026" }}</bdi><br>
+                القسم: ${getDisplayClassName(activeClass)}
             </div>
         </div>
         
         <div class="sheet-title" style="font-size: 13.5px; margin-top: 4px; margin-bottom: 8px;">جدول كشف رصد الدرجات التفصيلي والنتائج العامة</div>
         """)
+        }
 
-        // Statistics block displayed above the table
+        if (DoubleSlips.enabled) {
+            val statBox = "margin-top: 5px; margin-bottom: 12px; display: flex; justify-content: space-around; border: 1.5px solid #000000; padding: 8px 12px; background-color: #ffffff; border-radius: 4px; font-weight: bold; font-size: 11px; text-align: center;"
+            html.append("<div style=\"$statBox\">" +
+                genderStatCell("عدد التلاميذ الكلي", "Effectif total", "$totalCount", "${gs.boysAll}", "${gs.girlsAll}") +
+                genderStatCell("عدد الناجحين", "Admis", "$passCount", "${gs.boysPass}", "${gs.girlsPass}") +
+                genderStatCell("عدد الراسبين", "Non admis", "$failCount", "${gs.boysFail}", "${gs.girlsFail}") +
+                genderStatCell("نسبة النجاح العامة", "Taux de réussite", "${formatCleanNumber(passPercentage)}%", gs.boysPct, gs.girlsPct) + "</div>")
+        } else {
+                // Statistics block displayed above the table
         html.append("""
         <div style="margin-top: 5px; margin-bottom: 12px; display: flex; justify-content: space-around; border: 1.5px solid #000000; padding: 10px 15px; background-color: #ffffff; border-radius: 4px; font-weight: bold; font-size: 11px;">
-            <div>👥 عدد الطلاب الكلي: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">$totalCount</span></div>
-            <div>✅ عدد الناجحين: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">$passCount</span></div>
-            <div>❌ عدد الراسبين: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">$failCount</span></div>
-            <div>📈 نسبة النجاح العامة: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">${formatCleanNumber(passPercentage)}%</span></div>
+            <div style="text-align: center;">👥 عدد التلاميذ الكلي: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">$totalCount</span><span style="display:inline-block;vertical-align:middle;font-size:8.5px;font-weight:normal;line-height:1.15;margin-inline-start:5px;text-align:right">الأولاد: ${gs.boysAll}<br>البنات: ${gs.girlsAll}</span></div>
+            <div style="text-align: center;">✅ عدد الناجحين: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">$passCount</span><span style="display:inline-block;vertical-align:middle;font-size:8.5px;font-weight:normal;line-height:1.15;margin-inline-start:5px;text-align:right">الأولاد: ${gs.boysPass}<br>البنات: ${gs.girlsPass}</span></div>
+            <div style="text-align: center;">❌ عدد الراسبين: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">$failCount</span><span style="display:inline-block;vertical-align:middle;font-size:8.5px;font-weight:normal;line-height:1.15;margin-inline-start:5px;text-align:right">الأولاد: ${gs.boysFail}<br>البنات: ${gs.girlsFail}</span></div>
+            <div style="text-align: center;">📈 نسبة النجاح العامة: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">${formatCleanNumber(passPercentage)}%</span><span style="display:inline-block;vertical-align:middle;font-size:8.5px;font-weight:normal;line-height:1.15;margin-inline-start:5px;text-align:right">الأولاد: ${gs.boysPct}<br>البنات: ${gs.girlsPct}</span></div>
         </div>
         """)
+        }
         
         html.append("""
         <table class="sheet-table">
             <thead>
                 <tr>
-                    <th style="width: 4%;">رقم</th>
-                    <th style="width: 20%; text-align: right; padding-right: 8px;">الاسم الكامل للطلبة</th>
-                    <th style="width: 8%;">الرقم المدرسي</th>
-                    <th style="width: 10%;">الرقم الوطني</th>
+                    <th style="width: 4%;">${bi("رقم","N°")}</th>
+                    <th style="width: 20%; text-align: right; padding-right: 8px;">${bi("الاسم الكامل للتلاميذ","Nom complet de l'élève")}</th>
+                    <th style="width: 8%;">${bi("الرقم المدرسي","RIM")}</th>
+                    <th style="width: 10%;">${bi("الرقم الوطني","NNI")}</th>
         """)
         
         // Subject headers
         sortedSubjects.forEach { sub ->
-            val maxToShow = if (isOutOfTen) "10" else sub.maxPoints.toString()
+            val maxToShow = sub.maxPoints.toString()
             html.append("<th style=\"font-size: 9.5px;\" title=\"${sub.name}\">${sub.name}<br><span style=\"font-size: 8px; font-weight: normal; color: #555;\">($maxToShow)</span></th>")
         }
         
-        val totalMaxPoints = if (isOutOfTen) sortedSubjects.size * 10 else sortedSubjects.sumOf { it.maxPoints }
+        val totalMaxPoints = sortedSubjects.sumOf { it.maxPoints }
 
         html.append("""
-                    <th style="width: 10%; background-color: #ffffff; color: #000000; font-size: 9.5px;">مجموع النقاط<br><span style="font-size: 8px; font-weight: normal; color: #555;">($totalMaxPoints)</span></th>
-                    <th style="width: 8%; background-color: #ffffff; color: #000000;">المعدل / $scaleMax</th>
-                    <th style="width: 6%;">الرتبة</th>
-                    <th style="width: 10%;">الملاحظة</th>
+                    <th style="width: 10%; background-color: #ffffff; color: #000000; font-size: 9.5px;">${bi("مجموع النقاط","Total points")}<br><span style="font-size: 8px; font-weight: normal; color: #555;">($totalMaxPoints)</span></th>
+                    ${if (isFinalExamMode) "<th style=\"width: 8%; background-color: #ffffff; color: #000000;\">${bi("معدل الفصل / $scaleMax","Moyenne du trimestre / $scaleMax")}</th>" else ""}
+                    <th style="width: 8%; background-color: #ffffff; color: #000000;">${bi(if (isFinalExamMode) "المعدل العام / $scaleMax" else "المعدل / $scaleMax", if (isFinalExamMode) "Moyenne générale / $scaleMax" else "Moyenne / $scaleMax")}</th>
+                    <th style="width: 6%;">${bi("الرتبة","Rang")}</th>
+                    <th style="width: 10%;">${bi("الملاحظة والقرار","Observation et décision")}</th>
                 </tr>
             </thead>
             <tbody>
@@ -2263,7 +3114,14 @@ object HtmlReportHelper {
             } else {
                 perf.rank
             }
-            val remarkText = getRemarkString(displayAverage, viewModel, activeClass.id, activeClass.level)
+            val rowAbsent = isAbsentRow(perf)
+            val detTerm = activeTermId.coerceAtMost(3)
+            val detDecision: String? = if (rowAbsent) null else viewModel.decisionText(
+                activeClass.id, activeClass.level, detTerm,
+                displayAverage / scaleFactor >= viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level, detTerm) &&
+                    !viewModel.passBlocked(perf.student.id, activeClass.id, detTerm)
+            )
+            val remarkText = if (rowAbsent) (if (isFinalExamMode) viewModel.getDecisionFailWord(activeClass.id, activeClass.level, 3) else "غائب") else remarkFor(displayAverage, viewModel, perf.student.id, activeClass.id, activeClass.level, activeTermId.coerceAtMost(3))
             
             val fallbackCallNumber = performances.sortedBy { it.student.id }.indexOfFirst { it.student.id == perf.student.id } + 1
             val callNumber = if (classStudents.isEmpty()) fallbackCallNumber else {
@@ -2274,34 +3132,29 @@ object HtmlReportHelper {
             html.append("""
                 <tr class="${if (overallIndex % 2 == 1) "row-bg-accent" else ""}">
                     <td>${overallIndex + 1}</td>
-                    <td style="text-align: right; font-weight: bold; padding-right: 6px; font-size: 11px;">${callNumber} - ${perf.student.name}</td>
-                    <td style="font-size: 10px;"><span style="display: inline-block; min-width: 45px; text-align: center; ${if (perf.student.schoolId.isBlank()) "border-bottom: 1px dotted #000000;" else ""}">${perf.student.schoolId.ifBlank { "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;" }}</span></td>
+                    <td style="text-align: right; font-weight: bold; padding-right: 6px; font-size: ${nameFontPx(sortedPerformances.map { it.student })}px; white-space: nowrap;">${callNumber} - ${nameDbl(perf.student)}</td>
+                    <td style="font-size: 10px;"><span style="display: inline-block; min-width: 45px; text-align: center; ">${perf.student.schoolId.ifBlank { "........" }}</span></td>
                     <td style="font-size: 10px;">${perf.student.nationalId.ifBlank { "-" }}</td>
             """)
             
             // Score for each subject
             sortedSubjects.forEach { sub ->
                 val score = perf.gradesMap[sub.id]
-                val scoreValue = if (score != null) {
-                    if (isOutOfTen) (score / sub.maxPoints.toDouble()) * 10.0 else score
-                } else null
-                val scoreStr = if (scoreValue != null) formatCleanNumber(scoreValue) else "-"
+                val scoreValue = score
+                val scoreTag = absTag(viewModel, perf.student.id, sub.id, activeTermId)
+                val scoreStr = scoreTag ?: if (scoreValue != null) formatCleanNumber(scoreValue) else "-"
                 html.append("<td>$scoreStr</td>")
             }
             
-            val totalAchievedScore = if (isOutOfTen) {
-                sortedSubjects.sumOf { sub ->
-                    perf.gradesMap[sub.id]?.let { (it / sub.maxPoints.toDouble()) * 10.0 } ?: 0.0
-                }
-            } else {
-                sortedSubjects.sumOf { perf.gradesMap[it.id] ?: 0.0 }
-            }
+            val totalAchievedScore = sortedSubjects.sumOf { perf.gradesMap[it.id] ?: 0.0 }
+            val rowMaxPoints = maxExcludingJustified(viewModel, perf.student.id, sortedSubjects, activeTermId)
 
             html.append("""
-                    <td style="background-color: #ffffff; color: #000000; font-weight: bold; font-size: 11px; direction: ltr;">$totalMaxPoints / ${formatCleanNumber(totalAchievedScore)}</td>
-                    <td style="background-color: #ffffff; color: #000000; font-weight: bold; font-size: 11.5px;">${formatCleanNumber(displayAverage / scaleFactor)}</td>
-                    <td style="font-weight: bold; direction: ltr;">${sortedPerformances.size} / $displayRank</td>
-                    <td style="font-weight: bold; font-size: 9.5px;">$remarkText</td>
+                    <td style="background-color: #ffffff; color: #000000; font-weight: bold; font-size: 11px; direction: ltr; white-space: nowrap;">${if (rowAbsent) "-" else fracTot(rowMaxPoints, formatCleanNumber(totalAchievedScore))}</td>
+                    ${if (isFinalExamMode) "<td style=\"background-color: #ffffff; color: #000000; font-weight: bold; font-size: 11.5px;\">${if (perf.termFullyAbsent) "-" else if (viewModel.isTermFullyUnjustified(perf.student.id, activeClass.id, activeTermId.coerceAtMost(3))) "غ|غ|م" else formatCleanNumber(perf.averageScore / scaleFactor)}</td>" else ""}
+                    <td style="background-color: #ffffff; color: #000000; font-weight: bold; font-size: 11.5px;">${if (rowAbsent) "-" else formatCleanNumber(displayAverage / scaleFactor)}</td>
+                    <td style="font-weight: bold; direction: ltr; white-space: nowrap;">${if (displayRank <= 0) "-" else "${sortedPerformances.size} / $displayRank"}</td>
+                    <td style="font-weight: bold; font-size: 9px; white-space: normal; line-height: 1.25;">${if (detDecision != null) "$detDecision<br>" else ""}$remarkText${if (DoubleSlips.enabled) "<br><span style=\"direction:ltr;unicode-bidi:isolate;display:inline-block;font-weight:normal\">${if (detDecision != null) DoubleSlips.frResult(detDecision) + " - " else ""}${DoubleSlips.frRemark(remarkText)}</span>" else ""}</td>
                 </tr>
             """)
         }
@@ -2311,6 +3164,10 @@ object HtmlReportHelper {
         </table>
         """)
         
+        run {
+            val tags = sortedPerformances.flatMap { p -> sortedSubjects.map { sub -> absTag(viewModel, p.student.id, sub.id, activeTermId) } }
+            html.append(absLegendAr(tags.contains("غ|م"), tags.contains("غ|غ|م")))
+        }
         // Signoff block only on the last page
         val teacherStampHtml = getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 60)
         val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 60)
@@ -2318,14 +3175,14 @@ object HtmlReportHelper {
         html.append("""
         <div class="sheet-footer-signals" style="margin-top: 15px; margin-bottom: 5px; page-break-inside: avoid; break-inside: avoid;">
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع معلم القسم</div>
+                <div style="font-weight: 800; font-size: 11px;">${bi("توقيع معلم القسم","Signature de l'enseignant")}</div>
                 <div style="width: 80%; border-bottom: 1px dotted #000000; margin: 3px auto 4px auto;"></div>
                 <div style="height: 60px; display: flex; align-items: center; justify-content: center;">
                     $teacherStampHtml
                 </div>
             </div>
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع مدير المدرسة</div>
+                <div style="font-weight: 800; font-size: 11px;">${bi("توقيع مدير المدرسة","Signature du directeur")}</div>
                 <div style="width: 80%; border-bottom: 1px dotted #000000; margin: 3px auto 4px auto;"></div>
                 <div style="height: 60px; display: flex; align-items: center; justify-content: center;">
                     $principalStampHtml
@@ -2363,14 +3220,25 @@ object HtmlReportHelper {
             val avg3: Double,
             val annualAverage: Double,
             var annualRank: Int = 0,
-            var callNumber: Int = 0
+            var callNumber: Int = 0,
+            val absent: Boolean = false,
+            val absentTerms: Set<Int> = emptySet(),
+            val unjTerms: Set<Int> = emptySet()
         )
 
         val rows = classStudents.sortedBy { it.id }.mapIndexed { idx, student ->
             val avg1 = viewModel.calculateStudentTermAverage(student.id, activeClass.id, 1)
             val avg2 = viewModel.calculateStudentTermAverage(student.id, activeClass.id, 2)
             val avg3 = viewModel.calculateStudentTermAverage(student.id, activeClass.id, 3)
-            val annualAvg = if (isWeighted) {
+            val absTerms = (1..3).filter { viewModel.isTermFullyAbsent(student.id, activeClass.id, it) }.toSet()
+            val annualAvg = if (absTerms.size == 3) {
+                0.0
+            } else if (absTerms.isNotEmpty()) {
+                val avgs = mapOf(1 to avg1, 2 to avg2, 3 to avg3)
+                val counted = (1..3).filter { it !in absTerms }
+                if (isWeighted) counted.sumOf { avgs.getValue(it) * it } / counted.sumOf { it.toDouble() }
+                else counted.sumOf { avgs.getValue(it) } / counted.size
+            } else if (isWeighted) {
                 (avg1 * 1.0 + avg2 * 2.0 + avg3 * 3.0) / 6.0
             } else {
                 (avg1 + avg2 + avg3) / 3.0
@@ -2381,18 +3249,34 @@ object HtmlReportHelper {
                 avg2 = avg2,
                 avg3 = avg3,
                 annualAverage = annualAvg,
-                callNumber = idx + 1
+                callNumber = idx + 1,
+                absent = absTerms.size == 3,
+                absentTerms = absTerms,
+                unjTerms = (1..3).filter { it !in absTerms && viewModel.isTermFullyUnjustified(student.id, activeClass.id, it) }.toSet()
             )
         }
 
         // Calculate rankings
-        val sortedByAnnualAsc = rows.sortedByDescending { it.annualAverage }
+        val rankFailBound = viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level)
+        fun rowPasses(r: AnnualStudentRow): Boolean = r.annualAverage / scaleFactor >= rankFailBound && !viewModel.passBlocked(r.student.id, activeClass.id, 3)
+        val posRows = rows.filter { !it.absent && it.annualAverage > 1e-9 }.sortedByDescending { it.annualAverage }
+        val posPassRows = posRows.filter { rowPasses(it) }
+        val posPassRowIds = posPassRows.map { it.student.id }.toSet()
+        val partialAnnual = rows.filter { it.absent }.mapNotNull { r -> viewModel.yearPartialAverage(r.student.id, activeClass.id)?.let { r.student.id to it } }.toMap()
+        val sortedByAnnualAsc = posPassRows + posRows.filter { it.student.id !in posPassRowIds } +
+            rows.filter { it.absent && it.student.id in partialAnnual.keys }.sortedByDescending { partialAnnual[it.student.id] ?: 0.0 } +
+            rows.filter { it.absent && it.student.id !in partialAnnual.keys } + rows.filter { !it.absent && it.annualAverage <= 1e-9 }
         var currentRank = 1
         var prevAvg = -1.0
+        var prevTierL = -1
         sortedByAnnualAsc.forEachIndexed { i, studentRow ->
-            if (studentRow.annualAverage != prevAvg) {
+            val isPartialL = studentRow.student.id in partialAnnual.keys
+            val tk = if (studentRow.absent) (if (isPartialL) (partialAnnual[studentRow.student.id] ?: 0.0) else -1.0) else studentRow.annualAverage
+            val tierL = if (studentRow.student.id in posPassRowIds) 0 else if (isPartialL) 2 else if (studentRow.absent) 3 else if (studentRow.annualAverage > 1e-9) 1 else 4
+            if (tierL != prevTierL || Math.abs(tk - prevAvg) > 1e-9) {
                 currentRank = i + 1
-                prevAvg = studentRow.annualAverage
+                prevAvg = tk
+                prevTierL = tierL
             }
             studentRow.annualRank = currentRank
         }
@@ -2404,17 +3288,26 @@ object HtmlReportHelper {
         )
 
         // Pre-calculate statistics for the entire section
-        val failBoundValue = viewModel.getFailBoundForClass(activeClass.id, activeClass.level)
+        val failBoundValue = viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level)
         var passCount = 0
         var failCount = 0
+        val genderResults = ArrayList<Pair<Student, Boolean>>()
         sortedRowList.forEach { row ->
             val annualAvgScaled = row.annualAverage / scaleFactor
-            if (annualAvgScaled >= failBoundValue) {
-                passCount++
-            } else {
+            if (row.absent) {
+                genderResults.add(row.student to false)
                 failCount++
+            } else {
+                val okPass = annualAvgScaled >= failBoundValue && !viewModel.passBlocked(row.student.id, activeClass.id, 3)
+                genderResults.add(row.student to okPass)
+                if (okPass) {
+                    passCount++
+                } else {
+                    failCount++
+                }
             }
         }
+        val gs = GenderStats(genderResults)
         val totalCount = sortedRowList.size
         val passPercentage = if (totalCount > 0) (passCount.toDouble() / totalCount * 100.0) else 0.0
 
@@ -2431,55 +3324,74 @@ object HtmlReportHelper {
         
         html.append("<div class=\"sheet-card\">")
         
-        // First page header (Full official header)
+        if (DoubleSlips.enabled) {
+            val frN = DoubleSlips.frNames(context, activeClass)
+            val yr = activeClass.academicYear.ifBlank { "2025 - 2026" }
+            html.append(DoubleSlips.listHeader(
+                seal, activeClass, frN, "لائحة نتائج امتحان التجاوز", "Liste des résultats de l'examen de passage",
+                "Année scolaire : <bdi dir=ltr>$yr</bdi> &nbsp;|&nbsp; Classe : ${getDisplayClassName(activeClass)}",
+                "السنة الدراسية: <bdi dir=ltr>$yr</bdi> &nbsp;|&nbsp; القسم: ${getDisplayClassName(activeClass)}"
+            ))
+            html.append("<div class=\"sheet-title\" style=\"font-size: 13px; margin-top: 4px; margin-bottom: 8px;\">محضر نتائج امتحانات التجاوز والمعدلات الإجمالية النهائية<br><span style=\"direction:ltr;unicode-bidi:isolate;display:inline-block;font-size:11.5px\">Procès-verbal des résultats des examens de passage et des moyennes générales finales</span></div>")
+        } else {
+                // First page header (Full official header)
         html.append("""
         <div class="header-section">
-            <div class="header-column right" style="font-size: 9px;">
+            <div class="header-column right" style="font-size: 13px;">
                 الجمهورية الإسلامية الموريتانية<br>
                 وزارة التربية وإصلاح النظام التعليمي<br>
                 الإدارة الجهوية للتربية: ${activeClass.wilaya.ifBlank { "غوركل" }}<br>
                 مفتشية مقاطعة: ${activeClass.moughataa.ifBlank { "لكصيبه 1" }}<br>
-                مدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
+                المدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
             </div>
             <div class="header-column center" style="flex: 1;">
                 $seal
                 <div class="header-title-main" style="font-size: 13px; margin-top: 4px;">لائحة نتائج امتحان التجاوز</div>
             </div>
-            <div class="header-column left" style="font-size: 9px;">
-                شرف - إخاء - عدالة<br>
-                السنة الدراسية: ${activeClass.academicYear.ifBlank { "2025 - 2026" }}<br>
-                القسم: ${getDisplayClassName(activeClass)}<br>
-                العدد الكلي للطلاب: ${sortedRowList.size} طالباً
+            <div class="header-column left" style="font-size: 13px;">
+                شرف - إخاء - عدل<br>
+                السنة الدراسية: <bdi dir=ltr>${activeClass.academicYear.ifBlank { "2025 - 2026" }}</bdi><br>
+                القسم: ${getDisplayClassName(activeClass)}
             </div>
         </div>
         
         <div class="sheet-title" style="font-size: 13.5px; margin-top: 4px; margin-bottom: 8px;">محضر نتائج امتحانات التجاوز والمعدلات الإجمالية النهائية</div>
         """)
+        }
 
-        // Statistics block displayed above the table
+        if (DoubleSlips.enabled) {
+            val statBox = "margin-top: 5px; margin-bottom: 12px; display: flex; justify-content: space-around; border: 1.5px solid #000000; padding: 8px 12px; background-color: #ffffff; border-radius: 4px; font-weight: bold; font-size: 11px; text-align: center;"
+            html.append("<div style=\"$statBox\">" +
+                genderStatCell("عدد التلاميذ الكلي", "Effectif total", "$totalCount", "${gs.boysAll}", "${gs.girlsAll}") +
+                genderStatCell("عدد الناجحين", "Admis", "$passCount", "${gs.boysPass}", "${gs.girlsPass}") +
+                genderStatCell("عدد الراسبين", "Non admis", "$failCount", "${gs.boysFail}", "${gs.girlsFail}") +
+                genderStatCell("نسبة النجاح العامة", "Taux de réussite", "${formatCleanNumber(passPercentage)}%", gs.boysPct, gs.girlsPct) + "</div>")
+        } else {
+                // Statistics block displayed above the table
         html.append("""
         <div style="margin-top: 5px; margin-bottom: 12px; display: flex; justify-content: space-around; border: 1.5px solid #000000; padding: 10px 15px; background-color: #ffffff; border-radius: 4px; font-weight: bold; font-size: 11px;">
-            <div>👥 عدد الطلاب الكلي: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">$totalCount</span></div>
-            <div>✅ عدد الناجحين: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">$passCount</span></div>
-            <div>❌ عدد الراسبين: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">$failCount</span></div>
-            <div>📈 نسبة النجاح العامة: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">${formatCleanNumber(passPercentage)}%</span></div>
+            <div style="text-align: center;">👥 عدد التلاميذ الكلي: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">$totalCount</span><span style="display:inline-block;vertical-align:middle;font-size:8.5px;font-weight:normal;line-height:1.15;margin-inline-start:5px;text-align:right">الأولاد: ${gs.boysAll}<br>البنات: ${gs.girlsAll}</span></div>
+            <div style="text-align: center;">✅ عدد الناجحين: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">$passCount</span><span style="display:inline-block;vertical-align:middle;font-size:8.5px;font-weight:normal;line-height:1.15;margin-inline-start:5px;text-align:right">الأولاد: ${gs.boysPass}<br>البنات: ${gs.girlsPass}</span></div>
+            <div style="text-align: center;">❌ عدد الراسبين: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">$failCount</span><span style="display:inline-block;vertical-align:middle;font-size:8.5px;font-weight:normal;line-height:1.15;margin-inline-start:5px;text-align:right">الأولاد: ${gs.boysFail}<br>البنات: ${gs.girlsFail}</span></div>
+            <div style="text-align: center;">📈 نسبة النجاح العامة: <span style="font-weight: 800; font-size: 12.5px; color: #000000;">${formatCleanNumber(passPercentage)}%</span><span style="display:inline-block;vertical-align:middle;font-size:8.5px;font-weight:normal;line-height:1.15;margin-inline-start:5px;text-align:right">الأولاد: ${gs.boysPct}<br>البنات: ${gs.girlsPct}</span></div>
         </div>
         """)
+        }
         
         html.append("""
         <table class="sheet-table">
             <thead>
                 <tr>
-                    <th style="width: 6%;">رقم النداء</th>
-                    <th style="width: 23%; text-align: right; padding-right: 12px;">الاسم الكامل للطلبة</th>
-                    <th style="width: 9%;">الرقم المدرسي</th>
-                    <th style="width: 11%;">الرقم الوطني</th>
-                    <th style="width: 12%; background-color: #ffffff; color: #000000;">معدل الامتحان الأول ${if (isWeighted) "(ضارب 1)" else ""}</th>
-                    <th style="width: 12%; background-color: #ffffff; color: #000000;">معدل الامتحان الثاني ${if (isWeighted) "(ضارب 2)" else ""}</th>
-                    <th style="width: 12%; background-color: #ffffff; color: #000000;">معدل امتحان التجاوز ${if (isWeighted) "(ضارب 3)" else ""}</th>
-                    <th style="width: 9%; background-color: #ffffff; color: #000000; font-size: 11px;">المعدل العام / $scaleMax</th>
-                    <th style="width: 6%;">الرتبة</th>
-                    <th style="width: 5%;">الملاحظة</th>
+                    <th style="width: 6%;">${bi("رقم النداء","N° d'appel")}</th>
+                    <th style="width: 18%; text-align: right; padding-right: 12px;">${bi("الاسم الكامل للتلاميذ","Nom complet de l'élève")}</th>
+                    <th style="width: 8%;">${bi("الرقم المدرسي","RIM")}</th>
+                    <th style="width: 10%;">${bi("الرقم الوطني","NNI")}</th>
+                    <th style="width: 10%; background-color: #ffffff; color: #000000;">${bi("معدل الامتحان الأول ${if (isWeighted) "(ضارب 1)" else ""}","Moyenne examen 1 ${if (isWeighted) "(coef. 1)" else ""}")}</th>
+                    <th style="width: 10%; background-color: #ffffff; color: #000000;">${bi("معدل الامتحان الثاني ${if (isWeighted) "(ضارب 2)" else ""}","Moyenne examen 2 ${if (isWeighted) "(coef. 2)" else ""}")}</th>
+                    <th style="width: 10%; background-color: #ffffff; color: #000000;">${bi("معدل امتحان التجاوز ${if (isWeighted) "(ضارب 3)" else ""}","Moyenne examen de passage ${if (isWeighted) "(coef. 3)" else ""}")}</th>
+                    <th style="width: 8%; background-color: #ffffff; color: #000000; font-size: 11px;">${bi("المعدل العام / $scaleMax","Moyenne générale / $scaleMax")}</th>
+                    <th style="width: 6%;">${bi("الرتبة","Rang")}</th>
+                    <th style="width: 14%;">${bi("الملاحظة والقرار","Observation et décision")}</th>
                 </tr>
             </thead>
             <tbody>
@@ -2488,27 +3400,25 @@ object HtmlReportHelper {
         sortedRowList.forEachIndexed { index, row ->
             val overallIndex = sortedRowList.indexOfFirst { it.student.id == row.student.id }
             val annualAvgScaled = row.annualAverage / scaleFactor
-            val failBoundValue = viewModel.getFailBoundForClass(activeClass.id, activeClass.level)
-            val isPass = annualAvgScaled >= failBoundValue
-            val resultText = if (isPass) "ناجح" else {
-                if (activeClass.level == 1) "متجاوز" else "راسب"
-            }
-            val remarkText = getRemarkString(row.annualAverage, viewModel, activeClass.id, activeClass.level)
+            val failBoundValue = viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level)
+            val isPass = annualAvgScaled >= failBoundValue && !viewModel.passBlocked(row.student.id, activeClass.id, 3)
+            val resultText = if (row.absent) viewModel.getDecisionFailWord(activeClass.id, activeClass.level, 3) else viewModel.decisionText(activeClass.id, activeClass.level, 3, isPass)
+            val remarkText = if (row.absent) "-" else remarkFor(row.annualAverage, viewModel, row.student.id, activeClass.id, activeClass.level, 3)
             val badgeColor = "#ffffff"
             
             html.append("""
                 <tr class="${if (overallIndex % 2 == 1) "row-bg-accent" else ""}">
                     <td>${row.callNumber}</td>
-                    <td style="text-align: right; font-weight: bold; padding-right: 12px; font-size: 11px;">${row.student.name}</td>
-                    <td style="font-size: 10px;"><span style="display: inline-block; min-width: 45px; text-align: center; ${if (row.student.schoolId.isBlank()) "border-bottom: 1px dotted #000000;" else ""}">${row.student.schoolId.ifBlank { "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;" }}</span></td>
+                    <td style="text-align: right; font-weight: bold; padding-right: 12px; font-size: ${nameFontPx(sortedRowList.map { it.student })}px; white-space: nowrap;">${nameDbl(row.student)}</td>
+                    <td style="font-size: 10px;"><span style="display: inline-block; min-width: 45px; text-align: center; ">${row.student.schoolId.ifBlank { "........" }}</span></td>
                     <td style="font-size: 10px;">${row.student.nationalId.ifBlank { "-" }}</td>
-                    <td>${formatCleanNumber(row.avg1 / scaleFactor)}</td>
-                    <td>${formatCleanNumber(row.avg2 / scaleFactor)}</td>
-                    <td>${formatCleanNumber(row.avg3 / scaleFactor)}</td>
-                    <td style="background-color: #ffffff; color: #000000; font-weight: 800; font-size: 12px; border-width: 1.5px;">${formatCleanNumber(annualAvgScaled)}</td>
-                    <td style="font-weight: bold; font-size: 11px; direction: ltr;">${sortedRowList.size} / ${row.annualRank}</td>
-                    <td style="font-weight: bold; padding: 4px; background-color: $badgeColor; font-size: 10px;">
-                        $resultText - $remarkText
+                    <td>${if (1 in row.absentTerms) "غ|م" else if (1 in row.unjTerms) "غ|غ|م" else formatCleanNumber(row.avg1 / scaleFactor)}</td>
+                    <td>${if (2 in row.absentTerms) "غ|م" else if (2 in row.unjTerms) "غ|غ|م" else formatCleanNumber(row.avg2 / scaleFactor)}</td>
+                    <td>${if (3 in row.absentTerms) "غ|م" else if (3 in row.unjTerms) "غ|غ|م" else formatCleanNumber(row.avg3 / scaleFactor)}</td>
+                    <td style="background-color: #ffffff; color: #000000; font-weight: 800; font-size: 12px; border-width: 1.5px;">${if (row.absent) "-" else formatCleanNumber(annualAvgScaled)}</td>
+                    <td style="font-weight: bold; font-size: 11px; direction: ltr; white-space: nowrap;">${sortedRowList.size} / ${row.annualRank}</td>
+                    <td style="font-weight: bold; padding: 4px 2px; background-color: $badgeColor; font-size: 9.5px; white-space: normal; line-height: 1.25;">
+                        $resultText<br>$remarkText${if (DoubleSlips.enabled) "<br><span style=\"direction:ltr;unicode-bidi:isolate;display:inline-block;font-weight:normal\">${DoubleSlips.frResult(resultText)} - ${DoubleSlips.frRemark(remarkText)}</span>" else ""}
                     </td>
                 </tr>
             """)
@@ -2519,6 +3429,7 @@ object HtmlReportHelper {
         </table>
         """)
         
+        html.append(absLegendAr(sortedRowList.any { it.absentTerms.isNotEmpty() }, sortedRowList.any { it.unjTerms.isNotEmpty() }))
         // Signatures block at the end
         val teacherStampHtml = getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 60)
         val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 60)
@@ -2526,14 +3437,14 @@ object HtmlReportHelper {
         html.append("""
         <div class="sheet-footer-signals" style="margin-top: 15px; margin-bottom: 5px; page-break-inside: avoid; break-inside: avoid;">
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع وإمضاء المعلم</div>
+                <div style="font-weight: 800; font-size: 11px;">${bi("توقيع وإمضاء المعلم","Signature de l'enseignant")}</div>
                 <div style="width: 80%; border-bottom: 1px dotted #000000; margin: 3px auto 4px auto;"></div>
                 <div style="height: 60px; display: flex; align-items: center; justify-content: center;">
                     $teacherStampHtml
                 </div>
             </div>
             <div style="display: flex; flex-direction: column; align-items: center; min-width: 140px;">
-                <div style="font-weight: 800; font-size: 11px;">توقيع وإمضاء المدير</div>
+                <div style="font-weight: 800; font-size: 11px;">${bi("توقيع وإمضاء المدير","Signature du directeur")}</div>
                 <div style="width: 80%; border-bottom: 1px dotted #000000; margin: 3px auto 4px auto;"></div>
                 <div style="height: 60px; display: flex; align-items: center; justify-content: center;">
                     $principalStampHtml
@@ -2571,14 +3482,25 @@ object HtmlReportHelper {
             val avg3: Double,
             val generalAverage: Double,
             var rank: Int = 0,
-            var callNumber: Int = 0
+            var callNumber: Int = 0,
+            val absent: Boolean = false,
+            val absentTerms: Set<Int> = emptySet(),
+            val unjTerms: Set<Int> = emptySet()
         )
 
         val rows = classStudents.map { student ->
             val avg1 = viewModel.calculateStudentTermAverage(student.id, activeClass.id, 1)
             val avg2 = viewModel.calculateStudentTermAverage(student.id, activeClass.id, 2)
             val avg3 = viewModel.calculateStudentTermAverage(student.id, activeClass.id, 3)
-            val annualAvg = if (isWeighted) {
+            val absTerms = (1..3).filter { viewModel.isTermFullyAbsent(student.id, activeClass.id, it) }.toSet()
+            val annualAvg = if (absTerms.size == 3) {
+                0.0
+            } else if (absTerms.isNotEmpty()) {
+                val avgs = mapOf(1 to avg1, 2 to avg2, 3 to avg3)
+                val counted = (1..3).filter { it !in absTerms }
+                if (isWeighted) counted.sumOf { avgs.getValue(it) * it } / counted.sumOf { it.toDouble() }
+                else counted.sumOf { avgs.getValue(it) } / counted.size
+            } else if (isWeighted) {
                 (avg1 * 1.0 + avg2 * 2.0 + avg3 * 3.0) / 6.0
             } else {
                 (avg1 + avg2 + avg3) / 3.0
@@ -2590,18 +3512,33 @@ object HtmlReportHelper {
                 avg2 = avg2,
                 avg3 = avg3,
                 generalAverage = annualAvg,
-                callNumber = callNumber
+                callNumber = callNumber,
+                absent = absTerms.size == 3,
+                absentTerms = absTerms,
+                unjTerms = (1..3).filter { it !in absTerms && viewModel.isTermFullyUnjustified(student.id, activeClass.id, it) }.toSet()
             )
         }
 
         // Calculate rankings
-        val sortedByAnnualAsc = rows.sortedByDescending { r -> r.generalAverage }
+        val rankFailBound = viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level)
+        val posRows = rows.filter { !it.absent && it.generalAverage > 1e-9 }.sortedByDescending { r -> r.generalAverage }
+        val posPassRows = posRows.filter { it.generalAverage / scaleFactor >= rankFailBound && !viewModel.passBlocked(it.student.id, activeClass.id, 3) }
+        val posPassRowIds = posPassRows.map { it.student.id }.toSet()
+        val partialAnnual = rows.filter { it.absent }.mapNotNull { r -> viewModel.yearPartialAverage(r.student.id, activeClass.id)?.let { r.student.id to it } }.toMap()
+        val sortedByAnnualAsc = posPassRows + posRows.filter { it.student.id !in posPassRowIds } +
+            rows.filter { it.absent && it.student.id in partialAnnual.keys }.sortedByDescending { partialAnnual[it.student.id] ?: 0.0 } +
+            rows.filter { it.absent && it.student.id !in partialAnnual.keys } + rows.filter { !it.absent && it.generalAverage <= 1e-9 }
         var currentRank = 1
         var prevAvg = -1.0
+        var prevTierL = -1
         sortedByAnnualAsc.forEachIndexed { i, r ->
-            if (r.generalAverage != prevAvg) {
+            val isPartialL = r.student.id in partialAnnual.keys
+            val tk = if (r.absent) (if (isPartialL) (partialAnnual[r.student.id] ?: 0.0) else -1.0) else r.generalAverage
+            val tierL = if (r.student.id in posPassRowIds) 0 else if (isPartialL) 2 else if (r.absent) 3 else if (r.generalAverage > 1e-9) 1 else 4
+            if (tierL != prevTierL || Math.abs(tk - prevAvg) > 1e-9) {
                 currentRank = i + 1
-                prevAvg = r.generalAverage
+                prevAvg = tk
+                prevTierL = tierL
             }
             r.rank = currentRank
         }
@@ -2675,7 +3612,7 @@ object HtmlReportHelper {
                 width: 100%;
                 height: 86mm;
                 max-height: 86mm;
-                border: 2px solid #000000;
+                border: 3px solid #000000;
                 border-radius: 10px;
                 padding: 6px 12px;
                 display: flex;
@@ -2715,13 +3652,13 @@ object HtmlReportHelper {
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
-                border-bottom: 2px solid #000000;
+                border-bottom: 3px solid #000000;
                 padding-bottom: 4px;
                 margin-bottom: 4px;
             }
             .header-col {
                 flex: 1;
-                font-size: 8.5px;
+                font-size: 10px;
                 line-height: 1.35;
             }
             .header-col.right {
@@ -2748,7 +3685,7 @@ object HtmlReportHelper {
                 align-items: center;
                 font-weight: bold;
                 font-size: 11px;
-                border: 1.5px solid #000000;
+                border: 2.5px solid #000000;
                 border-radius: 6px;
                 background-color: #ffffff;
                 padding: 5px 10px;
@@ -2760,21 +3697,21 @@ object HtmlReportHelper {
                 border-collapse: collapse;
                 text-align: center;
                 font-size: 11px;
-                border: 2px solid #000000;
+                border: 3px solid #000000;
                 margin-bottom: 6px;
-                border-radius: 4px;
-                overflow: hidden;
+                border-radius: 0;
+                overflow: visible;
             }
             .compact-table th {
-                background-color: #ffffff;
+                background-color: #e3e3e3;
                 color: #000000;
-                border: 1.5px solid #000000;
+                border: 2.5px solid #000000;
                 padding: 6px 4px;
-                font-weight: bold;
+                font-weight: 900;
                 font-size: 10.5px;
             }
             .compact-table td {
-                border: 1px solid #000000;
+                border: 2px solid #000000;
                 padding: 6px 4px;
                 font-size: 11px;
                 color: #000000;
@@ -2796,7 +3733,7 @@ object HtmlReportHelper {
                 font-size: 10.5px;
                 font-weight: bold;
                 padding: 4px 15px 0 15px;
-                margin-top: -26px; /* رفع التوقيعات ليظهر الطابع كاملاً */
+                margin-top: auto;
                 color: #000000;
             }
             .signature-item {
@@ -2819,7 +3756,7 @@ object HtmlReportHelper {
                 border-bottom: 1px dotted #000000;
             }
             .signature-stamp-slot {
-                height: 46px;
+                min-height: 46px;
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -2829,7 +3766,7 @@ object HtmlReportHelper {
         """.trimIndent()
 
         val html = StringBuilder()
-        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>كشوف المعدلات الإجمالية</title>$styles${PrintDesign.cardCss()}</head><body>")
+        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>كشوف المعدلات الإجمالية</title>$styles${PrintDesign.cardCss()}${if (DoubleSlips.enabled) DoubleSlips.css() else ""}</head><body>")
 
         val teacherStampHtml = getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 42)
         val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 42)
@@ -2846,19 +3783,41 @@ object HtmlReportHelper {
                     """)
                 }
                 val generalAverageScaled = row.generalAverage / scaleFactor
-                val failBoundValue = viewModel.getFailBoundForClass(activeClass.id, activeClass.level)
-                val isPass = generalAverageScaled >= failBoundValue
-                val resultText = if (isPass) "ناجح" else {
-                    if (activeClass.level == 1) "متجاوز" else "راسب"
-                }
-                val remarkText = getRemarkString(row.generalAverage, viewModel, activeClass.id, activeClass.level)
+                val failBoundValue = viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level)
+                val isPass = generalAverageScaled >= failBoundValue && !viewModel.passBlocked(row.student.id, activeClass.id, 3)
+                val resultText = if (row.absent) viewModel.getDecisionFailWord(activeClass.id, activeClass.level, 3) else viewModel.decisionText(activeClass.id, activeClass.level, 3, isPass)
+                val remarkText = if (row.absent) "-" else remarkFor(row.generalAverage, viewModel, row.student.id, activeClass.id, activeClass.level, 3)
 
                 val tot1 = viewModel.calculateStudentTermTotalScore(row.student.id, activeClass.id, 1)
                 val tot2 = viewModel.calculateStudentTermTotalScore(row.student.id, activeClass.id, 2)
                 val tot3 = viewModel.calculateStudentTermTotalScore(row.student.id, activeClass.id, 3)
                 val grandTotalScore = tot1.first + tot2.first + tot3.first
                 val grandTotalMax = tot1.second + tot2.second + tot3.second
-                val grandTotalStr = if (grandTotalMax > 0) "$grandTotalMax / ${formatCleanNumber(grandTotalScore)}" else "-"
+                val grandTotalStr = if (grandTotalMax > 0) fracTot(grandTotalMax, formatCleanNumber(grandTotalScore)) else "-"
+
+                if (DoubleSlips.enabled) {
+                    val dFr = DoubleSlips.frNames(context, activeClass)
+                    val dRows = listOf(
+                        DoubleSlips.Row("Moyenne du 1er trimestre", listOf(if (1 in row.absentTerms) "<span style=\"white-space:nowrap;font-size:.72em\">A|J &nbsp;-&nbsp; <bdi dir=\"rtl\">غ|م</bdi></span>" else if (1 in row.unjTerms) "<span style=\"white-space:nowrap;font-size:.72em\">A|NJ &nbsp;-&nbsp; <bdi dir=\"rtl\">غ|غ|م</bdi></span>" else "$scaleMax / ${formatCleanNumber(row.avg1 / scaleFactor)}"), "معدل الفصل الأول"),
+                        DoubleSlips.Row("Moyenne du 2e trimestre", listOf(if (2 in row.absentTerms) "<span style=\"white-space:nowrap;font-size:.72em\">A|J &nbsp;-&nbsp; <bdi dir=\"rtl\">غ|م</bdi></span>" else if (2 in row.unjTerms) "<span style=\"white-space:nowrap;font-size:.72em\">A|NJ &nbsp;-&nbsp; <bdi dir=\"rtl\">غ|غ|م</bdi></span>" else "$scaleMax / ${formatCleanNumber(row.avg2 / scaleFactor)}"), "معدل الفصل الثاني"),
+                        DoubleSlips.Row("Moyenne du 3e trimestre", listOf(if (3 in row.absentTerms) "<span style=\"white-space:nowrap;font-size:.72em\">A|J &nbsp;-&nbsp; <bdi dir=\"rtl\">غ|م</bdi></span>" else if (3 in row.unjTerms) "<span style=\"white-space:nowrap;font-size:.72em\">A|NJ &nbsp;-&nbsp; <bdi dir=\"rtl\">غ|غ|م</bdi></span>" else "$scaleMax / ${formatCleanNumber(row.avg3 / scaleFactor)}"), "معدل الفصل الثالث"),
+                        DoubleSlips.Row("Moyenne générale", listOf(if (row.absent) "-" else "$scaleMax / ${formatCleanNumber(generalAverageScaled)}"), "المعدل العام", true),
+                        DoubleSlips.Row("Rang", listOf("${classStudents.size} / ${row.rank}"), "الرتبة", true),
+                        DoubleSlips.Row("Décision", listOf(""), "القرار", false, DoubleSlips.frResult(resultText) to resultText),
+                        DoubleSlips.remarkRow(remarkText)
+                    )
+                    html.append(DoubleSlips.card(
+                        "averages-card", seal, activeClass, dFr,
+                        "امتحان التجاوز", "Composition de passage",
+                        null, null,
+                        "Année scolaire : ${activeClass.academicYear.ifBlank { "2025 - 2026" }} &nbsp; Classe : ${getDisplayClassName(activeClass)}",
+                        "السنة الدراسية: <bdi dir=ltr>${activeClass.academicYear.ifBlank { "2025 - 2026" }}</bdi> &nbsp; القسم: ${getDisplayClassName(activeClass)}",
+                        row.student.name, row.callNumber, row.student.schoolId,
+                        "Les compositions", "الامتحانات", listOf("Moyennes" to "المعدلات"), dRows, teacherStampHtml, principalStampHtml
+                    ,
+                        studentFr = row.student.frenchName))
+                    return@forEachIndexed
+                }
 
                 html.append("""
                 <div class="averages-card">
@@ -2869,7 +3828,7 @@ object HtmlReportHelper {
                             وزارة التربية وإصلاح النظام التعليمي<br>
                             الإدارة الجهوية للتربية: ${activeClass.wilaya.ifBlank { "غوركل" }}<br>
                             مفتشية مقاطعة: ${activeClass.moughataa.ifBlank { "لكصيبه 1" }}<br>
-                            مدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
+                            المدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
                         </div>
                         <div class="header-col center">
                             <div style="display: flex; justify-content: center; align-items: center; height: 38px; margin-bottom: 2px;">
@@ -2877,12 +3836,11 @@ object HtmlReportHelper {
                                     $seal
                                 </div>
                             </div>
-                            <span style="font-size: 11.5px; font-weight: 900; color: #000000; display: block; margin-top: 2px;">كشف المعدلات الإجمالية</span>
-                            <span style="font-size: 9px; font-weight: bold; color: #000000; display: block; margin-top: 1px;">(امتحان التجاوز)</span>
+                            <span style="font-size: 12.5px; font-weight: 900; color: #000000; display: block; margin-top: 2px;">امتحان التجاوز</span>
                         </div>
                         <div class="header-col left">
-                            شرف - إخاء - عدالة<br>
-                            السنة الدراسية: ${activeClass.academicYear.ifBlank { "2025 - 2026" }}<br>
+                            شرف - إخاء - عدل<br>
+                            السنة الدراسية: <bdi dir=ltr>${activeClass.academicYear.ifBlank { "2025 - 2026" }}</bdi><br>
                             القسم: ${getDisplayClassName(activeClass)}
                         </div>
                     </div>
@@ -2891,38 +3849,36 @@ object HtmlReportHelper {
                     <div class="student-info-compact">
                         <div>التلميذ: <span style="font-size: 12px; font-weight: 900; color: #000000;">${row.student.name}</span></div>
                         <div>رقم النداء: <span style="font-size: 11.5px; color: #000000;">${row.callNumber}</span></div>
-                        <div style="padding-left: 12px; margin-left: 8px;">الرقم المدرسي: <span style="font-size: 11.5px; color: #000000; display: inline-block; min-width: 60px; text-align: center; margin-left: 6px; ${if (row.student.schoolId.isBlank()) "border-bottom: 1px dotted #000000;" else ""}">${row.student.schoolId.ifBlank { "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;" }}</span></div>
+                        <div style="padding-left: 12px; margin-left: 8px;">الرقم المدرسي: <span style="font-size: 11.5px; color: #000000; display: inline-block; min-width: 60px; text-align: center; margin-left: 6px; ">${row.student.schoolId.ifBlank { "..............." }}</span></div>
                     </div>
 
                     <!-- Averages Table -->
                     <table class="compact-table">
                         <thead>
                             <tr>
-                                <th style="width: 17%;">معدل الفصل الأول</th>
-                                <th style="width: 17%;">معدل الفصل الثاني</th>
-                                <th style="width: 17%;">معدل الفصل الثالث</th>
-                                <th style="width: 23%; background-color: #ffffff; color: #000000; border-color: #000000;">المعدل العام / $scaleMax</th>
-                                <th style="width: 11%;">الرتبة</th>
-                                <th style="width: 15%;">الملاحظة والقرار</th>
+                                <th style="width: 15%;">معدل الفصل الأول</th>
+                                <th style="width: 15%;">معدل الفصل الثاني</th>
+                                <th style="width: 15%;">معدل الفصل الثالث</th>
+                                <th style="width: 19%; background-color: #cfcfcf; color: #000000; border-color: #000000;">المعدل العام / $scaleMax</th>
+                                <th style="width: 10%; background-color: #cfcfcf;">الرتبة</th>
+                                <th style="width: 12%;">القرار</th>
+                                <th style="width: 14%;">الملاحظات</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
-                                <td style="font-weight: bold;">${formatCleanNumber(row.avg1 / scaleFactor)}</td>
-                                <td style="font-weight: bold;">${formatCleanNumber(row.avg2 / scaleFactor)}</td>
-                                <td style="font-weight: bold;">${formatCleanNumber(row.avg3 / scaleFactor)}</td>
-                                <td class="highlight-col">${formatCleanNumber(generalAverageScaled)}</td>
-                                <td style="font-weight: bold; color: #000000; direction: ltr;">${classStudents.size} / ${row.rank}</td>
-                                <td style="font-weight: 900; font-size: 10.5px; padding: 4px 2px;">
-                                    <div style="font-weight: 900; line-height: 1.2;">
-                                        <span style="color: #000000; display: block; font-size: 11px;">$resultText</span>
-                                        <span style="color: #000000; font-size: 9px; font-weight: 600; display: block; margin-top: 1px;">$remarkText</span>
-                                    </div>
-                                </td>
+                                <td style="font-weight: bold;">${if (1 in row.absentTerms) "غ|م" else if (1 in row.unjTerms) "غ|غ|م" else formatCleanNumber(row.avg1 / scaleFactor)}</td>
+                                <td style="font-weight: bold;">${if (2 in row.absentTerms) "غ|م" else if (2 in row.unjTerms) "غ|غ|م" else formatCleanNumber(row.avg2 / scaleFactor)}</td>
+                                <td style="font-weight: bold;">${if (3 in row.absentTerms) "غ|م" else if (3 in row.unjTerms) "غ|غ|م" else formatCleanNumber(row.avg3 / scaleFactor)}</td>
+                                <td class="highlight-col" style="background-color: #d9d9d9 !important;">${if (row.absent) "-" else formatCleanNumber(generalAverageScaled)}</td>
+                                <td style="font-weight: 900; color: #000000; direction: ltr; background-color: #d9d9d9;">${classStudents.size} / ${row.rank}</td>
+                                <td style="font-weight: 900; font-size: 10.5px; padding: 4px 2px; color: #000000;">$resultText</td>
+                                <td style="font-weight: 700; font-size: 10px; padding: 4px 2px; color: #000000;">$remarkText</td>
                             </tr>
                         </tbody>
                     </table>
 
+                    ${absLegendAr(row.absentTerms.isNotEmpty(), row.unjTerms.isNotEmpty())}
                     <!-- Signatures -->
                     <div class="signatures-block">
                         <div class="signature-item">
@@ -2975,7 +3931,7 @@ object HtmlReportHelper {
         val classStudents = students.filter { it.classId == activeClass.id }
         val alphabeticalStudents = classStudents.sortedBy { it.id }
         var classStudentsSorted = classStudents.sortedWith(
-            compareBy<Student> { viewModel.calculateStudentGeneralRank(it.id, activeClass.id) }
+            compareBy<Student> { viewModel.calculateStudentGeneralRank(it.id, activeClass.id).let { r -> if (r <= 0) Int.MAX_VALUE else r } }
                 .thenBy { it.name }
         )
         if (targetStudentId != null) {
@@ -3075,7 +4031,7 @@ object HtmlReportHelper {
                 width: calc(50% - 6mm);
                 height: 195mm;
                 max-height: 195mm;
-                border: 2px solid #000000;
+                border: 3px solid #000000;
                 border-radius: 10px;
                 padding: 8px 12px;
                 display: flex;
@@ -3090,13 +4046,13 @@ object HtmlReportHelper {
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
-                border-bottom: 2px solid #000000;
+                border-bottom: 3px solid #000000;
                 padding-bottom: 4px;
                 margin-bottom: 2px;
             }
             .header-col {
                 flex: 1;
-                font-size: 8px;
+                font-size: 10px;
                 line-height: 1.35;
             }
             .header-col.right {
@@ -3106,7 +4062,7 @@ object HtmlReportHelper {
             }
             .header-col.center {
                 text-align: center;
-                flex: 1.3;
+                flex: 0.8;
                 display: flex;
                 flex-direction: column;
                 align-items: center;
@@ -3123,7 +4079,7 @@ object HtmlReportHelper {
                 align-items: center;
                 font-weight: bold;
                 font-size: 11px;
-                border: 1.5px solid #000000;
+                border: 2.5px solid #000000;
                 border-radius: 6px;
                 background-color: #ffffff;
                 padding: 5px 10px;
@@ -3135,21 +4091,21 @@ object HtmlReportHelper {
                 border-collapse: collapse;
                 text-align: center;
                 font-size: 10.5px;
-                border: 2px solid #000000;
+                border: 3px solid #000000;
                 margin-bottom: 4px;
-                border-radius: 4px;
-                overflow: hidden;
+                border-radius: 0;
+                overflow: visible;
             }
             .compact-table th {
-                background-color: #ffffff;
+                background-color: #e3e3e3;
                 color: #000000;
-                border: 1.5px solid #000000;
+                border: 2.5px solid #000000;
                 padding: 5px 4px;
-                font-weight: bold;
+                font-weight: 900;
                 font-size: 10px;
             }
             .compact-table td {
-                border: 1px solid #000000;
+                border: 2px solid #000000;
                 padding: 5px 4px;
                 font-size: 10.5px;
                 color: #000000;
@@ -3177,7 +4133,7 @@ object HtmlReportHelper {
                 font-size: 10.5px;
                 font-weight: bold;
                 padding: 4px 15px 0 15px;
-                margin-top: -26px; /* رفع التوقيعات ليظهر الطابع كاملاً */
+                margin-top: auto;
                 color: #000000;
             }
             .signature-item {
@@ -3200,7 +4156,7 @@ object HtmlReportHelper {
                 border-bottom: 1px dotted #000000;
             }
             .signature-stamp-slot {
-                height: 50px;
+                min-height: 50px;
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -3249,7 +4205,7 @@ object HtmlReportHelper {
                 height: 275mm !important;
                 max-height: 275mm !important;
                 box-sizing: border-box !important;
-                border: 2px solid #000000 !important;
+                border: 3px solid #000000 !important;
                 border-radius: 12px !important;
                 padding: 10px 14px 10px 14px !important;
                 display: flex !important;
@@ -3264,7 +4220,7 @@ object HtmlReportHelper {
                 flex-shrink: 0 !important;
                 padding-bottom: 5px !important;
                 margin-bottom: 6px !important;
-                border-bottom: 2px solid #000000 !important;
+                border-bottom: 3px solid #000000 !important;
             }
             .card-header img, .header-col img, .center img {
                 width: 66px !important;
@@ -3301,7 +4257,7 @@ object HtmlReportHelper {
                 font-weight: 900 !important;
                 padding: 6px 6px !important;
                 height: auto !important;
-                background-color: #ffffff !important;
+                background-color: #e3e3e3 !important;
                 border: 1.5px solid #000000 !important;
                 color: #000000 !important;
             }
@@ -3349,7 +4305,7 @@ object HtmlReportHelper {
                 border-bottom: 1.5px dashed #000000 !important;
             }
             .signature-stamp-slot {
-                height: 56px !important;
+                min-height: 56px !important;
                 display: flex !important;
                 align-items: center !important;
                 justify-content: center !important;
@@ -3362,7 +4318,7 @@ object HtmlReportHelper {
             }
             </style>
         """ else ""
-        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>كشف النقاط السنوي</title>$styles$portraitSingleStyles${thirdCss(!onePerPortraitPage && perPage == 3, 1)}${PrintDesign.cardCss()}</head><body>")
+        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>كشف النقاط السنوي</title>$styles$portraitSingleStyles${thirdCss(!onePerPortraitPage && perPage == 3, 1)}${PrintDesign.cardCss()}${if (DoubleSlips.enabled) DoubleSlips.css() else ""}</head><body>")
 
         val teacherStampHtml = getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = if (onePerPortraitPage) 64 else 46)
         val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = if (onePerPortraitPage) 64 else 46)
@@ -3385,7 +4341,17 @@ object HtmlReportHelper {
                 val avg2 = avg2Map[student.id] ?: 0.0
                 val avg3 = avg3Map[student.id] ?: 0.0
                 
-                val generalAverage = if (isWeighted) {
+                val absTerms = (1..3).filter { viewModel.isTermFullyAbsent(student.id, activeClass.id, it) }.toSet()
+                val yearAbsent = absTerms.size == 3
+                val totMaxOf = { t: Int -> maxExcludingJustified(viewModel, student.id, sortedSubjects, t) }
+                val generalAverage = if (yearAbsent) {
+                    0.0
+                } else if (absTerms.isNotEmpty()) {
+                    val avgsM = mapOf(1 to avg1, 2 to avg2, 3 to avg3)
+                    val counted = (1..3).filter { it !in absTerms }
+                    if (isWeighted) counted.sumOf { avgsM.getValue(it) * it } / counted.sumOf { it.toDouble() }
+                    else counted.sumOf { avgsM.getValue(it) } / counted.size
+                } else if (isWeighted) {
                     (avg1 * 1.0 + avg2 * 2.0 + avg3 * 3.0) / 6.0
                 } else {
                     (avg1 + avg2 + avg3) / 3.0
@@ -3393,12 +4359,54 @@ object HtmlReportHelper {
                 val generalAverageScaled = generalAverage / scaleFactor
                 val generalRank = generalRankMap[student.id] ?: 0
                 
-                val failBoundValue = viewModel.getFailBoundForClass(activeClass.id, activeClass.level)
-                val isPass = generalAverageScaled >= failBoundValue
-                val resultText = if (isPass) "ناجح" else {
-                    if (activeClass.level == 1) "متجاوز" else "راسب"
+                val failBoundValue = viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level)
+                val isPass = generalAverageScaled >= failBoundValue && !viewModel.passBlocked(student.id, activeClass.id, 3)
+                val resultText = if (yearAbsent) viewModel.getDecisionFailWord(activeClass.id, activeClass.level, 3) else viewModel.decisionText(activeClass.id, activeClass.level, 3, isPass)
+                val remarkText = if (yearAbsent) "-" else remarkFor(generalAverage, viewModel, student.id, activeClass.id, activeClass.level, 3)
+
+                if (DoubleSlips.enabled) {
+                    val dFr = DoubleSlips.frNames(context, activeClass)
+                    val dRows = ArrayList<DoubleSlips.Row>()
+                    val mxOf = { sub: Subject -> sub.maxPoints.toDouble() }
+                    val cellOf = { sub: Subject, t: Int ->
+                        val tg = absTag(viewModel, student.id, sub.id, t, true)
+                        if (tg != null) tg else {
+                            val sc = gradesMap[Triple(student.id, sub.id, t)]?.score
+                            val m = formatCleanNumber(mxOf(sub))
+                            if (sc == null) "$m/-" else "$m/${formatCleanNumber(sc)}"
+                        }
+                    }
+                    sortedSubjects.forEach { sub ->
+                        dRows.add(DoubleSlips.Row(DoubleSlips.frSubject(sub.name), listOf(cellOf(sub, 1), cellOf(sub, 2), cellOf(sub, 3)), arabicSubjectName(sub.name)))
+                    }
+                    fun totOf(t: Int, av: Double): String {
+                        if (t in absTerms) return "-"
+                        val totMax = totMaxOf(t)
+                        var tot = sortedSubjects.sumOf { sub ->
+                            val sc = gradesMap[Triple(student.id, sub.id, t)]?.score ?: 0.0
+                            sc
+                        }
+                        if (tot == 0.0 && av > 0.0) tot = (av / 20.0) * totMax
+                        return fracTot(totMax, formatCleanNumber(tot))
+                    }
+                    dRows.add(DoubleSlips.Row("Total des points", listOf(totOf(1, avg1), totOf(2, avg2), totOf(3, avg3)), "مجموع النقاط", true))
+                    dRows.add(DoubleSlips.Row("Moyenne du trimestre", listOf(if (1 in absTerms) "-" else "$scaleMax/${formatCleanNumber(avg1 / scaleFactor)}", if (2 in absTerms) "-" else "$scaleMax/${formatCleanNumber(avg2 / scaleFactor)}", if (3 in absTerms) "-" else "$scaleMax/${formatCleanNumber(avg3 / scaleFactor)}"), "معدل الفصل", true))
+                    dRows.add(DoubleSlips.Row("Moyenne générale", listOf(if (yearAbsent) "-" else "$scaleMax / ${formatCleanNumber(generalAverageScaled)}"), "المعدل العام السنوي", true))
+                    dRows.add(DoubleSlips.Row("Rang", listOf(if (generalRank > 0) "${classStudents.size} / $generalRank" else "-"), "الرتبة العامة", true))
+                    dRows.add(DoubleSlips.Row("Décision", listOf(""), "القرار", false, DoubleSlips.frResult(resultText) to resultText))
+                        dRows.add(DoubleSlips.remarkRow(remarkText))
+                    html.append(DoubleSlips.card(
+                        "three-term-card", seal, activeClass, dFr,
+                        "كشف امتحان الفصل الثالث", "Relevé de notes — 3e trimestre",
+                        "(امتحان التجاوز)", "Composition de passage",
+                        "Année scolaire : ${activeClass.academicYear.ifBlank { "2025 - 2026" }} &nbsp; Classe : ${getDisplayClassName(activeClass)}",
+                        "السنة الدراسية: <bdi dir=ltr>${activeClass.academicYear.ifBlank { "2025 - 2026" }}</bdi> &nbsp; القسم: ${getDisplayClassName(activeClass)}",
+                        student.name, callNumber, student.schoolId,
+                        "Matières", "المواد", listOf("Trimestre 1" to "الفصل 1", "Trimestre 2" to "الفصل 2", "Trimestre 3" to "الفصل 3"), dRows, teacherStampHtml, principalStampHtml, onePerPortraitPage
+                    ,
+                        studentFr = student.frenchName))
+                    return@forEachIndexed
                 }
-                val remarkText = getRemarkString(generalAverage, viewModel, activeClass.id, activeClass.level)
 
                 val sealHeight = if (onePerPortraitPage) "66px" else "38px"
                 val sealScale = if (onePerPortraitPage) "0.9" else "0.6"
@@ -3423,7 +4431,7 @@ object HtmlReportHelper {
                             وزارة التربية وإصلاح النظام التعليمي<br>
                             الإدارة الجهوية للتربية: ${activeClass.wilaya.ifBlank { "غوركل" }}<br>
                             مفتشية مقاطعة: ${activeClass.moughataa.ifBlank { "لكصيبه 1" }}<br>
-                            مدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
+                            المدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}
                         </div>
                         <div class="header-col center">
                             <div style="display: flex; justify-content: center; align-items: center; height: $sealHeight; margin-bottom: 2px;">
@@ -3431,12 +4439,12 @@ object HtmlReportHelper {
                                     $seal
                                 </div>
                             </div>
-                            <span style="font-size: $titleFontSize; font-weight: 900; color: #000000; display: block; margin-top: 2px;">كشف النقاط السنوي</span>
+                            <span style="font-size: $titleFontSize; font-weight: 900; color: #000000; display: block; margin-top: 2px;">كشف امتحان الفصل الثالث</span>
                             <span style="font-size: $subtitleFontSize; font-weight: bold; color: #000000; display: block; margin-top: 1px;">(امتحان التجاوز)</span>
                         </div>
                         <div class="header-col left">
-                            شرف - إخاء - عدالة<br>
-                            السنة الدراسية: ${activeClass.academicYear.ifBlank { "2025 - 2026" }}<br>
+                            شرف - إخاء - عدل<br>
+                            السنة الدراسية: <bdi dir=ltr>${activeClass.academicYear.ifBlank { "2025 - 2026" }}</bdi><br>
                             القسم: ${getDisplayClassName(activeClass)}
                         </div>
                     </div>
@@ -3445,7 +4453,7 @@ object HtmlReportHelper {
                     <div class="student-info-compact">
                         <div>التلميذ: <span style="font-size: $studentNameSize; font-weight: 900; color: #000000;">${student.name}</span></div>
                         <div>رقم النداء: <span style="font-size: $studentMetaSize; font-weight: bold; color: #000000;">$callNumber</span></div>
-                        <div>الرقم المدرسي: <span style="font-size: $studentMetaSize; font-weight: bold; color: #000000; display: inline-block; min-width: 60px; text-align: center; margin-left: 6px;">${student.schoolId.ifBlank { "-----------------" }}</span></div>
+                        <div>الرقم المدرسي: <span style="font-size: $studentMetaSize; font-weight: bold; color: #000000; display: inline-block; min-width: 60px; text-align: center; margin-left: 6px;">${student.schoolId.ifBlank { "..............." }}</span></div>
                     </div>
 
                     <!-- Subject Grades Table -->
@@ -3466,29 +4474,23 @@ object HtmlReportHelper {
                     val grade2 = gradesMap[Triple(student.id, sub.id, 2)]?.score
                     val grade3 = gradesMap[Triple(student.id, sub.id, 3)]?.score
 
-                    val maxPointsToShow = if (isOutOfTen) 10.0 else sub.maxPoints.toDouble()
-                    val score1 = if (grade1 != null) {
-                        if (isOutOfTen) (grade1 / sub.maxPoints.toDouble()) * 10.0 else grade1
-                    } else null
-                    val score2 = if (grade2 != null) {
-                        if (isOutOfTen) (grade2 / sub.maxPoints.toDouble()) * 10.0 else grade2
-                    } else null
-                    val score3 = if (grade3 != null) {
-                        if (isOutOfTen) (grade3 / sub.maxPoints.toDouble()) * 10.0 else grade3
-                    } else null
+                    val maxPointsToShow = sub.maxPoints.toDouble()
+                    val score1 = grade1
+                    val score2 = grade2
+                    val score3 = grade3
 
-                    val maxPointsStr = if (isOutOfTen) "10" else "${sub.maxPoints}"
+                    val maxPointsStr = "${sub.maxPoints}"
 
-                    val str1 = if (score1 != null) "$maxPointsStr/${formatCleanNumber(score1)}" else "-"
-                    val str2 = if (score2 != null) "$maxPointsStr/${formatCleanNumber(score2)}" else "-"
-                    val str3 = if (score3 != null) "$maxPointsStr/${formatCleanNumber(score3)}" else "-"
+                    val str1 = absTag(viewModel, student.id, sub.id, 1) ?: if (score1 != null) "$maxPointsStr/${formatCleanNumber(score1)}" else "-"
+                    val str2 = absTag(viewModel, student.id, sub.id, 2) ?: if (score2 != null) "$maxPointsStr/${formatCleanNumber(score2)}" else "-"
+                    val str3 = absTag(viewModel, student.id, sub.id, 3) ?: if (score3 != null) "$maxPointsStr/${formatCleanNumber(score3)}" else "-"
 
                     html.append("""
                             <tr>
-                                <td style="text-align: right; padding-right: 8px; font-weight: 900; color: #000000; font-size: $tdFontSize;">${sub.name}</td>
-                                <td style="font-weight: bold; direction: ltr; font-size: $tdFontSize;">$str1</td>
-                                <td style="font-weight: bold; direction: ltr; font-size: $tdFontSize;">$str2</td>
-                                <td style="font-weight: bold; direction: ltr; font-size: $tdFontSize;">$str3</td>
+                                <td style="text-align: right; padding-right: 8px; font-weight: 900; color: #000000; font-size: $tdFontSize;">${arabicSubjectName(sub.name)}</td>
+                                <td style="font-weight: 500; direction: ltr; font-size: $tdFontSize;">$str1</td>
+                                <td style="font-weight: 500; direction: ltr; font-size: $tdFontSize;">$str2</td>
+                                <td style="font-weight: 500; direction: ltr; font-size: $tdFontSize;">$str3</td>
                             </tr>
                     """)
                 }
@@ -3497,75 +4499,66 @@ object HtmlReportHelper {
                 val avg2Scaled = avg2 / scaleFactor
                 val avg3Scaled = avg3 / scaleFactor
 
-                val totalMaxToShow = if (isOutOfTen) sortedSubjects.size * 10 else sortedSubjects.sumOf { it.maxPoints }
+                val totalMaxToShow = sortedSubjects.sumOf { it.maxPoints }
+                val tm1 = totMaxOf(1)
+                val tm2 = totMaxOf(2)
+                val tm3 = totMaxOf(3)
 
-                var totalScore1 = if (isOutOfTen) {
-                    sortedSubjects.sumOf { sub ->
-                        gradesMap[Triple(student.id, sub.id, 1)]?.score?.let { s -> (s / sub.maxPoints.toDouble()) * 10.0 } ?: 0.0
-                    }
-                } else {
-                    sortedSubjects.sumOf { sub ->
-                        gradesMap[Triple(student.id, sub.id, 1)]?.score ?: 0.0
-                    }
+                var totalScore1 = sortedSubjects.sumOf { sub ->
+                    gradesMap[Triple(student.id, sub.id, 1)]?.score ?: 0.0
                 }
                 if (totalScore1 == 0.0 && avg1 > 0.0) {
-                    totalScore1 = (avg1 / 20.0) * totalMaxToShow
+                    totalScore1 = (avg1 / 20.0) * tm1
                 }
 
-                var totalScore2 = if (isOutOfTen) {
-                    sortedSubjects.sumOf { sub ->
-                        gradesMap[Triple(student.id, sub.id, 2)]?.score?.let { s -> (s / sub.maxPoints.toDouble()) * 10.0 } ?: 0.0
-                    }
-                } else {
-                    sortedSubjects.sumOf { sub ->
-                        gradesMap[Triple(student.id, sub.id, 2)]?.score ?: 0.0
-                    }
+                var totalScore2 = sortedSubjects.sumOf { sub ->
+                    gradesMap[Triple(student.id, sub.id, 2)]?.score ?: 0.0
                 }
                 if (totalScore2 == 0.0 && avg2 > 0.0) {
-                    totalScore2 = (avg2 / 20.0) * totalMaxToShow
+                    totalScore2 = (avg2 / 20.0) * tm2
                 }
 
-                var totalScore3 = if (isOutOfTen) {
-                    sortedSubjects.sumOf { sub ->
-                        gradesMap[Triple(student.id, sub.id, 3)]?.score?.let { s -> (s / sub.maxPoints.toDouble()) * 10.0 } ?: 0.0
-                    }
-                } else {
-                    sortedSubjects.sumOf { sub ->
-                        gradesMap[Triple(student.id, sub.id, 3)]?.score ?: 0.0
-                    }
+                var totalScore3 = sortedSubjects.sumOf { sub ->
+                    gradesMap[Triple(student.id, sub.id, 3)]?.score ?: 0.0
                 }
                 if (totalScore3 == 0.0 && avg3 > 0.0) {
-                    totalScore3 = (avg3 / 20.0) * totalMaxToShow
+                    totalScore3 = (avg3 / 20.0) * tm3
                 }
 
                 // Total Points Row & Averages Row (bottom of table)
                 html.append("""
                             <tr style="background-color: #ffffff; font-weight: 900; border-top: 2px solid #000000;">
-                                <td style="text-align: right; padding: 7px 8px; font-size: $totalsRowFontSize; color: #000000; font-weight: 900;">مجموع النقاط ($totalMaxToShow)</td>
-                                <td style="padding: 7px 8px; font-size: $totalsRowFontSize; color: #000000; direction: ltr; font-weight: 900;">$totalMaxToShow / ${formatCleanNumber(totalScore1)}</td>
-                                <td style="padding: 7px 8px; font-size: $totalsRowFontSize; color: #000000; direction: ltr; font-weight: 900;">$totalMaxToShow / ${formatCleanNumber(totalScore2)}</td>
-                                <td style="padding: 7px 8px; font-size: $totalsRowFontSize; color: #000000; direction: ltr; font-weight: 900;">$totalMaxToShow / ${formatCleanNumber(totalScore3)}</td>
+                                <td style="text-align: right; padding: 7px 8px; font-size: $totalsRowFontSize; color: #000000; font-weight: 900; background-color: #d4d4d4;">مجموع النقاط ($totalMaxToShow)</td>
+                                <td style="padding: 7px 8px; font-size: $tdFontSize; color: #000000; direction: ltr; font-weight: 500;">${if (1 in absTerms) "-" else fracTot(tm1, formatCleanNumber(totalScore1))}</td>
+                                <td style="padding: 7px 8px; font-size: $tdFontSize; color: #000000; direction: ltr; font-weight: 500;">${if (2 in absTerms) "-" else fracTot(tm2, formatCleanNumber(totalScore2))}</td>
+                                <td style="padding: 7px 8px; font-size: $tdFontSize; color: #000000; direction: ltr; font-weight: 500;">${if (3 in absTerms) "-" else fracTot(tm3, formatCleanNumber(totalScore3))}</td>
                             </tr>
                             <tr style="background-color: #ffffff; font-weight: 900; border-top: 1px solid #000000; border-bottom: 2px solid #000000;">
-                                <td style="text-align: right; padding: 7px 8px; font-size: $totalsRowFontSize; color: #000000; font-weight: 900;">معدل الفصل</td>
-                                <td style="padding: 7px 8px; font-size: $totalsRowFontSize; color: #000000; direction: ltr; font-weight: 900;">$scaleMax/${formatCleanNumber(avg1Scaled)}</td>
-                                <td style="padding: 7px 8px; font-size: $totalsRowFontSize; color: #000000; direction: ltr; font-weight: 900;">$scaleMax/${formatCleanNumber(avg2Scaled)}</td>
-                                <td style="padding: 7px 8px; font-size: $totalsRowFontSize; color: #000000; direction: ltr; font-weight: 900;">$scaleMax/${formatCleanNumber(avg3Scaled)}</td>
+                                <td style="text-align: right; padding: 7px 8px; font-size: $totalsRowFontSize; color: #000000; font-weight: 900; background-color: #d4d4d4;">معدل الفصل</td>
+                                <td style="padding: 7px 8px; font-size: $tdFontSize; color: #000000; direction: ltr; font-weight: 500;">${if (1 in absTerms) "-" else "$scaleMax/${formatCleanNumber(avg1Scaled)}"}</td>
+                                <td style="padding: 7px 8px; font-size: $tdFontSize; color: #000000; direction: ltr; font-weight: 500;">${if (2 in absTerms) "-" else "$scaleMax/${formatCleanNumber(avg2Scaled)}"}</td>
+                                <td style="padding: 7px 8px; font-size: $tdFontSize; color: #000000; direction: ltr; font-weight: 500;">${if (3 in absTerms) "-" else "$scaleMax/${formatCleanNumber(avg3Scaled)}"}</td>
+                            </tr>
+                            <tr style="font-weight: 900;">
+                                <td style="text-align: right; padding: 7px 8px; font-size: $totalsRowFontSize; color: #000000; font-weight: 900; background-color: #d4d4d4;">المعدل العام السنوي</td>
+                                <td colspan="3" style="padding: 7px 8px; font-size: $tdFontSize; color: #000000; direction: ltr; font-weight: 500;">${if (yearAbsent) "-" else "$scaleMax / ${formatCleanNumber(generalAverageScaled)}"}</td>
+                            </tr>
+                            <tr style="font-weight: 900;">
+                                <td style="text-align: right; padding: 7px 8px; font-size: $totalsRowFontSize; color: #000000; font-weight: 900; background-color: #d4d4d4;">الرتبة العامة</td>
+                                <td colspan="3" style="padding: 7px 8px; font-size: $tdFontSize; color: #000000; direction: ltr; font-weight: 500;">${if (generalRank > 0) "${classStudents.size} / $generalRank" else "-"}</td>
+                            </tr>
+                            <tr style="font-weight: 900;">
+                                <td style="text-align: right; padding: 7px 8px; font-size: $totalsRowFontSize; color: #000000; font-weight: 900; background-color: #d4d4d4;">القرار</td>
+                                <td colspan="3" style="padding: 7px 8px; color: #000000; font-weight: 500;"><span style="font-size: $tdFontSize;">$resultText</span></td>
+                            </tr>
+                            <tr style="font-weight: 900;">
+                                <td style="text-align: right; padding: 7px 8px; font-size: $totalsRowFontSize; color: #000000; font-weight: 900; background-color: #d4d4d4;">الملاحظات</td>
+                                <td colspan="3" style="padding: 7px 8px; color: #000000; font-weight: 500;"><span style="font-size: $tdFontSize;">$remarkText</span></td>
                             </tr>
                         </tbody>
                     </table>
 
-                    <!-- Annual Summary Block -->
-                    <div class="totals-summary">
-                        <div>المعدل العام السنوي: <span style="font-size: $summaryAvgSize; font-weight: 900; color: #000000; direction: ltr; display: inline-block; margin-right: 4px;">$scaleMax / ${formatCleanNumber(generalAverageScaled)}</span></div>
-                        <div>الرتبة العامة: <span style="font-size: $summaryRankSize; font-weight: 900; color: #000000; direction: ltr; display: inline-block; margin-right: 4px;">${classStudents.size} / $generalRank</span></div>
-                        <div style="display: flex; align-items: center; gap: 4px;">
-                            <span>القرار والملاحظة:</span>
-                            <span style="font-weight: 900; color: #000000; font-size: $summaryDecisionSize; margin-right: 4px;">$resultText</span>
-                            <span style="color: #000000; font-size: $summaryRemarkSize; font-weight: bold; margin-right: 2px;">($remarkText)</span>
-                        </div>
-                    </div>
-
+                    ${absLegendAr(absTerms.isNotEmpty() || (1..3).any { t -> sortedSubjects.any { sub -> absTag(viewModel, student.id, sub.id, t) == "غ|م" } }, (1..3).any { t -> sortedSubjects.any { sub -> absTag(viewModel, student.id, sub.id, t) == "غ|غ|م" } })}
                     <!-- Signatures -->
                     <div class="signatures-block">
                         <div class="signature-item">
@@ -3614,7 +4607,8 @@ object HtmlReportHelper {
         context: Context,
         activeClass: ClassSection,
         students: List<Student>,
-        viewModel: TeacherViewModel
+        viewModel: TeacherViewModel,
+        bilingual: Boolean = false
     ): String {
         val classStudents = students.filter { it.classId == activeClass.id }
         val isOutOfTen = viewModel.isOutOfTen.value
@@ -3624,17 +4618,14 @@ object HtmlReportHelper {
 
         data class Row(val student: Student, val annual: Double)
         val rows = classStudents.map { st ->
-            val a1 = viewModel.calculateStudentTermAverage(st.id, activeClass.id, 1)
-            val a2 = viewModel.calculateStudentTermAverage(st.id, activeClass.id, 2)
-            val a3 = viewModel.calculateStudentTermAverage(st.id, activeClass.id, 3)
-            val annual = if (isWeighted) (a1 * 1.0 + a2 * 2.0 + a3 * 3.0) / 6.0 else (a1 + a2 + a3) / 3.0
-            Row(st, annual)
-        }.filter { it.annual > 0.0 }.sortedByDescending { it.annual }
+            // نفس المعدل العام المعتمد في الكشوف (يراعي الفصول الغائب عنها كليًا)
+            Row(st, viewModel.calculateStudentGeneralAverage(st.id, activeClass.id))
+        }.filter { it.annual > 0.0 && !viewModel.passBlocked(it.student.id, activeClass.id, 3) }.sortedByDescending { it.annual }
         if (rows.isEmpty()) return ""
 
         // الرتبة مع مراعاة التعادل (المتعادلان يأخذان الرتبة نفسها)
         val ranks = IntArray(rows.size)
-        rows.forEachIndexed { i, r -> ranks[i] = if (i > 0 && r.annual == rows[i - 1].annual) ranks[i - 1] else i + 1 }
+        rows.forEachIndexed { i, r -> ranks[i] = if (i > 0 && Math.abs(r.annual - rows[i - 1].annual) < 1e-9) ranks[i - 1] else i + 1 }
         val top = rows.indices.take(3)
 
         val design = PrintDesign.cert.coerceIn(1, PrintDesign.certNames.size)
@@ -3645,38 +4636,68 @@ object HtmlReportHelper {
         val rankWordM = listOf("الأول", "الثاني", "الثالث")
         val rankWordF = listOf("الأولى", "الثانية", "الثالثة")
 
+        val frN = DoubleSlips.frNames(context, activeClass)
+        val frRank = listOf("1re", "2e", "3e")
         val html = StringBuilder()
-        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>شهادات التفوق والتكريم</title>")
+        html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>شهادات التفوق والتكريم</title>${if (bilingual) "<style>/*bi-fr-css*/</style>" else ""}")
         html.append(getCommonStyles(isLandscape = true))
         html.append(PrintDesign.certificateCss(design))
         html.append("</head><body>")
         top.forEach { i ->
             val r = rows[i]
-            val female = r.student.gender.contains("أنث") || r.student.gender.contains("بنت")
+            val female = com.example.ui.utils.isGirlGender(r.student.gender)
             val who = if (female) "التلميذة" else "التلميذ"
             val rk = ranks[i].coerceIn(1, 3)
             val rankWord = if (female) rankWordF[rk - 1] else rankWordM[rk - 1]
             val pron = if (female) "ها" else "ه"
             val avg = formatCleanNumber(r.annual / scaleFactor)
             html.append("<div class=\"cert\">")
-            html.append("<div class=\"top\"><div class=\"r\">الجمهورية الإسلامية الموريتانية<br>وزارة التربية وإصلاح النظام التعليمي<br>الإدارة الجهوية للتربية: ${esc(activeClass.wilaya.ifBlank { "غوركل" })}<br>مفتشية مقاطعة: ${esc(activeClass.moughataa.ifBlank { "لكصيبه 1" })}<br>مدرسة: ${esc(activeClass.schoolName.ifBlank { "الطلحايه 1" })}</div>")
+            html.append("<div class=\"top\"><div class=\"r\">الجمهورية الإسلامية الموريتانية<br>وزارة التربية وإصلاح النظام التعليمي<br>الإدارة الجهوية للتربية: ${esc(activeClass.wilaya.ifBlank { "غوركل" })}<br>مفتشية مقاطعة: ${esc(activeClass.moughataa.ifBlank { "لكصيبه 1" })}<br>المدرسة: ${esc(activeClass.schoolName.ifBlank { "الطلحايه 1" })}</div>")
             html.append("<div class=\"c\">$seal</div>")
-            html.append("<div class=\"l\">شرف - إخاء - عدالة<br>السنة الدراسية: ${esc(activeClass.academicYear.ifBlank { "2025 - 2026" })}<br>القسم: ${esc(getDisplayClassName(activeClass))}</div></div>")
-            html.append("<h1>شهادة تفوق وتكريم</h1><div class=\"sub\">Certificat d'excellence et d'honneur</div>")
+            if (bilingual) {
+                html.append("<div class=\"l\" style=\"direction:ltr;text-align:left;font-size:10px\">République Islamique de Mauritanie<br>Honneur - Fraternité - Justice<br>Ministère de l'Éducation nationale et de la RSE<br>DREN : ${esc(frN.dren)}<br>IDEN : ${esc(frN.iden)}<br>École : ${esc(frN.school)}</div></div>")
+            } else {
+                html.append("<div class=\"l\">شرف - إخاء - عدل<br>السنة الدراسية: <bdi dir=ltr>${esc(activeClass.academicYear.ifBlank { "2025 - 2026" })}</bdi><br>القسم: ${esc(getDisplayClassName(activeClass))}</div></div>")
+            }
+            html.append("<div class=\"mid\"><h1>شهادة تفوق وتكريم</h1><div class=\"sub\">Certificat d'excellence et d'honneur</div>")
             html.append("<div class=\"give\">تمنح إدارة المدرسة هذه الشهادة إلى $who:</div>")
-            html.append("<div class=\"nm\">${esc(r.student.name)}</div>")
-            html.append("<div class=\"txt\">تقديراً لتفوّق$pron وجدّ$pron واجتهاد$pron، وحصول$pron على <span class=\"rk\">المرتبة $rankWord</span> في القسم ${esc(getDisplayClassName(activeClass))} بمعدل سنوي قدره <span class=\"rk\">$avg / $scaleMax</span> في السنة الدراسية ${esc(activeClass.academicYear.ifBlank { "2025 - 2026" })}.<br>متمنّين ل$pron دوام التوفيق والنجاح.</div>")
-            html.append("<div class=\"sigs\"><div>المعلم<br>$teacherStamp</div><div>مدير المدرسة<br>$principalStamp</div></div>")
+            html.append("<div class=\"nm\">${esc(r.student.name)}${if (bilingual && r.student.frenchName.isNotBlank()) "<small>${esc(r.student.frenchName)}</small>" else ""}</div>")
+            html.append("<div class=\"txt\">تقديراً لتفوّق$pron وجدّ$pron واجتهاد$pron، وحصول$pron على <span class=\"rk\">المرتبة $rankWord</span> في القسم ${esc(getDisplayClassName(activeClass))} بمعدل سنوي قدره <span class=\"rk\">$avg / $scaleMax</span> في السنة الدراسية <bdi dir=ltr>${esc(activeClass.academicYear.ifBlank { "2025 - 2026" })}</bdi>.<br>متمنّين ل$pron دوام التوفيق والنجاح.</div>")
+            if (bilingual) {
+                val yr = esc(activeClass.academicYear.ifBlank { "2025 - 2026" })
+                val frWho = "à l'élève"
+                val frPoss = if (female) "sa" else "son"
+                html.append("<div class=\"orn\">✦</div>")
+                html.append("<div class=\"txt frt\">La direction de l'école décerne ce certificat $frWho, en reconnaissance de $frPoss excellence, de $frPoss assiduité et de ses efforts, pour avoir obtenu la <b>${frRank[rk - 1]} place</b> de la classe ${esc(getDisplayClassName(activeClass))} avec une moyenne annuelle de <b>$avg / $scaleMax</b> pour l'année scolaire $yr. Nous lui souhaitons plein succès.</div>")
+                html.append("</div>")
+                html.append("<div class=\"sigs\"><div>المعلم<br><span style=\"font-weight:normal;font-size:11px\">L'enseignant</span><br>$teacherStamp</div><div>مدير المدرسة<br><span style=\"font-weight:normal;font-size:11px\">Le directeur de l'école</span><br>$principalStamp</div></div>")
+            } else {
+                html.append("</div>")
+                html.append("<div class=\"sigs\"><div>المعلم<br>$teacherStamp</div><div>مدير المدرسة<br>$principalStamp</div></div>")
+            }
             html.append("</div>")
         }
         html.append("</body></html>")
         return html.toString()
     }
 
+    /**
+     * يجعل كل كتابة الكشوف واللوائح والدفاتر سوداء 100% (للطابعات ذات الأبيض والأسود)،
+     * مع تثخين خفيف للحرف دون تغيير قياسه فلا يتحرك أي سطر. الأختام والأغلفة لا تتأثر.
+     */
+    private fun inkBlack(html: String): String {
+        val scope = listOf(".report-card-container", ".three-term-card", ".averages-card", ".sheet-card", ".dbl", ".pg", ".a4-landscape-page", "table", ".header-section", ".sheet-title", ".sheet-footer-signals", ".footer-signature-block", ".signatures-block")
+        val sel = scope.joinToString(",") { "$it *" }
+        val css = "<style>$sel{color:#000 !important;-webkit-text-stroke:0.3px #000;}" +
+            scope.joinToString(",") { "$it svg, $it svg *" } + "{-webkit-text-stroke:0 !important;}</style>"
+        val i = html.indexOf("</head>")
+        return if (i >= 0) html.substring(0, i) + css + html.substring(i) else css + html
+    }
+
     // Print execution method (iOS: WKWebView + UIPrintInteractionController)
     fun printHtml(context: android.content.Context, htmlContent: String, jobName: String, isLandscape: Boolean = false) {
         com.example.compat.PrintProgress.show("جاري تحضير ملف الطباعة... 🖨️")
-        com.example.compat.PlatformApi.printHtml(com.example.ui.BiHtml.translate(htmlContent), jobName, isLandscape) { ok, error ->
+        com.example.compat.PlatformApi.printHtml(com.example.ui.BiHtml.translate(inkBlack(htmlContent)), jobName, isLandscape) { ok, error ->
             com.example.compat.PrintProgress.hide()
             if (!ok && error != null) {
                 Toast.makeText(context, "خطأ أثناء الطباعة: $error", Toast.LENGTH_LONG).show()
@@ -3687,7 +4708,7 @@ object HtmlReportHelper {
     // Share as PDF (iOS: WKWebView → PDF A4 → share sheet)
     fun shareHtmlAsPdf(context: android.content.Context, htmlContent: String, filename: String, isLandscape: Boolean = false) {
         com.example.compat.PrintProgress.show("جاري تحضير ملف PDF... 📄")
-        com.example.compat.PlatformApi.shareHtmlAsPdf(com.example.ui.BiHtml.translate(htmlContent), filename, isLandscape) { ok, error ->
+        com.example.compat.PlatformApi.shareHtmlAsPdf(com.example.ui.BiHtml.translate(inkBlack(htmlContent)), filename, isLandscape) { ok, error ->
             com.example.compat.PrintProgress.hide()
             if (!ok) {
                 Toast.makeText(context, "خطأ أثناء تحويل PDF: ${error ?: ""}", Toast.LENGTH_LONG).show()

@@ -3,6 +3,9 @@ package com.example.ui.screens
 import com.example.compat.*
 import kotlinx.coroutines.IO
 
+import androidx.compose.ui.graphics.asImageBitmap
+import com.example.ui.DoubleSlips
+import com.example.ui.utils.verticalScrollbar
 import com.example.ui.utils.uiT
 import com.example.ui.utils.uiTf
 import com.example.ui.utils.BiText
@@ -23,6 +26,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,6 +43,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,11 +66,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
@@ -146,7 +156,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.*
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -159,6 +168,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
@@ -628,7 +638,63 @@ fun InnerTeacherAppScreenContent(
             val context = LocalContext.current
             val selectedClassId by viewModel.selectedClassId.collectAsState()
 
+            // طلبات التفعيل بالدفع: استماع لحظي للمدير فقط + تنبيه فوري عند وصول طلب جديد
+            val pendingPayRequests by viewModel.pendingPayRequests.collectAsState()
+            // «طلباتي»: حالة طلبات التفعيل عند المستخدم
+            var showMyRequests by remember { mutableStateOf(false) }
+            var showBulkActivation by remember { mutableStateOf(false) }
+            var bulkClasses by remember { mutableStateOf<List<com.example.data.models.ClassSection>>(emptyList()) }
+            if (showBulkActivation) {
+                ActivationPaymentDialog(
+                    email = userEmail,
+                    classes = bulkClasses,
+                    initialClassId = 0L,
+                    targetTermId = 0,
+                    isFinalTermOnly = false,
+                    onWhatsApp = {},
+                    onDismiss = { showBulkActivation = false },
+                    whatsappOnly = true,
+                    finalEnabled = viewModel.isFinalTermOnlyFeatureEnabled.collectAsState().value
+                )
+            }
+            val myRequestsUnseen by viewModel.myRequestsUnseen.collectAsState()
+            LaunchedEffect(userEmail) {
+                if (userEmail.isNotBlank()) viewModel.refreshActivationFromServer()
+                if (userEmail.isNotBlank() && PayConfig.newMethodVisible()) viewModel.refreshMyRequests()
+            }
+            if (showMyRequests && PayConfig.newMethodVisible()) {
+                MyRequestsDialog(
+                    viewModel = viewModel,
+                    email = userEmail,
+                    classes = classSections,
+                    onDismiss = { showMyRequests = false }
+                )
+            }
+            LaunchedEffect(isUserAdmin) {
+                if (isUserAdmin) {
+                    viewModel.startPayRequestsListener()
+                    AdminPoll.schedule(context)
+                    AdminPoll.askBatteryExemptionOnce(context)
+                } else {
+                    viewModel.stopPayRequestsListener()
+                    AdminPoll.cancel(context)
+                }
+            }
+            LaunchedEffect(isUserAdmin) {
+                if (isUserAdmin) {
+                    viewModel.newPayRequestEvent.collect { r ->
+                        AdminPoll.markSeen(context, r.id)
+                        AdminAlerts.notifyNewRequest(context, "${r.items.size} قسم · ${r.amountDue} أوقية · ${r.walletName}")
+                        Toast.makeText(context, com.example.ui.utils.uiT("🔔 طلب تفعيل جديد ينتظرك"), Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+
             var showClassManagerInside by remember { mutableStateOf(false) }
+            var showUserGuide by remember { mutableStateOf(false) }
+            if (showUserGuide) {
+                UserGuideDialog(onDismiss = { markUserGuideSeen(context); showUserGuide = false })
+            }
             var targetActivationEmail by remember { mutableStateOf<String?>(null) }
             var targetActivationClassId by remember { mutableStateOf<Long?>(null) }
             var activeActivationRequestId by remember { mutableStateOf<String?>(null) }
@@ -691,7 +757,7 @@ fun InnerTeacherAppScreenContent(
                     viewModel.performAutoRestoreIfEmpty { lastSyncDate ->
                         android.widget.Toast.makeText(
                             context,
-                            "تمت استعادة بياناتك من Google Drive ✅\nآخر مزامنة: $lastSyncDate",
+                            com.example.ui.utils.uiT("تمت استعادة بياناتك من Google Drive ✅\nآخر مزامنة: $lastSyncDate"),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     }
@@ -718,7 +784,7 @@ fun InnerTeacherAppScreenContent(
                         BiTextA(ar = uiT("تعذّر حفظ نسختك ⚠️"), fr = BiFr.of("تعذّر حفظ نسختك ⚠️"), fontWeight = FontWeight.Bold, color = Color(0xFFD32F2F))
                     },
                     text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 text = logoutConflict ?: "",
                                 style = MaterialTheme.typography.bodyMedium
@@ -806,6 +872,7 @@ fun InnerTeacherAppScreenContent(
                 if (uri.host == "diftar-almoaalim.web.app" && uri.path?.startsWith("/activate") == true) {
                     val reqId = uri.lastPathSegment
                     if (!reqId.isNullOrBlank()) {
+                        if (reqId.contains("_pay_wa_") && currentUser == null) return@LaunchedEffect
                         activeActivationRequestId = reqId
                         onDeepLinkConsumed?.invoke()
                         return@LaunchedEffect
@@ -836,7 +903,7 @@ fun InnerTeacherAppScreenContent(
                             // User is NOT Admin -> Deny access!
                             android.widget.Toast.makeText(
                                 context,
-                                "⛔ عذراً! هذا الرابط مخصص لمدير الأقسام فقط (elyedalimoctar@gmail.com).\nحسابك الحالي ليس له صلاحية مدير الأقسام.",
+                                com.example.ui.utils.uiT("⛔ عذراً! هذا الرابط مخصص لمدير الأقسام فقط (elyedalimoctar@gmail.com).\nحسابك الحالي ليس له صلاحية مدير الأقسام."),
                                 android.widget.Toast.LENGTH_LONG
                             ).show()
                             onDeepLinkConsumed?.invoke()
@@ -848,7 +915,7 @@ fun InnerTeacherAppScreenContent(
                             val targetInfo = if (!email.isNullOrBlank()) "المعلم: $email" else "القسم رقم: $classId"
                             android.widget.Toast.makeText(
                                 context,
-                                "✨ تم التوجيه التلقائي لوجهة مدير الأقسام لتفعيل $targetInfo",
+                                com.example.ui.utils.uiT("✨ تم التوجيه التلقائي لوجهة مدير الأقسام لتفعيل $targetInfo"),
                                 android.widget.Toast.LENGTH_LONG
                             ).show()
                             onDeepLinkConsumed?.invoke()
@@ -857,6 +924,8 @@ fun InnerTeacherAppScreenContent(
                 }
             }
 
+            var showDrawerProfile by remember { mutableStateOf(false) }
+            AccountProfileDialogs(viewModel, showDrawerProfile) { showDrawerProfile = false }
             ModalNavigationDrawer(
                 drawerState = drawerState,
                 gesturesEnabled = true,
@@ -871,38 +940,34 @@ fun InnerTeacherAppScreenContent(
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
                         ) {
-                            // Header Box with Gradient
+                            // Header Box with Gradient (الضغط عليه يفتح «معلوماتي الشخصية والحساب»)
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clickable { showDrawerProfile = true }
                                     .background(
                                         brush = Brush.verticalGradient(
                                             colors = listOf(BentoPrimary, BentoSecondary)
                                         )
                                     )
-                                    .padding(20.dp)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Image(
-                                            painter = painterResource(id = com.example.R.drawable.img_mauritania_emblem),
-                                            contentDescription = "شعار التطبيق",
-                                            modifier = Modifier
-                                                .size(52.dp)
-                                                .clip(CircleShape)
-                                                .background(Color.White)
-                                                .border(2.dp, Color.White, CircleShape),
-                                            contentScale = ContentScale.Crop
-                                        )
+                                        Surface(shape = CircleShape, color = Color.White, modifier = Modifier.size(34.dp)) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Default.Person, contentDescription = "المعلم", tint = BentoPrimary, modifier = Modifier.size(20.dp))
+                                            }
+                                        }
                                         Column {
-                                            BiText(ar = uiT("تطبيقي المدرسي 🏫"), fr = BiFr.of("تطبيقي المدرسي 🏫"), fontWeight = FontWeight.Black, fontSize = 16.sp, color = Color.White)
+                                            Text("دفتر المعلم", fontWeight = FontWeight.Black, fontSize = 15.sp, color = Color.White)
                                             Text(
                                                 text = currentUser?.displayName?.ifBlank { "المعلم المحترم" } ?: "المعلم المحترم",
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 12.5.sp,
+                                                fontSize = 11.sp,
                                                 color = Color.White.copy(alpha = 0.9f)
                                             )
                                         }
@@ -913,7 +978,7 @@ fun InnerTeacherAppScreenContent(
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
@@ -921,12 +986,12 @@ fun InnerTeacherAppScreenContent(
                                                 imageVector = if (isUserAdmin) Icons.Default.AdminPanelSettings else Icons.Default.VerifiedUser,
                                                 contentDescription = null,
                                                 tint = Color.White,
-                                                modifier = Modifier.size(14.dp)
+                                                modifier = Modifier.size(12.dp)
                                             )
                                             Text(
                                                 text = if (isUserAdmin) "مشرف النظام الرئيسي 👑" else (currentUser?.email ?: "معلم معتمد 🏅"),
                                                 color = Color.White,
-                                                fontSize = 11.sp,
+                                                fontSize = 10.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -935,7 +1000,7 @@ fun InnerTeacherAppScreenContent(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
 
                             Text(
                                 text = AppLocalization.tr("menu", "القائمة الجانبية للتطبيق 📌", appLanguage) + (if (BiFr.enabled) "  ·  Menu de l'application" else ""),
@@ -945,67 +1010,6 @@ fun InnerTeacherAppScreenContent(
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
                             )
 
-                            // زر Traduire: يُظهر/يُخفي الفرنسية في الواجهات والكشوف
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "🌐 Traduire",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = BentoPrimary
-                                    )
-                                    Text(
-                                        text = "إذا كنت لا تفهم واجهة العربية اضغط للترجمة",
-                                        fontSize = 10.sp,
-                                        color = Color.Gray
-                                    )
-                                }
-                                var pendingTranslate by remember { mutableStateOf<Boolean?>(null) }
-                                Switch(
-                                    checked = BiFr.enabled,
-                                    onCheckedChange = { pendingTranslate = it }
-                                )
-                                pendingTranslate?.let { turnOn ->
-                                    AlertDialog(
-                                        onDismissRequest = { pendingTranslate = null },
-                                        title = {
-                                            Column {
-                                                Text(if (turnOn) "🌐 تفعيل الترجمة" else "🌐 إيقاف الترجمة", fontWeight = FontWeight.Bold)
-                                                Text(if (turnOn) "Activer la traduction" else "Désactiver la traduction", fontSize = 12.sp, color = Color.Gray)
-                                            }
-                                        },
-                                        text = {
-                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                Text(
-                                                    if (turnOn) "ستظهر الترجمة على الواجهات."
-                                                    else "ستختفي الترجمة من الواجهات.",
-                                                    style = MaterialTheme.typography.bodyMedium
-                                                )
-                                                Text(
-                                                    if (turnOn) "La traduction apparaîtra sur les écrans."
-                                                    else "La traduction disparaîtra des écrans.",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = Color.Gray
-                                                )
-                                            }
-                                        },
-                                        confirmButton = {
-                                            TextButton(onClick = { viewModel.setBilingual(turnOn); pendingTranslate = null }) {
-                                                Text("موافق / OK", fontWeight = FontWeight.Bold)
-                                            }
-                                        },
-                                        dismissButton = {
-                                            TextButton(onClick = { pendingTranslate = null }) { Text("إلغاء / Annuler") }
-                                        }
-                                    )
-                                }
-                            }
 
                             Spacer(modifier = Modifier.height(6.dp))
 
@@ -1112,7 +1116,7 @@ fun InnerTeacherAppScreenContent(
                             NavigationDrawerItem(
                                 label = {
                                     com.example.ui.utils.BiText(
-                                        ar = "كتبي 📚",
+                                        ar = "موقع كتبي (المعهد التربوي الوطني) 🌐",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.5.sp,
                                         frSize = 9.sp
@@ -1129,7 +1133,7 @@ fun InnerTeacherAppScreenContent(
                                         intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                         koutoubiContext.startActivity(intent)
                                     } catch (e: Exception) {
-                                        Toast.makeText(koutoubiContext, "تعذر فتح الرابط", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(koutoubiContext, com.example.ui.utils.uiT("تعذر فتح الرابط"), Toast.LENGTH_SHORT).show()
                                     }
                                 },
                                 icon = { Icon(Icons.Default.Book, contentDescription = null, tint = BentoPrimary) },
@@ -1139,6 +1143,12 @@ fun InnerTeacherAppScreenContent(
                             HorizontalDivider(
                                 modifier = Modifier.padding(vertical = 10.dp, horizontal = 16.dp),
                                 color = BentoGrayOutline.copy(alpha = 0.5f)
+                            )
+
+                            // زر تبديل اللغة (العربية / الفرنسية) أعلى المزامنة
+                            LanguageToggleChip(
+                                onChange = { viewModel.setBilingual(it) },
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                             )
 
                             // Google Drive Direct Sync Info in Drawer
@@ -1199,6 +1209,10 @@ fun InnerTeacherAppScreenContent(
                                     ) {
                                         Text("☁️", fontSize = 16.sp)
                                         BiText(ar = uiT("مزامنة Google Drive المباشرة"), fr = BiFr.of("مزامنة Google Drive المباشرة"), fontWeight = FontWeight.ExtraBold, fontSize = 11.5.sp, color = Color(0xFF1B5E20))
+                                        Spacer(Modifier.weight(1f))
+                                        var showSyncGuide by remember { mutableStateOf(false) }
+                                        if (showSyncGuide) UserGuideDialog(onDismiss = { showSyncGuide = false }, section = "sync")
+                                        SmallGuideButton(onClick = { showSyncGuide = true })
                                     }
                                     BiText(ar = uiTf("آخر مزامنة: {0}", formattedDriveTimeStr), fr = BiFr.f("آخر مزامنة: {0}", formattedDriveTimeStr), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF33691E))
                                     val driveProblem by viewModel.driveSyncProblem.collectAsState()
@@ -1208,6 +1222,44 @@ fun InnerTeacherAppScreenContent(
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = Color(0xFFB26A00)
+                                        )
+                                    }
+
+                                    val otherDevices = connectedDevices.filter { it.first != thisDeviceId }
+                                    var showSyncWarn by remember { mutableStateOf(false) }
+                                    val doManualSync = {
+                                        viewModel.manualDriveSync(force = true) { msg ->
+                                            Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                    Button(
+                                        onClick = { if (otherDevices.isNotEmpty()) showSyncWarn = true else doManualSync() },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        BiTextA(ar = uiT("🔄 مزامنة الآن"), fr = BiFr.of("🔄 مزامنة الآن"), color = Color.White, fontWeight = FontWeight.Bold)
+                                    }
+                                    if (showSyncWarn) {
+                                        val names = otherDevices.joinToString("، ") { if (it.second.isBlank()) "جهاز غير معروف" else it.second }
+                                        AlertDialog(
+                                            onDismissRequest = { showSyncWarn = false },
+                                            title = { Text("تنبيه قبل المزامنة ⚠️", fontWeight = FontWeight.Bold) },
+                                            text = {
+                                                Text(
+                                                    "يوجد هاتف آخر على هذا الحساب: $names\n\n" +
+                                                    "ستُرفع الآن بيانات هذا الهاتف إلى Drive. وإذا قام الهاتف الآخر بالمزامنة بعد ذلك فستصله هذه البيانات وتحل محل بياناته.\n\n" +
+                                                    "تأكد أن هذا الهاتف هو الأحدث.",
+                                                    style = MaterialTheme.typography.bodyMedium
+                                                )
+                                            },
+                                            confirmButton = {
+                                                TextButton(onClick = { showSyncWarn = false; doManualSync() }) {
+                                                    Text("متابعة المزامنة", fontWeight = FontWeight.Bold)
+                                                }
+                                            },
+                                            dismissButton = {
+                                                TextButton(onClick = { showSyncWarn = false }) { Text("إلغاء") }
+                                            }
                                         )
                                     }
 
@@ -1230,9 +1282,20 @@ fun InnerTeacherAppScreenContent(
                                 }
                             }
 
+                            if (PayConfig.newMethodVisible()) NavigationDrawerItem(
+                                label = { Text("التفعيل 🔓" + (if (myRequestsUnseen > 0) "  🔴 $myRequestsUnseen" else ""), fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = BentoPrimary) },
+                                selected = false,
+                                onClick = {
+                                    showMyRequests = true
+                                    scope.launch { drawerState.close() }
+                                },
+                                icon = { Icon(Icons.Default.Settings, contentDescription = null, tint = BentoPrimary) },
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                            )
+
                             if (isUserAdmin) {
                                 NavigationDrawerItem(
-                                    label = { Text(AppLocalization.tr("class_manager_admin", "لوحة تسيير مدير الأقسام 👑", appLanguage), fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = Color(0xFF1B5E20)) },
+                                    label = { Text(AppLocalization.tr("class_manager_admin", "لوحة تسيير مدير الأقسام 👑", appLanguage) + (if (pendingPayRequests.isNotEmpty()) "  🔴 ${pendingPayRequests.size}" else ""), fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = Color(0xFF1B5E20)) },
                                     selected = showClassManagerInside,
                                     onClick = {
                                         showClassManagerInside = true
@@ -1259,26 +1322,7 @@ fun InnerTeacherAppScreenContent(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 if (currentUser != null) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            viewModel.signOutTeacherWithCheck(
-                                                onBlocked = { msg ->
-                                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                                },
-                                                onSuccess = {
-                                                    scope.launch { drawerState.close() }
-                                                }
-                                            )
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD32F2F)),
-                                        border = BorderStroke(1.dp, Color(0xFFD32F2F)),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(AppLocalization.tr("logout", "تسجيل الخروج", appLanguage), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    }
+                                    // زر تسجيل الخروج نُقل إلى نافذة «معلوماتي الشخصية والحساب»
                                 } else {
                                     Button(
                                         onClick = {
@@ -1475,6 +1519,7 @@ fun InnerTeacherAppScreenContent(
 
                 Scaffold(
                     topBar = {
+                      Column {
                         CustomTopAppBar(
                             appLanguage = appLanguage,
                             title = {
@@ -1537,6 +1582,7 @@ fun InnerTeacherAppScreenContent(
                                 }
                             }
                         )
+                      }
                     }
                 ) { innerPadding ->
                     Box(
@@ -1637,14 +1683,19 @@ fun InnerTeacherAppScreenContent(
                                 }
 
                                 item {
-                                    com.example.ui.utils.BiText(
-                                        ar = "اختر السنة الدراسية للعمل عليها 📅",
-                                        fontSize = 16.sp,
-                                        frSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = BentoText,
-                                        modifier = Modifier.padding(top = 8.dp)
-                                    )
+                                    var showHomeGuide2 by remember { mutableStateOf(false) }
+                                    if (showHomeGuide2) UserGuideDialog(onDismiss = { showHomeGuide2 = false }, section = "home")
+                                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.weight(1f)) {
+                                            com.example.ui.utils.BiText(
+                                                ar = "اختر السنة الدراسية للعمل عليها 📅",
+                                                fontSize = 16.sp,
+                                                frSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = BentoText
+                                            )
+                                        }
+                                    }
                                 }
 
                                 if (registeredYears.isEmpty()) {
@@ -1755,6 +1806,10 @@ fun InnerTeacherAppScreenContent(
                             // SHOW CLASSES FOR THE SELECTED YEAR
                             val yearClasses = classSections.filter { (it.academicYear.ifBlank { "2025-2026" }) == selectedYear }
                             val yearStudents = students.filter { student -> yearClasses.any { it.id == student.classId } }
+                            var showDirectorDocs by remember { mutableStateOf(false) }
+                            if (showDirectorDocs && yearClasses.isNotEmpty()) {
+                                DirectorDocsDialog(yearClasses, viewModel, onDismiss = { showDirectorDocs = false })
+                            }
 
                             LazyColumn(
                                 modifier = Modifier
@@ -1762,6 +1817,20 @@ fun InnerTeacherAppScreenContent(
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
+                                item {
+                                    var showHomeGuide by remember { mutableStateOf(false) }
+                                    if (showHomeGuide) UserGuideDialog(onDismiss = { showHomeGuide = false }, section = "home")
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        if (yearClasses.isNotEmpty()) {
+                                            Button(onClick = { showDirectorDocs = true }, modifier = Modifier.weight(1f)) {
+                                                Text("🗂️ وثائق المدير", fontWeight = FontWeight.Bold)
+                                            }
+                                        } else {
+                                            Spacer(Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+
                                 item {
                                     StudentAndClassesStatsCard(
                                         classSections = yearClasses,
@@ -1779,9 +1848,21 @@ fun InnerTeacherAppScreenContent(
                                         Text(
                                             text = uiTf("الأقسام المسجلة لعام {0} ({1})", selectedYear, yearClasses.size),
                                             style = MaterialTheme.typography.titleMedium,
+                                            modifier = Modifier.weight(1f),
                                             fontWeight = FontWeight.Bold,
                                             color = BentoText
                                         )
+                                        if (yearClasses.size > 2 && yearClasses.any { c ->
+                                                // الفصل الأخير بديلٌ عن الثاني والثالث (لا يُجمع معهما): إن فُعّل فلا شيء ناقص
+                                                !c.isActivationExpired() && c.isSyncedToServer && !c.isTermUnlocked(4) &&
+                                                    (!c.isTermUnlocked(2) || !c.isTermUnlocked(3))
+                                            }) {
+                                            Button(
+                                                onClick = { bulkClasses = yearClasses; showBulkActivation = true },
+                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                                shape = RoundedCornerShape(12.dp)
+                                            ) { Text("تفعيل جماعي 🔓", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                                        }
                                     }
                                 }
 
@@ -1799,6 +1880,7 @@ fun InnerTeacherAppScreenContent(
                                         // Confirm Dialog of Class deletion state
                                         var showDeleteClassConfirmDialog by remember { mutableStateOf(false) }
                                         var confirmDeleteCode by remember { mutableStateOf("") }
+                                        var showFinalDeleteClassConfirm by remember { mutableStateOf(false) }
                                         var showEditClassInfoDialog by remember { mutableStateOf(false) }
                                         if (showEditClassInfoDialog) {
                                             EditClassInfoDialog(
@@ -1807,12 +1889,31 @@ fun InnerTeacherAppScreenContent(
                                                 onDismiss = { showEditClassInfoDialog = false }
                                             )
                                         }
+                                        if (showFinalDeleteClassConfirm) {
+                                            AlertDialog(
+                                                onDismissRequest = { showFinalDeleteClassConfirm = false; confirmDeleteCode = "" },
+                                                title = { Text("⚠️ تأكيد أخير", fontWeight = FontWeight.Bold) },
+                                                text = { Text("هل أنت متأكد تماماً من حذف القسم (${section.name}) وجميع تلاميذه ودرجاتهم نهائياً؟") },
+                                                confirmButton = {
+                                                    TextButton(onClick = {
+                                                        showFinalDeleteClassConfirm = false
+                                                        confirmDeleteCode = ""
+                                                        viewModel.deleteClassSection(section.id) { msg ->
+                                                            Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_LONG).show()
+                                                        }
+                                                    }) { Text("نعم", color = Color.Red, fontWeight = FontWeight.Bold) }
+                                                },
+                                                dismissButton = {
+                                                    TextButton(onClick = { showFinalDeleteClassConfirm = false; confirmDeleteCode = "" }) { Text("لا") }
+                                                }
+                                            )
+                                        }
                                         if (showDeleteClassConfirmDialog) {
                                             AlertDialog(
                                                 onDismissRequest = { showDeleteClassConfirmDialog = false },
                                                 title = { BiTextA(ar = uiT("تأكيد حذف القسم ⚠️"), fr = BiFr.of("تأكيد حذف القسم ⚠️"), fontWeight = FontWeight.Bold) },
                                                 text = {
-                                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                    Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                                         BiTextA(ar = uiTf("هل أنت متأكد من حذف هذا القسم الدراسي ({0}) بالكامل؟ سيؤدي ذلك أيضاً إلى حذف جميع بيانات الطلاب المرتبطين ودرجاتهم من هذا الجهاز بشكل نهائي ولا يمكن التراجع عنها!", section.name), fr = BiFr.f("هل أنت متأكد من حذف هذا القسم الدراسي ({0}) بالكامل؟ سيؤدي ذلك أيضاً إلى حذف جميع بيانات الطلاب المرتبطين ودرجاتهم من هذا الجهاز بشكل نهائي ولا يمكن التراجع عنها!", section.name))
                                                         Spacer(modifier = Modifier.height(4.dp))
                                                         Text(
@@ -1835,10 +1936,8 @@ fun InnerTeacherAppScreenContent(
                                                     if (confirmDeleteCode == "9999") {
                                                         TextButton(
                                                             onClick = {
-                                                                viewModel.deleteClassSection(section.id) { msg ->
-                                                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                                                }
                                                                 showDeleteClassConfirmDialog = false
+                                                                showFinalDeleteClassConfirm = true
                                                             }
                                                         ) {
                                                             BiTextA(ar = uiT("نعم، احذف القسم"), fr = BiFr.of("نعم، احذف القسم"), color = Color.Red, fontWeight = FontWeight.Bold)
@@ -1917,7 +2016,7 @@ fun InnerTeacherAppScreenContent(
                                                                         .clickable {
                                                                             Toast.makeText(
                                                                                 context,
-                                                                                "قسمك محفوظ في جهازك، وسيتم توثيقه تلقائياً عند توفر الإنترنت. بعد التوثيق يمكنك تفعيل فصوله.",
+                                                                                com.example.ui.utils.uiT("قسمك محفوظ في جهازك، وسيتم توثيقه تلقائياً عند توفر الإنترنت. بعد التوثيق يمكنك تفعيل فصوله."),
                                                                                 Toast.LENGTH_LONG
                                                                             ).show()
                                                                         }
@@ -1937,7 +2036,7 @@ fun InnerTeacherAppScreenContent(
                                                             val badgeBgColor = if (isAnyPaid) Color(0xFFE8F5E9) else Color(0xFFF5F5F5)
                                                             val badgeDotColor = if (isAnyPaid) Color(0xFF4CAF50) else Color(0xFF9E9E9E)
                                                             val badgeTextColor = if (isAnyPaid) Color(0xFF2E7D32) else Color(0xFF616161)
-                                                            val badgeText = if (isAnyPaid) "مدفوع (${paidTerms.joinToString("، ")})" else "غير مدفوع"
+                                                            val badgeText = if (isAnyPaid) com.example.ui.utils.uiT("مدفوع") + " (" + paidTerms.joinToString(if (BiFr.enabled) ", " else "، ") { it.toString() } + ")" else com.example.ui.utils.uiT("غير مدفوع")
 
                                                             Box(
                                                                 modifier = Modifier
@@ -1959,7 +2058,9 @@ fun InnerTeacherAppScreenContent(
                                                                         text = badgeText,
                                                                         color = badgeTextColor,
                                                                         fontSize = 10.sp,
-                                                                        fontWeight = FontWeight.Bold
+                                                                        fontWeight = FontWeight.Bold,
+                                                                        maxLines = 1,
+                                                                        softWrap = false
                                                                     )
                                                                 }
                                                             }
@@ -1968,14 +2069,17 @@ fun InnerTeacherAppScreenContent(
                                                         Spacer(modifier = Modifier.height(4.dp))
 
                                                         Text(
-                                                            text = uiTf("{0}  |  المدرسة: {1}  |  {2} تلميذ وتلميذة", getLevelArabicName(section.level), section.schoolName, studentCount),
+                                                            text = uiTf("{0}  |  المدرسة: {1}  |  {2} تلميذ وتلميذة", getLevelArabicName(section.level), com.example.ui.utils.BiFr.school(section.schoolName), studentCount),
                                                             style = MaterialTheme.typography.bodySmall,
+                                                            fontSize = 11.sp,
+                                                            lineHeight = 14.sp,
                                                             color = BentoPrimaryDesc
                                                         )
                                                     }
                                                 }
                                                 IconButton(
-                                                    onClick = { showEditClassInfoDialog = true }
+                                                    onClick = { showEditClassInfoDialog = true },
+                                                    modifier = Modifier.size(36.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Edit,
@@ -1987,7 +2091,8 @@ fun InnerTeacherAppScreenContent(
                                                     onClick = {
                                                         confirmDeleteCode = ""
                                                         showDeleteClassConfirmDialog = true
-                                                    }
+                                                    },
+                                                    modifier = Modifier.size(36.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Default.Delete,
@@ -2050,7 +2155,7 @@ fun InnerTeacherAppScreenContent(
                             )
                             if (isClassCreated) {
                                 selectedYear = academicYear
-                                Toast.makeText(context, "🎉 تم إنشاء القسم الدراسي بنجاح!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("🎉 تم إنشاء القسم الدراسي بنجاح!"), Toast.LENGTH_LONG).show()
                             }
                         }
                     )
@@ -2102,8 +2207,8 @@ fun InnerTeacherAppScreenContent(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     com.example.ui.utils.BiText(
-                                        ar = "السنة الدراسية: ${activeClass.academicYear.ifBlank { "2025-2026" }} 🏫",
-                                        fr = "Année scolaire : ${activeClass.academicYear.ifBlank { "2025-2026" }}",
+                                        ar = "السنة الدراسية: \u2066${activeClass.academicYear.ifBlank { "2025-2026" }}\u2069 🏫",
+                                        fr = "Année scolaire : \u2066${activeClass.academicYear.ifBlank { "2025-2026" }}\u2069 🏫",
                                         fontSize = 11.sp,
                                         frSize = 9.sp,
                                         fontWeight = FontWeight.Medium,
@@ -2268,6 +2373,8 @@ fun ClassStudentsSubview(
     var studentParentPhone1 by remember { mutableStateOf("") }
     var studentParentPhone2 by remember { mutableStateOf("") }
     var studentGender by remember { mutableStateOf("ذكر") }
+    var studentBirthDate by remember { mutableStateOf("") }
+    var studentBirthPlace by remember { mutableStateOf("") }
     val context = LocalContext.current
     val appLanguage by viewModel.appLanguage.collectAsState()
 
@@ -2276,6 +2383,7 @@ fun ClassStudentsSubview(
 
     // Dialog state for adding a student
     var showAddStudentDialog by remember { mutableStateOf(false) }
+    var showImportStudentsDialog by remember { mutableStateOf(false) }
 
     // Dialog state for Editing a Student's information
     var editingStudent by remember { mutableStateOf<Student?>(null) }
@@ -2304,7 +2412,25 @@ fun ClassStudentsSubview(
         }
     }
 
+    var pullKind by remember { mutableStateOf<String?>(null) }
+    var pullWithCover by remember { mutableStateOf(false) }
+    var pullNames by remember { mutableStateOf("both") }
     var showAttendance by remember { mutableStateOf(false) }
+    var attPullKind by remember { mutableStateOf<String?>(null) }
+    var attPullSat by remember { mutableStateOf(false) }
+    attPullKind?.let { kind ->
+        AttendanceScreen(
+            viewModel = viewModel,
+            section = activeSection,
+            students = classStudents,
+            onClose = { attPullKind = null },
+            pullMode = kind,
+            pullCover = pullWithCover,
+            pullSaturday = attPullSat,
+            pullNames = pullNames
+        )
+        return
+    }
     if (showAttendance) {
         AttendanceScreen(
             viewModel = viewModel,
@@ -2316,6 +2442,18 @@ fun ClassStudentsSubview(
     }
 
     var showCompetency by remember { mutableStateOf(false) }
+    pullKind?.let { kind ->
+        CompetencyAssessmentScreen(
+            viewModel = viewModel,
+            section = activeSection,
+            students = classStudents,
+            onClose = { pullKind = null },
+            pullMode = kind,
+            pullCover = pullWithCover,
+            pullNames = pullNames
+        )
+        return
+    }
     if (showCompetency) {
         CompetencyAssessmentScreen(
             viewModel = viewModel,
@@ -2327,14 +2465,58 @@ fun ClassStudentsSubview(
     }
 
     var showPullMenu by remember { mutableStateOf(false) }
+    var showGroupLists by remember { mutableStateOf(false) }
+    var pendingFrAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var showFrChoice by remember { mutableStateOf(false) }
+    var showFrEntry by remember { mutableStateOf(false) }
+    var showInventoryChoice by remember { mutableStateOf(false) }
     // خيارات لائحة الطلاب قبل السحب
     var showStudentListOptions by remember { mutableStateOf(false) }
+    var showStudentListChoice by remember { mutableStateOf(false) }
+    var showHymnsDialog by remember { mutableStateOf(false) }
+    var showImportInfo by remember { mutableStateOf(false) }
+    var showStudentsGuide by remember { mutableStateOf(false) }
+    if (showStudentsGuide) UserGuideDialog(onDismiss = { showStudentsGuide = false }, section = "students")
+    var showCleaningDialog by remember { mutableStateOf(false) }
     var optNameMode by remember { mutableStateOf("both") }
     var optSchoolId by remember { mutableStateOf(true) }
     var optNationalId by remember { mutableStateOf(true) }
     var optPhone1 by remember { mutableStateOf(true) }
     var optPhone2 by remember { mutableStateOf(true) }
     var optHealth by remember { mutableStateOf(true) }
+    var optBirthDate by remember { mutableStateOf(false) }
+    var optBirthPlace by remember { mutableStateOf(false) }
+    var optAge by remember { mutableStateOf(false) }
+    var showStudentListTypePick by remember { mutableStateOf(false) }
+    var showHymnsTypePick by remember { mutableStateOf(false) }
+    var showCleaningTypePick by remember { mutableStateOf(false) }
+    if (showStudentListChoice) {
+        AlertDialog(
+            onDismissRequest = { showStudentListChoice = false },
+            title = { BiTextA(ar = "لائحة الطلاب", fr = BiFr.of("لائحة الطلاب"), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = { showStudentListChoice = false; showStudentListOptions = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("سحب لائحة الطلاب 📥") }
+                    Button(
+                        onClick = {
+                            showStudentListChoice = false
+                            com.example.ui.utils.StudentXlsxExport.share(
+                                context,
+                                classStudents,
+                                activeSection
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("تنزيل معلومات الطلاب Excel 📊") }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { showStudentListChoice = false }) { BiTextA(ar = "إلغاء", fr = BiFr.of("إلغاء")) } }
+        )
+    }
     if (showStudentListOptions) {
         val optPdfName = activeSection.name.replace(" ", "_")
         AlertDialog(
@@ -2369,6 +2551,15 @@ fun ClassStudentsSubview(
                     Row(Modifier.fillMaxWidth().clickable { optPhone2 = !optPhone2 }, verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = optPhone2, onCheckedChange = { optPhone2 = it }); BiText(ar = "هاتف الوكيل 2", fr = BiFr.of("هاتف الوكيل 2"), fontSize = 14.sp)
                     }
+                    Row(Modifier.fillMaxWidth().clickable { optBirthDate = !optBirthDate }, verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = optBirthDate, onCheckedChange = { optBirthDate = it }); BiText(ar = "تاريخ الميلاد", fr = BiFr.of("تاريخ الميلاد"), fontSize = 14.sp)
+                    }
+                    Row(Modifier.fillMaxWidth().clickable { optBirthPlace = !optBirthPlace }, verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = optBirthPlace, onCheckedChange = { optBirthPlace = it }); BiText(ar = "مكان الولادة", fr = BiFr.of("مكان الولادة"), fontSize = 14.sp)
+                    }
+                    Row(Modifier.fillMaxWidth().clickable { optAge = !optAge }, verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = optAge, onCheckedChange = { optAge = it }); BiText(ar = "السن", fr = BiFr.of("السن"), fontSize = 14.sp)
+                    }
                     Row(Modifier.fillMaxWidth().clickable { optHealth = !optHealth }, verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = optHealth, onCheckedChange = { optHealth = it }); BiText(ar = "الملاحظات الصحية", fr = BiFr.of("الملاحظات الصحية"), fontSize = 14.sp)
                     }
@@ -2377,7 +2568,25 @@ fun ClassStudentsSubview(
             confirmButton = {
                 Button(onClick = {
                     showStudentListOptions = false
-                    viewModel.runWithLoading("جاري سحب وتصدير لائحة تلاميذ القسم...") {
+                    showStudentListTypePick = true
+}) { BiTextA(ar = "سحب اللائحة", fr = BiFr.of("سحب اللائحة")) }
+            },
+            dismissButton = { TextButton(onClick = { showStudentListOptions = false }) { BiTextA(ar = "إلغاء", fr = BiFr.of("إلغاء")) } }
+        )
+    }
+    if (showStudentListTypePick) {
+        val optPdfName = activeSection.name.replace(" ", "_")
+        SlipTypePickerDialog(
+            previewPrefix = "list_students",
+            title = "اختر شكل اللائحة",
+            arLabel = "لائحة عربية",
+            dblLabel = "لائحة مزدوجة (عربي + فرنسي)",
+            confirmLabel = "سحب اللائحة",
+            slipClass = activeSection,
+            onDismiss = { showStudentListTypePick = false }
+        ) {
+            showStudentListTypePick = false
+            viewModel.runWithLoading("جاري سحب وتصدير لائحة تلاميذ القسم...") {
                         val html = HtmlReportHelper.generateStudentDirectoryHtml(
                             context = context,
                             className = activeSection.name,
@@ -2389,22 +2598,412 @@ fun ClassStudentsSubview(
                             showNationalId = optNationalId,
                             showPhone1 = optPhone1,
                             showPhone2 = optPhone2,
-                            showHealth = optHealth
+                            showHealth = optHealth,
+                            showBirthDate = optBirthDate,
+                            showAge = optAge,
+                            showBirthPlace = optBirthPlace
                         )
                         HtmlReportHelper.shareHtmlAsPdf(context, html, "لائحة_تلاميذ_قسم_$optPdfName.pdf")
-                    }
-                }) { BiTextA(ar = "سحب اللائحة", fr = BiFr.of("سحب اللائحة")) }
-            },
-            dismissButton = { TextButton(onClick = { showStudentListOptions = false }) { BiTextA(ar = "إلغاء", fr = BiFr.of("إلغاء")) } }
-        )
+                    
+            }
+        }
     }
     val allSubjectsForPull by viewModel.subjects.collectAsState()
     val allCustomForPull by viewModel.customizations.collectAsState()
+    if (showHymnsDialog) {
+        ManualGroupsDialog(
+            type = com.example.ui.utils.ManualGroups.HYMNS,
+            title = "🎤 مجموعات المنشدين",
+            classId = activeSection.id,
+            students = classStudents,
+            onGenerate = { showHymnsTypePick = true },
+            onDismiss = { showHymnsDialog = false }
+        )
+    }
+    if (showHymnsTypePick) {
+        SlipTypePickerDialog(
+            previewPrefix = "list_hymns", title = "اختر شكل اللائحة",
+            arLabel = "لائحة عربية", dblLabel = "لائحة مزدوجة (عربي + فرنسي)",
+            confirmLabel = "سحب اللائحة", slipClass = activeSection,
+            onDismiss = { showHymnsTypePick = false }
+        ) {
+            showHymnsTypePick = false
+            run {
+                val fileClass = activeSection.name.replace(" ", "_")
+                viewModel.runWithLoading("جاري سحب وتصدير لائحة مجموعات المنشدين...") {
+                    val html = HtmlReportHelper.generateHymnsGroupsHtml(
+                        context = context,
+                        className = activeSection.name,
+                        students = classStudents,
+                        activeClass = activeSection,
+                        viewModel = viewModel
+                    )
+                    HtmlReportHelper.shareHtmlAsPdf(context, html, "لائحة_مجموعات_المنشدين_قسم_$fileClass.pdf")
+                }
+            }
+        }
+    }
+    if (showCleaningDialog) {
+        ManualGroupsDialog(
+            type = com.example.ui.utils.ManualGroups.CLEANING,
+            title = "🧹 مجموعات الكناسة",
+            classId = activeSection.id,
+            students = classStudents,
+            onGenerate = { showCleaningTypePick = true },
+            onDismiss = { showCleaningDialog = false }
+        )
+    }
+    if (showCleaningTypePick) {
+        SlipTypePickerDialog(
+            previewPrefix = "list_cleaning", title = "اختر شكل اللائحة",
+            arLabel = "لائحة عربية", dblLabel = "لائحة مزدوجة (عربي + فرنسي)",
+            confirmLabel = "سحب اللائحة", slipClass = activeSection,
+            onDismiss = { showCleaningTypePick = false }
+        ) {
+            showCleaningTypePick = false
+            run {
+                val fileClass = activeSection.name.replace(" ", "_")
+                viewModel.runWithLoading("جاري سحب وتصدير جدول النظافة والكناسة...") {
+                    val html = HtmlReportHelper.generateCleaningGroupsHtml(
+                        context = context,
+                        className = activeSection.name,
+                        students = classStudents,
+                        activeClass = activeSection,
+                        viewModel = viewModel
+                    )
+                    HtmlReportHelper.shareHtmlAsPdf(context, html, "جدول_النظافة_والكناسة_قسم_$fileClass.pdf")
+                }
+            }
+        }
+    }
+    var showTeacherBooks by remember { mutableStateOf(false) }
+    var prepWithCover by remember { mutableStateOf(false) }
+    var prepWithStamp by remember { mutableStateOf(false) }
+    var prepStage by remember { mutableStateOf(0) }
+    var prepFr by remember { mutableStateOf(false) }
+    var prepCoverJob by remember { mutableStateOf<((String?) -> Unit)?>(null) }
+    var rotFr by remember { mutableStateOf(false) }
+    var rotWithCover by remember { mutableStateOf(false) }
+    var rotCoverJob by remember { mutableStateOf<((String?) -> Unit)?>(null) }
+    rotCoverJob?.let { job ->
+        CoverDialog(
+            viewModel = viewModel,
+            section = activeSection,
+            bookTitle = if (rotFr) "Cahier de roulement" else "دفتر الدوران",
+            french = rotFr,
+            onDismiss = { rotCoverJob = null },
+            onResult = { c -> rotCoverJob = null; job(c) }
+        )
+    }
+    prepCoverJob?.let { job ->
+        CoverDialog(
+            viewModel = viewModel,
+            section = activeSection,
+            bookTitle = if (prepFr) "Cahier de préparation" else "دفتر التحضير",
+            french = prepFr,
+            onDismiss = { prepCoverJob = null },
+            onResult = { c -> prepCoverJob = null; job(c) }
+        )
+    }
+    if (showTeacherBooks) {
+        AlertDialog(
+            onDismissRequest = { showTeacherBooks = false; prepStage = 0 },
+            title = { Text(when (prepStage) { 0 -> "دفاتر المعلم"; 1 -> "دفتر التحضير: اختر اللغة"; 3 -> "دفتر المتابعة"; 4 -> "سحب دفتر المتابعة"; 5 -> "دفتر الغياب"; 6 -> "سحب دفتر الغياب"; 7 -> "دفتر الدوران: اختر اللغة"; 8 -> if (rotFr) "دفتر الدوران (فرنسي)" else "دفتر الدوران (عربي)"; else -> if (prepFr) "دفتر التحضير (فرنسي)" else "دفتر التحضير (عربي)" }, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (prepStage == 0) {
+                        Button(
+                            onClick = { prepStage = 5 },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
+                        ) { Text("دفتر الغياب", fontWeight = FontWeight.Bold, color = Color.White) }
+                        Button(
+                            onClick = { prepStage = 3 },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
+                        ) { Text("دفتر المتابعة", fontWeight = FontWeight.Bold, color = Color.White) }
+                        Button(
+                            onClick = { prepStage = 1 },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
+                        ) { Text("دفتر التحضير (100 صفحة) 📥", fontWeight = FontWeight.Bold, color = Color.White) }
+                        Button(
+                            onClick = { prepStage = 7 },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
+                        ) { Text("دفتر الدوران (100 صفحة) 📥", fontWeight = FontWeight.Bold, color = Color.White) }
+                    } else if (prepStage == 7) {
+                        listOf(false to "دفتر دوران عربي", true to "دفتر دوران فرنسي").forEach { (isFr, label) ->
+                            Button(
+                                onClick = { rotFr = isFr; prepStage = 8 },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
+                            ) { Text(label, fontWeight = FontWeight.Bold, color = Color.White) }
+                        }
+                    } else if (prepStage == 8) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { rotWithCover = !rotWithCover },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = rotWithCover, onCheckedChange = { rotWithCover = it })
+                            Text("إضافة غلاف بمعلوماتي لدفتر الدوران", fontSize = 12.sp)
+                        }
+                        PullListButton("سحب الدفتر 📥", onDismiss = { showTeacherBooks = false; prepStage = 0 }) {
+                            val isFr = rotFr
+                            val buildRot: (String?) -> Unit = { cv ->
+                                viewModel.runWithLoading("جاري تجهيز دفتر الدوران (100 صفحة)...") {
+                                    HtmlReportHelper.shareHtmlAsPdf(
+                                        context,
+                                        com.example.ui.RotationNotebook.html(100, cv, french = isFr),
+                                        if (isFr) "Cahier_de_roulement_100_pages.pdf" else "دفتر_الدوران_100_صفحة.pdf"
+                                    )
+                                }
+                            }
+                            if (rotWithCover) rotCoverJob = buildRot else buildRot(null)
+                        }
+                    } else if (prepStage == 5) {
+                        Button(
+                            onClick = { prepStage = 6 },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
+                        ) { Text("سحب الدفتر 📥", fontWeight = FontWeight.Bold, color = Color.White) }
+                        PullListButton("سجل الغياب", onDismiss = { showTeacherBooks = false; prepStage = 0 }) { showAttendance = true }
+                    } else if (prepStage == 6) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { pullWithCover = !pullWithCover },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = pullWithCover, onCheckedChange = { pullWithCover = it })
+                            Text("إضافة غلاف بمعلوماتي لأول الدفتر", fontSize = 12.sp)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().clickable { attPullSat = !attPullSat },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = attPullSat, onCheckedChange = { attPullSat = it })
+                            Text("إضافة يوم السبت إلى الدفتر", fontSize = 12.sp)
+                        }
+                        Text("أسماء التلاميذ في الدفتر المزدوج:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            listOf("ar" to "عربي", "fr" to "فرنسي", "both" to "معًا").forEach { (k, label) ->
+                                FilterChip(
+                                    selected = pullNames == k,
+                                    onClick = { pullNames = k },
+                                    label = { Text(label, fontSize = 12.sp, maxLines = 1) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        listOf("ar" to "دفتر عربي", "dbl" to "دفتر مزدوج (عربي + فرنسي)").forEach { (k, label) ->
+                            Button(
+                                onClick = { showTeacherBooks = false; prepStage = 0; attPullKind = k },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
+                            ) { Text(label, fontWeight = FontWeight.Bold, color = Color.White) }
+                        }
+                    } else if (prepStage == 3) {
+                        Button(
+                            onClick = { prepStage = 4 },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
+                        ) { Text("سحب الدفتر 📥", fontWeight = FontWeight.Bold, color = Color.White) }
+                        PullListButton("سجل المتابعة", onDismiss = { showTeacherBooks = false; prepStage = 0 }) { showCompetency = true }
+                    } else if (prepStage == 4) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { pullWithCover = !pullWithCover },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = pullWithCover, onCheckedChange = { pullWithCover = it })
+                            Text("إضافة غلاف بمعلوماتي لأول الدفتر", fontSize = 12.sp)
+                        }
+                        Text("أسماء التلاميذ في الدفتر المزدوج والفرنسي:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            listOf("ar" to "عربي", "fr" to "فرنسي", "both" to "معًا").forEach { (k, label) ->
+                                FilterChip(
+                                    selected = pullNames == k,
+                                    onClick = { pullNames = k },
+                                    label = { Text(label, fontSize = 12.sp, maxLines = 1) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        listOf(
+                            "all" to "دفتر مزدوج (جميع المواد)",
+                            "ar" to "دفتر عربي (جميع المواد سوى الفرنسية)",
+                            "fr" to "دفتر فرنسي (الفرنسية فقط)"
+                        ).forEach { (k, label) ->
+                            Button(
+                                onClick = { showTeacherBooks = false; prepStage = 0; pullKind = k },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
+                            ) { Text(label, fontWeight = FontWeight.Bold, color = Color.White) }
+                        }
+                    } else if (prepStage == 1) {
+                        listOf(false to "دفتر تحضير عربي", true to "دفتر تحضير فرنسي").forEach { (isFr, label) ->
+                            Button(
+                                onClick = { prepFr = isFr; prepStage = 2 },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
+                            ) { Text(label, fontWeight = FontWeight.Bold, color = Color.White) }
+                        }
+                    } else {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { prepWithCover = !prepWithCover },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = prepWithCover, onCheckedChange = { prepWithCover = it })
+                            Text("إضافة غلاف بمعلوماتي لدفتر التحضير", fontSize = 12.sp)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().clickable { prepWithStamp = !prepWithStamp },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = prepWithStamp, onCheckedChange = { prepWithStamp = it })
+                            Text("إضافة الطابع (ختم المعلم) تحت توقيع المعلم في كل الصفحات", fontSize = 12.sp)
+                        }
+                        PullListButton("سحب الدفتر 📥", onDismiss = { showTeacherBooks = false; prepStage = 0 }) {
+                            val isFr = prepFr
+                            val buildPrep: (String?) -> Unit = { cv ->
+                                viewModel.runWithLoading("جاري تجهيز دفتر التحضير (100 صفحة)...") {
+                                    val stampHtml = if (prepWithStamp) HtmlReportHelper.getTeacherStampHtml(viewModel, activeSection.schoolName, 56, force = true) else null
+                                    HtmlReportHelper.shareHtmlAsPdf(
+                                        context,
+                                        com.example.ui.PreparationNotebook.html(100, cv, stampHtml, french = isFr),
+                                        if (isFr) "Cahier_de_preparation_100_pages.pdf" else "دفتر_التحضير_100_صفحة.pdf"
+                                    )
+                                }
+                            }
+                            if (prepWithCover) prepCoverJob = buildPrep else buildPrep(null)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { when (prepStage) { 0 -> showTeacherBooks = false; 3, 5, 7 -> prepStage = 0; else -> prepStage -= 1 } }) { Text(if (prepStage == 0) "إلغاء" else "رجوع") }
+            }
+        )
+    }
+    if (showInventoryChoice) {
+        val invClassName = activeSection.name.replace(" ", "_")
+        AlertDialog(
+            onDismissRequest = { showInventoryChoice = false },
+            title = { Text("سجل أثاث القسم", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            showInventoryChoice = false
+                            viewModel.runWithLoading("جاري سحب سجل أثاث القسم...") {
+                                val html = HtmlReportHelper.generateClassInventoryHtml(context, activeSection, pages = 1, withCover = false, french = false)
+                                HtmlReportHelper.shareHtmlAsPdf(context, html, "سجل_أثاث_القسم_$invClassName.pdf")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
+                    ) { Text("سجل عربي", fontWeight = FontWeight.Bold, color = Color.White) }
+                    Button(
+                        onClick = {
+                            showInventoryChoice = false
+                            pendingFrAction = {
+                                viewModel.runWithLoading("جاري سحب سجل أثاث القسم...") {
+                                    val html = HtmlReportHelper.generateClassInventoryHtml(context, activeSection, pages = 1, withCover = false)
+                                    HtmlReportHelper.shareHtmlAsPdf(context, html, "سجل_أثاث_القسم_$invClassName.pdf")
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
+                    ) { Text("سجل مزدوج (عربي + فرنسي)", fontWeight = FontWeight.Bold, color = Color.White) }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { showInventoryChoice = false }) { Text("إلغاء") } }
+        )
+    }
+    pendingFrAction?.let { act ->
+        FrSchoolConfirmDialog(activeSection, onDismiss = { pendingFrAction = null }) { pendingFrAction = null; act() }
+    }
+    if (showGroupLists) {
+        val needStudentsG: (String) -> Boolean = { msg ->
+            if (classStudents.isEmpty()) { Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_SHORT).show(); true } else false
+        }
+        AlertDialog(
+            onDismissRequest = { showGroupLists = false },
+            title = { BiTextA(ar = uiT("لوائح المجموعات"), fr = BiFr.of("لوائح المجموعات"), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    PullListButton("🎤 المنشدين 📥", onDismiss = { showGroupLists = false }) {
+                        if (!needStudentsG("الرجاء تسجيل الطلاب للقسم أولاً للتقسيم")) {
+                            showHymnsDialog = true
+                        }
+                    }
+                    PullListButton("🧹 الكناسة 📥", onDismiss = { showGroupLists = false }) {
+                        if (!needStudentsG("لا توجد أسماء بالقسم لبناء جدول النظافة")) {
+                            showCleaningDialog = true
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { showGroupLists = false }) { BiTextA(ar = uiT("إلغاء"), fr = BiFr.of("إلغاء")) } }
+        )
+    }
+    if (showFrChoice) {
+        val frenchSubC = viewModel.buildClassSubjects(activeSection.id, activeSection.level, allSubjectsForPull, allCustomForPull)
+            .find { it.id in setOf(206L, 306L, 406L, 506L, 606L) || it.name.contains("فرنسية") || it.name.lowercase().let { n -> n.contains("french") || n.contains("français") || n.contains("francais") } }
+        val frMaxC = frenchSubC?.maxPoints ?: 20
+        AlertDialog(
+            onDismissRequest = { showFrChoice = false },
+            title = { Text("📝 سجل معلم الفرنسية\nRegistre du professeur de français", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = {
+                            showFrChoice = false
+                            pendingFrAction = {
+                                viewModel.runWithLoading("جاري سحب وتصدير لائحة رصد الفرنسية...") {
+                                    val html = HtmlReportHelper.generateFrenchGradesEntryHtml(
+                                        context = context, className = activeSection.name, students = classStudents,
+                                        activeClass = activeSection, frenchMaxPoints = frMaxC, viewModel = viewModel
+                                    )
+                                    HtmlReportHelper.shareHtmlAsPdf(context, html, "لائحة_رصد_Français_قسم_${activeSection.name.replace(" ", "_")}.pdf")
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
+                    ) { Text("📥 سحب السجل فارغًا\nTirer le registre vide", fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center) }
+                    Button(
+                        onClick = { showFrChoice = false; showFrEntry = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
+                    ) { Text("✍️ تعبئة النتائج وإرسالها\nSaisir les notes et envoyer", fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center) }
+                    Text(
+                        "إذا كنت معلم فرنسية: سجّل نتائج الفرنسية هنا ثم أرسل السجل عبر واتساب إلى معلم العربية المسؤول عن الكشوف.\nSi vous êtes professeur de français : saisissez les notes ici puis envoyez le registre par WhatsApp à l'enseignant d'arabe responsable des relevés.",
+                        fontSize = 11.sp, color = Color(0xFF49454F)
+                    )
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { showFrChoice = false }) { Text("إلغاء / Annuler") } }
+        )
+    }
+    if (showFrEntry) {
+        val frenchSubE = viewModel.buildClassSubjects(activeSection.id, activeSection.level, allSubjectsForPull, allCustomForPull)
+            .find { it.id in setOf(206L, 306L, 406L, 506L, 606L) || it.name.contains("فرنسية") || it.name.lowercase().let { n -> n.contains("french") || n.contains("français") || n.contains("francais") } }
+        FrenchRegisterScreen(
+            activeClass = activeSection, students = classStudents, maxPoints = frenchSubE?.maxPoints ?: 20,
+            viewModel = viewModel, onClose = { showFrEntry = false }
+        )
+    }
     if (showPullMenu) {
         val pullClassName = activeSection.name.replace(" ", "_")
         val needStudents: (String) -> Boolean = { msg ->
             if (classStudents.isEmpty()) {
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_SHORT).show()
                 true
             } else {
                 false
@@ -2420,55 +3019,25 @@ fun ClassStudentsSubview(
                 ) {
                     PullListButton("👥 لائحة الطلاب 📥", onDismiss = { showPullMenu = false }) {
                         if (!needStudents("الرجاء تسجيل الطلاب للقسم أولاً لسحب اللائحة")) {
-                            showStudentListOptions = true
+                            showStudentListChoice = true
                         }
                     }
-                    PullListButton("دفتر الغياب", onDismiss = { showPullMenu = false }) { showAttendance = true }
-                    PullListButton("دفتر المتابعة", onDismiss = { showPullMenu = false }) { showCompetency = true }
-                    PullListButton("🎤 المنشدين 📥", onDismiss = { showPullMenu = false }) {
-                        if (!needStudents("الرجاء تسجيل الطلاب للقسم أولاً للتقسيم")) {
-                            viewModel.runWithLoading("جاري سحب وتصدير لائحة مجموعات المنشدين...") {
-                                val html = HtmlReportHelper.generateHymnsGroupsHtml(
-                                    context = context,
-                                    className = activeSection.name,
-                                    students = classStudents,
-                                    activeClass = activeSection,
-                                    viewModel = viewModel
-                                )
-                                HtmlReportHelper.shareHtmlAsPdf(context, html, "لائحة_مجموعات_المنشدين_قسم_$pullClassName.pdf")
-                            }
-                        }
+                    PullListButton("📚 دفاتر المعلم", onDismiss = { showPullMenu = false }) { showTeacherBooks = true }
+                    PullListButton("🗂️ لوائح المجموعات", onDismiss = { showPullMenu = false }) { showGroupLists = true }
+                    PullListButton("🪑 سجل أثاث القسم 📥", onDismiss = { showPullMenu = false }) {
+                        showInventoryChoice = true
                     }
-                    PullListButton("🧹 الكناسة 📥", onDismiss = { showPullMenu = false }) {
-                        if (!needStudents("لا توجد أسماء بالقسم لبناء جدول النظافة")) {
-                            viewModel.runWithLoading("جاري سحب وتصدير جدول النظافة والكناسة...") {
-                                val html = HtmlReportHelper.generateCleaningGroupsHtml(
-                                    context = context,
-                                    className = activeSection.name,
-                                    students = classStudents,
-                                    activeClass = activeSection,
-                                    viewModel = viewModel
-                                )
-                                HtmlReportHelper.shareHtmlAsPdf(context, html, "جدول_النظافة_والكناسة_قسم_$pullClassName.pdf")
-                            }
-                        }
+                    // السنة الأولى لا تدرس الفرنسية: لا سجل معلم فرنسية
+                    if (activeSection.level != 1) PullListButton("📝 سجل معلم الفرنسية 📥", onDismiss = { showPullMenu = false }) {
+                        if (!needStudents("الرجاء تسجيل الطلاب للقسم أولاً لسحب الورقة")) showFrChoice = true
                     }
-                    PullListButton("📝 سجل معلم الفرنسية 📥", onDismiss = { showPullMenu = false }) {
-                        if (!needStudents("الرجاء تسجيل الطلاب للقسم أولاً لسحب الورقة")) {
-                            val frenchSub = viewModel.buildClassSubjects(activeSection.id, activeSection.level, allSubjectsForPull, allCustomForPull)
-                                .find { it.name.contains("فرنسية") || it.name.lowercase().contains("french") }
-                            val frenchMaxPoints = frenchSub?.maxPoints ?: 20
-                            viewModel.runWithLoading("جاري سحب وتصدير لائحة رصد الفرنسية...") {
-                                val html = HtmlReportHelper.generateFrenchGradesEntryHtml(
-                                    context = context,
-                                    className = activeSection.name,
-                                    students = classStudents,
-                                    activeClass = activeSection,
-                                    frenchMaxPoints = frenchMaxPoints,
-                                    viewModel = viewModel
-                                )
-                                HtmlReportHelper.shareHtmlAsPdf(context, html, "لائحة_رصد_الفرنسية_قسم_$pullClassName.pdf")
-                            }
+                    PullListButton("🎶 أناشيد ومحفوظات السنة ${activeSection.level.coerceIn(1, 6)} 📥", onDismiss = { showPullMenu = false }) {
+                        val hymnLevel = activeSection.level.coerceIn(1, 6)
+                        viewModel.runWithLoading("جاري تجهيز أناشيد ومحفوظات السنة $hymnLevel...") {
+                            HtmlReportHelper.shareHtmlAsPdf(
+                                context, com.example.ui.utils.HymnsPdf.html(hymnLevel),
+                                "أناشيد_ومحفوظات_السنة_$hymnLevel.pdf"
+                            )
                         }
                     }
                 }
@@ -2483,6 +3052,7 @@ fun ClassStudentsSubview(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp),
+        contentPadding = PaddingValues(bottom = 90.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // سحب اللوائح + زر البحث في صف واحد (لا فراغ بينهما وبين الإحصائيات)
@@ -2499,6 +3069,20 @@ fun ClassStudentsSubview(
                     Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     BiTextA(ar = uiT("سحب اللوائح"), fr = BiFr.of("سحب اللوائح"), fontWeight = FontWeight.Bold)
+                }
+                IconButton(
+                    onClick = { showImportInfo = true },
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(BentoLightLavender.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        .border(1.dp, BentoPrimary.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Description,
+                        contentDescription = "رفع ملف التلاميذ",
+                        tint = BentoPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
                 IconButton(
                     onClick = { isSearchVisible = !isSearchVisible },
@@ -2566,16 +3150,16 @@ fun ClassStudentsSubview(
 
         // Student Count and Header
         item {
-            val boysCount = classStudents.count { it.gender == "ذكر" }
-            val girlsCount = classStudents.count { it.gender == "أنثى" }
+            val girlsCount = classStudents.count { com.example.ui.utils.isGirlGender(it.gender) }
+            val boysCount = classStudents.size - girlsCount
             androidx.compose.foundation.layout.Column(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = if (searchQuery.isBlank()) {
-                        "جميع تلاميذ وتلميذات القسم (${classStudents.size})"
+                        uiTf("جميع تلاميذ وتلميذات القسم ({0})", classStudents.size)
                     } else {
-                        "نتائج البحث (${filteredStudents.size} من ${classStudents.size})"
+                        uiTf("نتائج البحث ({0} من {1})", filteredStudents.size, classStudents.size)
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -2600,10 +3184,10 @@ fun ClassStudentsSubview(
                             viewModel.selectClass(activeSection.id)
                             viewModel.fillActiveClassWithDemoStudents(
                                 onSuccess = {
-                                    Toast.makeText(context, "تم ملء القسم ببيانات تجريبية كاملة", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("تم ملء القسم ببيانات تجريبية كاملة"), Toast.LENGTH_LONG).show()
                                 },
                                 onFailure = { err ->
-                                    Toast.makeText(context, "خطأ: $err", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("خطأ: $err"), Toast.LENGTH_LONG).show()
                                 }
                             )
                         },
@@ -2651,22 +3235,34 @@ fun ClassStudentsSubview(
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(CircleShape)
-                                    .background(if (student.gender == "ذكر") Color(0xFFE0F2FE) else Color(0xFFFCE7F3)),
+                                    .background(if (!com.example.ui.utils.isGirlGender(student.gender)) Color(0xFFE0F2FE) else Color(0xFFFCE7F3)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = if (student.gender == "ذكر") "👦" else "👧",
+                                    text = if (!com.example.ui.utils.isGirlGender(student.gender)) "👦" else "👧",
                                     fontSize = 14.sp
                                 )
                             }
-                            Text(
-                                text = "${classStudents.indexOf(student) + 1} - ${student.name}",
-                                fontWeight = FontWeight.Bold,
-                                color = BentoText,
-                                fontSize = 13.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${classStudents.indexOf(student) + 1} - ${student.name}",
+                                    fontWeight = FontWeight.Bold,
+                                    color = BentoText,
+                                    fontSize = 13.5.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (student.frenchName.isNotBlank()) {
+                                    Text(
+                                        text = student.frenchName,
+                                        fontWeight = FontWeight.Medium,
+                                        color = BentoText.copy(alpha = 0.75f),
+                                        fontSize = 11.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
 
                         Button(
@@ -2677,15 +3273,17 @@ fun ClassStudentsSubview(
                                 contentColor = BentoPrimary
                             ),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                            modifier = Modifier.height(32.dp)
+                            modifier = Modifier.heightIn(min = 32.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Visibility,
                                 contentDescription = "عرض",
                                 modifier = Modifier.size(14.dp)
                             )
+                            if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f) {
                             Spacer(modifier = Modifier.width(4.dp))
                             BiText(ar = uiT("عرض"), fr = BiFr.of("عرض"), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
                         }
                     }
                 }
@@ -2707,6 +3305,20 @@ fun ClassStudentsSubview(
                 .padding(24.dp),
             icon = { Icon(Icons.Default.Add, contentDescription = "تسجيل طالب جديد", modifier = Modifier.size(24.dp)) },
             text = { BiText(ar = uiT("طالب جديد"), fr = BiFr.of("طالب جديد"), fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+        )
+    }
+
+    if (showImportInfo) {
+        AlertDialog(
+            onDismissRequest = { showImportInfo = false },
+            title = { Text(uiT("📄 رفع ملف التلاميذ"), fontWeight = FontWeight.Bold) },
+            text = {
+                Text(uiT("إذا كان تلاميذ القسم مسجلين في ملف (Excel / PDF / CSV) فلا تكتبهم واحدًا واحدًا: اختر الملف وسيُدخل التطبيق كل التلاميذ مرة واحدة.\n\nوإذا لم يكن لديك ملف للتلاميذ، فاضغط «إلغاء» وارجع إلى زر «+ طالب جديد» في أسفل الصفحة، وسجّلهم به واحدًا واحدًا."))
+            },
+            confirmButton = {
+                Button(onClick = { showImportInfo = false; showImportStudentsDialog = true }) { Text(uiT("📥 حمّل التلاميذ")) }
+            },
+            dismissButton = { TextButton(onClick = { showImportInfo = false }) { Text(uiT("إلغاء")) } }
         )
     }
 
@@ -2782,7 +3394,7 @@ fun ClassStudentsSubview(
                                         contentColor = BentoPrimary
                                     ),
                                     border = BorderStroke(1.dp, BentoPrimary.copy(alpha = 0.5f)),
-                                    modifier = Modifier.height(32.dp)
+                                    modifier = Modifier.heightIn(min = 32.dp)
                                 ) {
                                     Icon(Icons.Default.Edit, contentDescription = "تعديل", modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
@@ -2814,15 +3426,15 @@ fun ClassStudentsSubview(
                                 modifier = Modifier
                                     .size(42.dp)
                                     .clip(CircleShape)
-                                    .background(if (currentViewingStudent.gender == "ذكر") Color(0xFFE0F2FE) else Color(0xFFFCE7F3)),
+                                    .background(if (!com.example.ui.utils.isGirlGender(currentViewingStudent.gender)) Color(0xFFE0F2FE) else Color(0xFFFCE7F3)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = if (currentViewingStudent.gender == "ذكر") "👦" else "👧",
+                                    text = if (!com.example.ui.utils.isGirlGender(currentViewingStudent.gender)) "👦" else "👧",
                                     fontSize = 18.sp
                                 )
                             }
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = currentViewingStudent.name,
                                     fontWeight = FontWeight.Bold,
@@ -2845,6 +3457,18 @@ fun ClassStudentsSubview(
                         DetailItem(icon = Icons.Default.Info, label = "الرقم المدرسي الموحد", value = currentViewingStudent.schoolId)
                         
                         DetailItem(icon = Icons.Default.Info, label = "الرقم الوطني للتعريف", value = currentViewingStudent.nationalId)
+
+                        if (!currentViewingStudent.birthDate.isNullOrBlank()) {
+                            DetailItem(icon = Icons.Default.Info, label = "تاريخ الميلاد", value = currentViewingStudent.birthDate ?: "")
+                            studentAgeText(currentViewingStudent.birthDate)?.let { ageTxt ->
+                                val tooYoung = (studentAgeYears(currentViewingStudent.birthDate) ?: 99) < 6
+                                DetailItem(icon = Icons.Default.Info, label = "السن (Âge)", value = ageTxt, valueColor = if (tooYoung) Color(0xFFD32F2F) else BentoText)
+                            }
+                        }
+
+                        if (!currentViewingStudent.birthPlace.isNullOrBlank()) {
+                            DetailItem(icon = Icons.Default.Info, label = "مكان الولادة", value = currentViewingStudent.birthPlace ?: "")
+                        }
 
                         DetailItem(icon = Icons.Default.Phone, label = "هاتف الولي (الأساسي)", value = currentViewingStudent.parentPhone1)
 
@@ -2902,7 +3526,9 @@ fun ClassStudentsSubview(
         var editHealthNotes by remember { mutableStateOf(student.healthNotes) }
         var editParentPhone1 by remember { mutableStateOf(student.parentPhone1) }
         var editParentPhone2 by remember { mutableStateOf(student.parentPhone2) }
-        var editGender by remember { mutableStateOf(student.gender) }
+        var editGender by remember { mutableStateOf(com.example.ui.utils.normalizeGender(student.gender)) }
+        var editBirthDate by remember { mutableStateOf(student.birthDate ?: "") }
+        var editBirthPlace by remember { mutableStateOf(student.birthPlace ?: "") }
 
         val isEditSchoolIdError = false
 
@@ -3050,6 +3676,25 @@ fun ClassStudentsSubview(
                         )
 
                         OutlinedTextField(
+                            value = editBirthDate,
+                            onValueChange = { editBirthDate = it },
+                            label = { BiTextA(ar = uiT("تاريخ الميلاد"), fr = BiFr.of("تاريخ الميلاد")) },
+                            placeholder = { Text("2018/05/21") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true
+                        )
+
+                        OutlinedTextField(
+                            value = editBirthPlace,
+                            onValueChange = { editBirthPlace = it },
+                            label = { BiTextA(ar = uiT("مكان الولادة"), fr = BiFr.of("مكان الولادة")) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true
+                        )
+
+                        OutlinedTextField(
                             value = editHealthNotes,
                             onValueChange = { editHealthNotes = it },
                             label = { BiTextA(ar = uiT("ملاحظات صحية"), fr = BiFr.of("ملاحظات صحية")) },
@@ -3071,11 +3716,13 @@ fun ClassStudentsSubview(
                                     healthNotes = editHealthNotes,
                                     parentPhone1 = editParentPhone1,
                                     parentPhone2 = editParentPhone2,
-                                    gender = editGender
+                                    gender = editGender,
+                                    birthDate = editBirthDate,
+                                    birthPlace = editBirthPlace
                                 )
                                 editingStudent = null
                                 viewingStudent = null // Closes both the edit dialog and the student profile view, returning to student list
-                                Toast.makeText(context, "تم حفظ التعديلات بنجاح! 🟢", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("تم حفظ التعديلات بنجاح! 🟢"), Toast.LENGTH_SHORT).show()
                             }
                         },
                         enabled = editName.isNotBlank() && !isEditSchoolIdError && !isEditNationalIdError,
@@ -3090,6 +3737,15 @@ fun ClassStudentsSubview(
         }
     }
 
+    if (showImportStudentsDialog) {
+        ImportStudentsDialog(
+            viewModel = viewModel,
+            section = activeSection,
+            existing = classStudents,
+            onDismiss = { showImportStudentsDialog = false }
+        )
+    }
+
     if (showAddStudentDialog) {
         val onSaveStudent = {
             if (studentName.isNotBlank()) {
@@ -3102,7 +3758,9 @@ fun ClassStudentsSubview(
                     healthNotes = studentHealthNotes,
                     parentPhone1 = studentParentPhone1,
                     parentPhone2 = studentParentPhone2,
-                    gender = studentGender
+                    gender = studentGender,
+                    birthDate = studentBirthDate,
+                    birthPlace = studentBirthPlace
                 )
                 // Clear fields
                 studentName = ""
@@ -3113,8 +3771,10 @@ fun ClassStudentsSubview(
                 studentParentPhone1 = ""
                 studentParentPhone2 = ""
                 studentGender = "ذكر"
+                studentBirthDate = ""
+                studentBirthPlace = ""
                 showAddStudentDialog = false
-                Toast.makeText(context, "تم تسجيل الطالب بنجاح! 🎉", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, com.example.ui.utils.uiT("تم تسجيل الطالب بنجاح! 🎉"), Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -3272,6 +3932,25 @@ fun ClassStudentsSubview(
                         )
 
                         OutlinedTextField(
+                            value = studentBirthDate,
+                            onValueChange = { studentBirthDate = it },
+                            label = { BiTextA(ar = uiT("تاريخ الميلاد (اختياري)"), fr = BiFr.of("تاريخ الميلاد (اختياري)")) },
+                            placeholder = { Text("2018/05/21") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true
+                        )
+
+                        OutlinedTextField(
+                            value = studentBirthPlace,
+                            onValueChange = { studentBirthPlace = it },
+                            label = { BiTextA(ar = uiT("مكان الولادة (اختياري)"), fr = BiFr.of("مكان الولادة (اختياري)")) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true
+                        )
+
+                        OutlinedTextField(
                             value = studentHealthNotes,
                             onValueChange = { studentHealthNotes = it },
                             label = { BiTextA(ar = uiT("ملاحظات صحية أو صعوبات تعلم (اختياري)"), fr = BiFr.of("ملاحظات صحية أو صعوبات تعلم (اختياري)")) },
@@ -3308,7 +3987,7 @@ fun ClassStudentsSubview(
 }
 
 @Composable
-private fun DetailItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String) {
+private fun DetailItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, valueColor: Color = BentoText) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -3321,12 +4000,207 @@ private fun DetailItem(icon: androidx.compose.ui.graphics.vector.ImageVector, la
         Icon(icon, contentDescription = null, tint = BentoPrimary, modifier = Modifier.size(20.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(text = label, fontSize = 11.sp, color = BentoPrimaryDesc, fontWeight = FontWeight.Normal)
-            Text(text = value.ifBlank { "غير مسجل" }, fontSize = 13.5.sp, color = BentoText, fontWeight = FontWeight.Bold)
+            Text(text = value.ifBlank { "غير مسجل" }, fontSize = 13.5.sp, color = valueColor, fontWeight = FontWeight.Bold)
         }
     }
 }
 
 
+
+/** نافذة دفتر غياب المعلمين (من وثائق المدير). */
+@Composable
+fun TeachersRegisterDialog(section: ClassSection, viewModel: TeacherViewModel, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val regPrefs = remember(context) { context.getSharedPreferences("teacher_settings_prefs", android.content.Context.MODE_PRIVATE) }
+    val regKey = "teachers_register_names_" + section.schoolName.trim()
+    // جدول: كل معلم في سطر مستقل (خانة اسم واحدة) فلا يختلط على المستخدم سطر بآخر ولا تدخل مسافات أو أسطر زائدة
+    val names = remember {
+        val saved = (regPrefs.getString(regKey, "") ?: "").lines().map { it.trim() }.filter { it.isNotEmpty() }
+        androidx.compose.runtime.mutableStateListOf<String>().apply {
+            if (saved.isEmpty()) { add(""); add(""); add("") } else addAll(saved)
+        }
+    }
+    fun clean(x: String) = x.replace(Regex("\\s+"), " ").trim()
+    val regCount = names.count { clean(it).isNotEmpty() }
+    AlertDialog(
+        onDismissRequest = { onDismiss() },
+        title = { Text("📒 دفتر غياب المعلمين", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text("اكتب اسم كل معلم في سطر مستقل. ستُحفظ الأسماء لهذه المدرسة.", fontSize = 12.sp)
+                names.forEachIndexed { i, nm ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("${i + 1}", fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(22.dp))
+                        OutlinedTextField(
+                            value = nm,
+                            onValueChange = { v -> names[i] = v.replace("\n", " ") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            placeholder = { Text("اسم المعلم", fontSize = 12.sp) }
+                        )
+                        IconButton(onClick = { if (names.size > 1) names.removeAt(i) else names[i] = "" }) {
+                            Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFFD32F2F))
+                        }
+                    }
+                }
+                OutlinedButton(
+                    onClick = { if (names.size < 30) names.add("") },
+                    enabled = names.size < 30,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("إضافة معلم", fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    "عدد المعلمين: $regCount (الحد الأقصى 30) — بعد الأسماء 3 خانات فارغة لأسماء جديدة. الدفتر 60 صفحة. إذا تركت الأسماء فارغة يُسحب الدفتر فارغاً بـ 8 أسطر للمعلمين لتسجّلها يدوياً.",
+                    fontSize = 11.sp, color = Color.Gray
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = regCount in 0..30,
+                onClick = {
+                    val teachersList = names.map { clean(it) }.filter { it.isNotEmpty() }
+                    regPrefs.edit().putString(regKey, teachersList.joinToString("\n")).apply()
+                    onDismiss()
+                    viewModel.runWithLoading("جاري إنشاء دفتر غياب المعلمين (60 صفحة)...") {
+                        val html = HtmlReportHelper.generateTeachersRegisterHtml(context, section, teachersList, extraRows = if (teachersList.isEmpty()) 8 else 3)
+                        HtmlReportHelper.shareHtmlAsPdf(context, html, "دفتر_غياب_المعلمين_${section.schoolName.trim().replace(" ", "_")}.pdf")
+                    }
+                }
+            ) { Text("📥 إنشاء الدفتر", fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(onClick = { onDismiss() }) { Text("إلغاء") } }
+    )
+}
+
+/** وثيقة في قائمة «وثائق المدير»: رمز وعنوان وشرح عملها وإجراء السحب. */
+private class DirectorDoc(val icon: String, val title: String, val role: String, val action: () -> Unit)
+
+/** نافذة «وثائق المدير»: وثائق مجمّعة في أقسام، لكل وثيقة شرح عملها قبل السحب. */
+@Composable
+fun DirectorDocsDialog(sections: List<ClassSection>, viewModel: TeacherViewModel, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val sec = sections.maxByOrNull { it.id }!!
+    var showTeachersRegister by remember { mutableStateOf(false) }
+    var pendingDoc by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val school = sec.schoolName.trim().replace(" ", "_")
+    fun pdf(loading: String, file: String, landscape: Boolean = false, html: () -> String) {
+        onDismiss()
+        viewModel.runWithLoading(loading) { HtmlReportHelper.shareHtmlAsPdf(context, html(), file, landscape) }
+    }
+    fun adminDoc(icon: String, ar: String, fr: String, cols: List<String>, widths: List<Int>, role: String) =
+        DirectorDoc(icon, ar, role) {
+            pdf("جاري إنشاء $ar...", "${ar.replace(" ", "_")}_$school.pdf", cols.size > 6) {
+                HtmlReportHelper.generateAdminRegisterHtml(context, sec, ar, fr, cols, widths)
+            }
+        }
+    val groups: List<Pair<String, List<DirectorDoc>>> = listOf(
+        "👥 المعلمون والعاملون" to listOf(
+            adminDoc("👥", "سجل قيد الأشخاص", "Cahier matricule du personnel",
+                listOf("الاسم واللقب|Noms et prénoms", "الدليل|Matricule", "الوظيفة|Fonction", "الرتبة|Grade", "الدرجة|Echelon",
+                    "تاريخ الوصول إلى المدرسة|Date d'arrivée", "تاريخ الذهاب عن المدرسة|Date de départ", "الملاحظات|Observations"),
+                listOf(18, 10, 14, 9, 8, 12, 13, 16),
+                "ملف العاملين في المدرسة: تسجّل فيه بيانات كل معلم وإداري (الاسم، الدليل، الوظيفة، الرتبة، الدرجة) وتاريخ وصوله إلى المدرسة وذهابه عنها."),
+            DirectorDoc("📒", "دفتر غياب المعلمين", "تسجّل فيه حضور المعلمين كل يوم: ساعة البدء وساعة المغادرة والتوقيع. تكتب أسماء المعلمين مرة واحدة ثم يُسحب الدفتر (60 صفحة).") { showTeachersRegister = true },
+            adminDoc("📣", "سجل الاستدعاء لجلسات المعلمين", "Registre des convocations aux réunions",
+                listOf("تاريخ الاستدعاء|Date de convocation", "موعد الجلسة|Date de la réunion", "الموضوع / جدول الأعمال|Objet / Ordre du jour", "المعلم المستدعى|Maître convoqué", "توقيع الاستلام|Signature de réception"), listOf(13, 13, 30, 24, 20),
+                "يثبت أنك استدعيت كل معلم إلى اجتماع محدد وفي أي موعد وبأي موضوع، وتوقيع المعلم يثبت أنه استلم الاستدعاء."),
+            adminDoc("📊", "سجل تقرير العلامات الإدارية للمعلمين", "Registre des notes administratives des maîtres",
+                listOf("اسم المعلم|Nom du maître", "القسم|Classe", "تاريخ التقييم|Date d'évaluation", "العلامة الإدارية / 20|Note administrative / 20", "ملاحظات المدير|Observations du directeur", "توقيع المعلم|Signature du maître"), listOf(22, 10, 12, 12, 28, 16),
+                "تدوّن فيه علامة المدير الإدارية لكل معلم من 20 مع ملاحظاتك وتوقيع المعلم، ويُرجع إليه عند التقييم."),
+            DirectorDoc("📝", "دفتر محاضر اجتماع المعلمين", "تكتب فيه محضر كل اجتماع: الحاضرون والغائبون وجدول الأعمال والمشاكل والقرارات المتخذة، مع توقيع سكرتير الجلسة والمدير.") {
+                pdf("جاري إنشاء دفتر محاضر اجتماع المعلمين...", "دفتر_محاضر_اجتماع_المعلمين_$school.pdf") { HtmlReportHelper.generateCouncilPvHtml(context, sec) }
+            }
+        ),
+        "✉️ المراسلات والمنشورات" to listOf(
+            adminDoc("✉️", "سجل المراسلات", "Registre de correspondance",
+                listOf("التاريخ|Date", "الجهة|Organisme", "الموضوع|Objet", "المرجع|Référence", "الملاحظات|Observations"), listOf(12, 20, 30, 14, 24),
+                "يجمع مراسلات المدرسة الرسمية مع الجهات الأخرى (المفتشية، الإدارة الجهوية، أولياء الأمور…) حسب التاريخ والموضوع."),
+            adminDoc("📤", "سجل الصادرات", "Registre du courrier départ",
+                listOf("التاريخ|Date", "المرسل إليه|Destinataire", "الموضوع|Objet", "المرفقات|Pièces jointes", "الملاحظات|Observations"), listOf(12, 22, 30, 14, 22),
+                "تسجّل فيه كل رسالة أو وثيقة تخرج من المدرسة: إلى من أُرسلت ومتى وفي أي موضوع. يثبت أن المدرسة أرسلتها."),
+            adminDoc("📥", "سجل الواردات", "Registre du courrier arrivée",
+                listOf("تاريخ الوصول|Date d'arrivée", "الجهة المرسلة|Expéditeur", "رقم وتاريخ المراسلة|N° et date du courrier", "الموضوع|Objet", "الإجراء المتخذ|Suite donnée"), listOf(12, 20, 16, 28, 24),
+                "تسجّل فيه كل رسالة أو وثيقة تصل إلى المدرسة: من أرسلها ومتى وصلت وما الإجراء المتخذ بشأنها."),
+            adminDoc("📜", "سجل المنشورات والتعليمات", "Registre des circulaires et instructions",
+                listOf("التاريخ|Date", "مصدر المنشور|Source", "رقمه وتاريخه|N° et date", "الموضوع|Objet", "ملاحظات|Observations"), listOf(11, 20, 16, 33, 20),
+                "يحفظ المنشورات والتعليمات الرسمية الواردة من الجهات العليا مع مصدرها ورقمها وتاريخها، ليرجع إليها المدير والمعلمون."),
+            adminDoc("🤝", "سجل التعاون مع الشركاء", "Registre de coopération avec les partenaires",
+                listOf("التاريخ|Date", "الشريك|Partenaire", "نوع التعاون / النشاط|Type de coopération / Activité", "النتائج|Résultats", "الملاحظات|Observations"), listOf(11, 20, 28, 22, 19),
+                "يدوّن أنشطة التعاون بين المدرسة وجهات خارجية (جمعية آباء، منظمة، مؤسسة…): من الشريك وما نوع التعاون وما النتائج.")
+        ),
+        "🏫 المدرسة والقسم" to listOf(
+            DirectorDoc("🪑", "دفتر أثاث القسم", "جرد أثاث القسم: اسم كل قطعة ووضعيتها (جيدة/متوسطة/رديئة) وعددها وتاريخ وصولها.") {
+                pdf("جاري إنشاء دفتر أثاث القسم...", "دفتر_أثاث_القسم_${sec.name.trim().replace(" ", "_")}.pdf") { HtmlReportHelper.generateClassInventoryHtml(context, sec) }
+            },
+            DirectorDoc("🚪", "دفتر زيارات المدرسة", "يسجّل فيه كل زائر للمدرسة (مفتش، مسؤول، ولي أمر…): تاريخ الزيارة واسمه ووظيفته وهدفه وملاحظاته وتوقيعه.") {
+                pdf("جاري إنشاء دفتر زيارات المدرسة...", "دفتر_زيارات_المدرسة_$school.pdf") { HtmlReportHelper.generateSchoolVisitsHtml(context, sec) }
+            },
+            adminDoc("⏰", "سجل التأخير داخل القسم", "Registre des retards",
+                listOf("التاريخ|Date", "الاسم|Nom", "القسم|Classe", "ساعة الوصول|Heure d'arrivée", "سبب التأخر|Motif du retard", "الإجراء المتخذ|Mesure prise"), listOf(11, 22, 10, 11, 22, 24),
+                "يدوّن من تأخر عن الدخول إلى القسم: من هو وفي أي ساعة وصل وما السبب وما الإجراء المتخذ."),
+            DirectorDoc("🎓", "سجل العمل التربوي", "صفحة متابعة تبيّن حال المدرسة تربويًا: التجهيزات الموجودة وما يطبقه المعلمون (التخطيط، التمارين، التقييمات، الامتحانات) ونتائج التلاميذ، مع الإجراءات المقترحة وتوقيع المدير والمفتش.") {
+                pdf("جاري إنشاء سجل العمل التربوي...", "سجل_العمل_التربوي_$school.pdf") { HtmlReportHelper.generatePedagogicalWorkHtml(context, sec) }
+            }
+        )
+    )
+    pendingDoc?.let { act ->
+        FrSchoolConfirmDialog(sec, onDismiss = { pendingDoc = null }) { pendingDoc = null; act() }
+    }
+    if (showTeachersRegister) {
+        TeachersRegisterDialog(sec, viewModel, onDismiss = { showTeachersRegister = false; onDismiss() })
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("🗂️ وثائق المدير", fontWeight = FontWeight.Bold) },
+        text = {
+            val docsScroll = rememberScrollState()
+            Box {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .verticalScrollbar(docsScroll)
+                    .verticalScroll(docsScroll)
+                    .padding(end = 8.dp)
+            ) {
+                Text("كل دفتر يُسحب فارغًا وبغلاف جاهز، لتطبعه وتملأ بياناته بخط اليد.", fontSize = 12.sp, color = Color.Gray)
+                groups.forEach { (groupTitle, docs) ->
+                    Text(groupTitle, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                    docs.forEach { d ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F7FA)),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${d.icon} ${d.title}", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                Text(d.role, fontSize = 11.5.sp, color = Color(0xFF455A64), lineHeight = 17.sp)
+                                Button(onClick = { pendingDoc = d.action }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("📥 سحب الدفتر", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (docsScroll.canScrollForward) {
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xE6534AB7)
+                ) {
+                    Text("⬇ يوجد المزيد من الدفاتر في الأسفل", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                }
+            }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
+    )
+}
 
 /** نص الإشراف على التطبيق، يظهر في واجهة الدخول وواجهة اختيار السنة الدراسية. */
 private const val APP_SUPERVISION_TEXT =
@@ -3335,24 +4209,18 @@ private const val APP_SUPERVISION_TEXT =
 private const val APP_SUPERVISION_TEXT_FR =
     "L'application Cahier de l'enseignant est supervisée par un groupe d'inspecteurs de l'enseignement fondamental, de formateurs des écoles de formation des enseignants et d'ingénieurs, afin de faciliter le travail de l'enseignant."
 
+/** نافذة «معلوماتي الشخصية والحساب»: تُستعمل من واجهة اختيار السنة ومن أعلى القائمة الجانبية. */
 @Composable
-fun BentoDashboard(
-    viewModel: TeacherViewModel,
-    classSections: List<ClassSection>,
-    allStudents: List<Student>,
-    showStats: Boolean = false
-) {
-    var showProfileDialog by remember { mutableStateOf(false) }
+fun AccountProfileDialogs(viewModel: TeacherViewModel, show: Boolean, onDismiss: () -> Unit) {
     var showDeleteAccountConfirmDialog by remember { mutableStateOf(false) }
-
     val currentUser by viewModel.currentUser.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
     val context = LocalContext.current
 
     // --- Profile Info Dialog ---
-    if (showProfileDialog) {
+    if (show) {
         AlertDialog(
-            onDismissRequest = { showProfileDialog = false },
+            onDismissRequest = { onDismiss() },
             title = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -3384,6 +4252,7 @@ fun BentoDashboard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
                         .padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
@@ -3442,7 +4311,7 @@ fun BentoDashboard(
                                             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                             val clip = android.content.ClipData.newPlainText("UID", currentUser?.uid ?: "")
                                             clipboard.setPrimaryClip(clip)
-                                            Toast.makeText(context, "تم نسخ معرف المعلم (UID)", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, com.example.ui.utils.uiT("تم نسخ معرف المعلم (UID)"), Toast.LENGTH_SHORT).show()
                                         },
                                         modifier = Modifier.size(28.dp)
                                     ) {
@@ -3460,15 +4329,18 @@ fun BentoDashboard(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
+                    HorizontalDivider()
+                            com.example.ui.screens.AppLockCompactRow()
+
                     // Sign Out Button underneath info
                     Button(
                         onClick = {
                             viewModel.signOutTeacherWithCheck(
                                 onBlocked = { msg ->
-                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_LONG).show()
                                 },
                                 onSuccess = {
-                                    showProfileDialog = false
+                                    onDismiss()
                                 }
                             )
                         },
@@ -3498,7 +4370,7 @@ fun BentoDashboard(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showProfileDialog = false }) {
+                TextButton(onClick = { onDismiss() }) {
                     BiTextA(ar = uiT("إغلاق"), fr = BiFr.of("إغلاق"), fontWeight = FontWeight.Bold)
                 }
             }
@@ -3506,6 +4378,8 @@ fun BentoDashboard(
     }
 
     // --- Delete Account Warning & Confirmation Dialog ---
+    var deleteAccountCode by remember { mutableStateOf("") }
+    LaunchedEffect(showDeleteAccountConfirmDialog) { if (!showDeleteAccountConfirmDialog) deleteAccountCode = "" }
     if (showDeleteAccountConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteAccountConfirmDialog = false },
@@ -3519,7 +4393,7 @@ fun BentoDashboard(
                 }
             },
             text = {
-                Column(
+                Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), 
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     BiTextA(ar = uiT("هل أنت متأكد تماماً من رغبتك في حذف حسابك الدراسي بالكامل؟"), fr = BiFr.of("هل أنت متأكد تماماً من رغبتك في حذف حسابك الدراسي بالكامل؟"), fontWeight = FontWeight.Bold, color = com.example.ui.theme.BentoText)
@@ -3547,15 +4421,30 @@ fun BentoDashboard(
                         style = MaterialTheme.typography.bodySmall,
                         color = com.example.ui.theme.BentoPrimaryDesc
                     )
+                    Text(
+                        text = uiT("ادخل الرقم 9999 لحذف الحساب فى الخانة:"),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFFD32F2F)
+                    )
+                    OutlinedTextField(
+                        value = deleteAccountCode,
+                        onValueChange = { deleteAccountCode = it.trim() },
+                        placeholder = { BiTextA(ar = uiT("أدخل 9999 هنا"), fr = BiFr.of("أدخل 9999 هنا")) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+                    )
                 }
             },
             confirmButton = {
                 Button(
+                    enabled = deleteAccountCode == "9999",
                     onClick = {
                         showDeleteAccountConfirmDialog = false
-                        showProfileDialog = false
+                        onDismiss()
                         viewModel.deleteTeacherAccount { success, message ->
-                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT(message), Toast.LENGTH_LONG).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
@@ -3570,6 +4459,23 @@ fun BentoDashboard(
             }
         )
     }
+
+}
+
+@Composable
+fun BentoDashboard(
+    viewModel: TeacherViewModel,
+    classSections: List<ClassSection>,
+    allStudents: List<Student>,
+    showStats: Boolean = false
+) {
+    var showProfileDialog by remember { mutableStateOf(false) }
+
+    val currentUser by viewModel.currentUser.collectAsState()
+    val appLanguage by viewModel.appLanguage.collectAsState()
+    val context = LocalContext.current
+
+    AccountProfileDialogs(viewModel, showProfileDialog) { showProfileDialog = false }
 
     Column(
         modifier = Modifier
@@ -3618,7 +4524,7 @@ fun BentoDashboard(
                         frSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = com.example.ui.theme.BentoText,
-                        maxLines = 1
+                        maxLines = 2
                     )
                 }
                 // شعار الدولة بعد كلمة «دفتر المعلم» بنفس حجم أيقونة الوجه
@@ -3640,7 +4546,7 @@ fun BentoDashboard(
         }
 
         // نص الإشراف أسفل عنوان «دفتر المعلم»
-        Text(
+        if (!BiFr.enabled) Text(
             text = APP_SUPERVISION_TEXT,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Bold,
@@ -3673,8 +4579,8 @@ fun StudentAndClassesStatsCard(
     allStudents: List<Student>,
     appLanguage: String
 ) {
-    val maleCount = allStudents.count { it.gender == "ذكر" }
-    val femaleCount = allStudents.count { it.gender == "أنثى" }
+    val femaleCount = allStudents.count { com.example.ui.utils.isGirlGender(it.gender) }
+    val maleCount = allStudents.size - femaleCount
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -3739,6 +4645,52 @@ fun StudentAndClassesStatsCard(
             }
         }
 
+        var showAllStats by remember { mutableStateOf(false) }
+        if (showAllStats) {
+            AlertDialog(
+                onDismissRequest = { showAllStats = false },
+                title = { Text("📊 إحصائيات التلاميذ", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.verticalScroll(rememberScrollState())
+                    ) {
+                        classSections.forEach { section ->
+                            val sts = allStudents.filter { it.classId == section.id }
+                            val girls = sts.count { com.example.ui.utils.isGirlGender(it.gender) }
+                            val boys = sts.size - girls
+                            val ages = sts.mapNotNull { studentAgeYears(it.birthDate) }
+                            val noDate = sts.count { studentAgeYears(it.birthDate) == null }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(com.example.ui.theme.BentoLightLavender.copy(alpha = 0.4f))
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    section.getFormattedName().replace(Regex("\\s*\\[.*?\\]"), "").trim() + " (${sts.size})",
+                                    fontWeight = FontWeight.Bold, fontSize = 13.sp
+                                )
+                                Text("👦 الأولاد: $boys    👧 البنات: $girls", fontSize = 12.sp)
+                                if (ages.isNotEmpty()) {
+                                    Text("أكبر سن: ${ages.max()} سنة", fontSize = 12.sp)
+                                    Text("أصغر سن: ${ages.min()} سنة", fontSize = 12.sp)
+                                } else {
+                                    Text("أكبر سن / أصغر سن: غير متوفر", fontSize = 12.sp, color = Color.Gray)
+                                }
+                                if (noDate > 0) {
+                                    Text("بدون تاريخ ميلاد: $noDate", fontSize = 12.sp, color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showAllStats = false }) { Text("إغلاق") } }
+            )
+        }
+
         // Card B: Sections Distribution / Counts per Section
         Card(
             modifier = Modifier
@@ -3762,7 +4714,8 @@ fun StudentAndClassesStatsCard(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(com.example.ui.theme.BentoSecondary.copy(alpha = 0.15f)),
+                            .background(com.example.ui.theme.BentoSecondary.copy(alpha = 0.15f))
+                            .clickable { showAllStats = true },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -4065,11 +5018,13 @@ fun CreateClassDialog(
     onDismiss: () -> Unit,
     onClassCreated: (schoolName: String, level: Int, sectionName: String, wilaya: String, moughataa: String, academicYear: String) -> Unit
 ) {
-    var schoolName by remember { mutableStateOf("") }
+    // آخر قسم أنشأه المعلم: منه نأخذ الولاية والمقاطعة واسم المدرسة، فلا يعيد اختيارها لكل قسم جديد
+    val lastClass = remember { existingClasses.maxByOrNull { it.id } }
+    var schoolName by remember { mutableStateOf(lastClass?.schoolName?.trim().orEmpty()) }
     val dirContext = androidx.compose.ui.platform.LocalContext.current
     var selectedLevel by remember { mutableStateOf(1) }
-    val defaultWilaya = remember { existingClasses.lastOrNull()?.wilaya?.takeIf { it.isNotBlank() } ?: mauritanianWilayas.first() }
-    val defaultMoughataa = remember { existingClasses.lastOrNull()?.moughataa?.takeIf { it.isNotBlank() } ?: firstMoughataa(dirContext, defaultWilaya) }
+    val defaultWilaya = remember { lastClass?.wilaya?.takeIf { it.isNotBlank() } ?: mauritanianWilayas.first() }
+    val defaultMoughataa = remember { lastClass?.moughataa?.takeIf { it.isNotBlank() } ?: firstMoughataa(dirContext, defaultWilaya) }
     var selectedWilaya by remember { mutableStateOf(defaultWilaya) }
     var selectedMoughataa by remember { mutableStateOf(defaultMoughataa) }
     var academicYear by remember { mutableStateOf(initialAcademicYear.ifBlank { autoAcademicYear }) }
@@ -4239,7 +5194,7 @@ fun CreateClassDialog(
                         MauritaniaDropdown(
                             label = "الولاية",
                             selectedValue = selectedWilaya,
-                            options = mauritanianWilayas,
+                            options = classWilayaOptions,
                             onValueChanged = { wilaya ->
                                 selectedWilaya = wilaya
                                 selectedMoughataa = firstMoughataa(dirContext, wilaya)
@@ -4285,7 +5240,7 @@ fun CreateClassDialog(
                                         border = BorderStroke(1.dp, BentoGrayOutline)
                                     ) {
                                         Text(
-                                            text = school,
+                                            text = com.example.ui.utils.BiFr.school(school),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = BentoPrimary,
@@ -4604,6 +5559,137 @@ fun AcademicYearSelectorDropdown(
 }
 
 
+@Composable
+fun AbsenceCellDisplay(kind: Int, onClick: () -> Unit) {
+    val bg = if (kind == 1) Color(0xFFFFF3CD) else Color(0xFFFDE0E0)
+    val fg = if (kind == 1) Color(0xFF8A6D00) else Color(0xFFB00020)
+    Box(
+        modifier = Modifier
+            .width(85.dp)
+            .height(48.dp)
+            .background(bg, RoundedCornerShape(8.dp))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = if (kind == 1) "غ|م" else "غ|غ|م",
+            color = fg,
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+fun AbsenceLongPressBox(onLongPress: () -> Unit, content: @Composable (FocusRequester) -> Unit) {
+    val fr = remember { FocusRequester() }
+    val vc = androidx.compose.ui.platform.LocalViewConfiguration.current
+    val latest by rememberUpdatedState(onLongPress)
+    // الضغط المطول يُرصد دون استهلاك اللمس، فتبقى الخانة تعمل كالمعتاد (لوحة المفاتيح، المؤشر، المسح)
+    Box(
+        modifier = Modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                val start = System.currentTimeMillis()
+                val up = withTimeoutOrNull(vc.longPressTimeoutMillis) {
+                    waitForUpOrCancellation(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                }
+                if (up == null && System.currentTimeMillis() - start >= vc.longPressTimeoutMillis - 30) {
+                    latest()
+                    // نستهلك بقية اللمسة حتى لا تظهر قائمة تحديد النص
+                    do {
+                        val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        ev.changes.forEach { it.consume() }
+                    } while (ev.changes.any { it.pressed })
+                }
+            }
+        }
+    ) {
+        content(fr)
+    }
+}
+
+@Composable
+fun AbsenceChoiceDialog(
+    studentName: String,
+    subjectName: String,
+    currentKind: Int,
+    onDismiss: () -> Unit,
+    onPick: (Int) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(uiT("تسجيل غياب"), fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("$studentName - $subjectName", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = { onPick(1) }, modifier = Modifier.fillMaxWidth()) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(uiT("غائب بمبرر (غ|م)"), fontWeight = FontWeight.Bold)
+                        Text(uiT("لا تُحسب المادة في معدل الفصل ولا في المجموع."), style = MaterialTheme.typography.labelSmall)
+                        Text(uiT("يُقبل مرة واحدة في السنة لكل مادة، وتكراره يُحسب بدون مبرر."), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                OutlinedButton(onClick = { onPick(2) }, modifier = Modifier.fillMaxWidth()) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(uiT("غائب بدون مبرر (غ|غ|م)"), fontWeight = FontWeight.Bold)
+                        Text(uiT("تُحسب صفرًا في المادة."), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                if (currentKind != 0) {
+                    OutlinedButton(onClick = { onPick(0) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(uiT("إلغاء الغياب وإدراج النتيجة"), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(uiT("إخفاء")) } }
+    )
+}
+
+@Composable
+fun AbsenceHelpDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(uiT("استعلام عن الغياب"), fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(uiT("1 - اضغط مطولًا على خانة النتيجة."))
+                Text(uiT("أولًا: الأفضل إجراء امتحان متأخر"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
+                Text(uiT("أفضل حل للتلميذ المتغيب هو أن تُجري له امتحانًا متأخرًا (استدراكيًا) في المواد التي غاب عنها، ثم ترصد درجته في الخانة نفسها. فيزول الغياب تلقائيًا ويُحسب كبقية التلاميذ، وبذلك لا تحتاج إلى أي حسابات خاصة، ويكون المعدل والرتبة عادلين."))
+                Text(uiT("لا تسجّل الغياب بمبرر إلا إذا منع التلميذ مانع حقيقي من الامتحان المتأخر، كمرض طويل أو سفر اضطراري أو ظرف قاهر."))
+                Text(uiT("كيف أسجّل الغياب؟"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
+                Text(uiT("بعد الضغط المطوّل اختر:"))
+                Text(uiT("1 - غائب بمبرر (غ|م): لا تُحسب المادة في المعدل ولا في المجموع. مثال: غاب عن مادة نقاطها 30، فيُحسب معدله على بقية المواد فقط."))
+                Text(uiT("2 - غائب بدون مبرر (غ|غ|م): تُحسب المادة صفرًا في المعدل والمجموع."))
+                Text(uiT("لإلغاء الغياب: افتح الخانة واختر «إلغاء الغياب وإدراج النتيجة»، أو اكتب الدرجة مباشرة فيزول الغياب تلقائيًا. وإذا ضغطت مطولًا بالخطأ فاختر «إخفاء»."))
+                Text(uiT("قواعد العدل"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
+                Text(uiT("- يُقبل المبرر مرة واحدة في السنة لكل مادة. إذا تكرر الغياب بمبرر عن المادة نفسها في فصل آخر فيُحسب تلقائيًا بدون مبرر (صفرًا)."))
+                Text(uiT("- إذا غاب التلميذ بمبرر عن مواد مجموعها أكثر من نصف مجموع الفصل (أكثر من 100 من 200) فلا معدل له في ذلك الفصل، ويُعامل كالغائب عن كل المواد."))
+                Text(uiT("- الغياب التام عن الفصل الأخير يمنع النجاح، لأن الفصل الأخير ضارب 3."))
+                Text(uiT("الغائب عن كل المواد، أو عن أكثر من نصف المجموع بمبرر"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
+                Text(uiT("- لا معدل له في ذلك الفصل، ويظهر «-»."))
+                Text(uiT("- قراره في الفصل الأول والثاني «غائب»، فلا يُحسب ناجحًا ولا راسبًا."))
+                Text(uiT("- في الفصل الثالث يُحسب راسبًا."))
+                Text(uiT("الترتيب"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
+                Text(uiT("1 - الناجحون بحسب المعدل."))
+                Text(uiT("2 - الراسبون بحسب المعدل."))
+                Text(uiT("3 - من غاب بمبرر عن أكثر من نصف المجموع (بلا معدل)."))
+                Text(uiT("4 - من غاب بمبرر عن كل المواد (بلا معدل)."))
+                Text(uiT("5 - من معدله 0، ومنهم الغائب بدون مبرر."))
+                Text(uiT("في الكشوف واللوائح"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
+                Text(uiT("يظهر «غ|م» و«غ|غ|م» في الخانات، ويُشرح معناهما أسفل الجدول قبل التوقيعات."))
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(uiT("حسنًا")) } }
+    )
+}
+
 // --- TAB 1: GRADES ENTRY ---
 @Composable
 fun GradesEntryTab(
@@ -4632,6 +5718,7 @@ fun GradesEntryTab(
     val isFinalTermOnlyFeatureEnabled by viewModel.isFinalTermOnlyFeatureEnabled.collectAsState()
 
     val manualTermAverages by viewModel.manualTermAverages.collectAsState()
+    val allAbsences by viewModel.absences.collectAsState()
     val availableSubjects = remember(subjects, activeTermId) {
         if (activeTermId == 4) {
             listOf(
@@ -4659,6 +5746,7 @@ fun GradesEntryTab(
     var showSubjectDialog by remember { mutableStateOf(false) }
     var showStudentDialog by remember { mutableStateOf(false) }
     var showActivationPromoDialog by remember { mutableStateOf(false) }
+    var activationViaWhatsApp by remember { mutableStateOf(false) }
     var targetTermNameForActivation by remember { mutableStateOf<String?>(null) }
     var showPullOptionsDialog by remember { mutableStateOf(false) }
     var showStudentSelectorInDialog by remember { mutableStateOf(false) }
@@ -4691,12 +5779,19 @@ fun GradesEntryTab(
         store.putLong(context, gradingPlaceKey + "student", selectedStudentId)
     }
 
-    val gradingProgressInfo = remember(classStudents, subjects, grades, manualTermAverages, activeTermId) {
+    val gradingProgressInfo = remember(classStudents, subjects, grades, manualTermAverages, activeTermId, allAbsences) {
         val totalStudents = classStudents.size
         if (totalStudents == 0) return@remember Triple(0, 0, 0)
 
         val studentIds = classStudents.map { it.id }.toSet()
         val subjectIds = subjects.map { it.id }.toSet()
+        // خانات الغياب المبرر (بلا درجة) تُعدّ مرصودة
+        val justifiedCount: (Int) -> Int = { term ->
+            allAbsences.count { a ->
+                a.justified && a.termId == term && a.studentId in studentIds && a.subjectId in subjectIds &&
+                    grades.none { g -> g.studentId == a.studentId && g.subjectId == a.subjectId && g.termId == term }
+            }
+        }
 
         if (activeTermId == 4) {
             val totalRequired = totalStudents * (subjectIds.size + 2)
@@ -4706,15 +5801,15 @@ fun GradesEntryTab(
             classStudents.forEach { student ->
                 val hasT1Manual = manualTermAverages.any { it.studentId == student.id && it.termId == 1 && it.averageScore > 0.0 }
                 val t1Grades = grades.filter { it.studentId == student.id && it.termId == 1 }
-                val hasT1Grades = subjectIds.isNotEmpty() && subjectIds.all { sid -> t1Grades.any { it.subjectId == sid } }
+                val hasT1Grades = subjectIds.isNotEmpty() && subjectIds.all { sid -> t1Grades.any { it.subjectId == sid } || allAbsences.any { a -> a.justified && a.studentId == student.id && a.termId == 1 && a.subjectId == sid } }
                 if (hasT1Manual || hasT1Grades) prevTermsEntered++
 
                 val hasT2Manual = manualTermAverages.any { it.studentId == student.id && it.termId == 2 && it.averageScore > 0.0 }
                 val t2Grades = grades.filter { it.studentId == student.id && it.termId == 2 }
-                val hasT2Grades = subjectIds.isNotEmpty() && subjectIds.all { sid -> t2Grades.any { it.subjectId == sid } }
+                val hasT2Grades = subjectIds.isNotEmpty() && subjectIds.all { sid -> t2Grades.any { it.subjectId == sid } || allAbsences.any { a -> a.justified && a.studentId == student.id && a.termId == 2 && a.subjectId == sid } }
                 if (hasT2Manual || hasT2Grades) prevTermsEntered++
             }
-            val normalGradesCount = grades.count { it.termId == 3 && it.studentId in studentIds && it.subjectId in subjectIds }
+            val normalGradesCount = grades.count { it.termId == 3 && it.studentId in studentIds && it.subjectId in subjectIds } + justifiedCount(3)
 
             val totalEntered = (prevTermsEntered + normalGradesCount).coerceAtMost(totalRequired)
             val percent = ((totalEntered * 100) / totalRequired).coerceIn(0, 100)
@@ -4723,7 +5818,7 @@ fun GradesEntryTab(
             val totalRequired = totalStudents * subjectIds.size
             if (totalRequired == 0) return@remember Triple(0, 0, 0)
 
-            val totalEntered = grades.count { it.termId == activeTermId && it.studentId in studentIds && it.subjectId in subjectIds }.coerceAtMost(totalRequired)
+            val totalEntered = (grades.count { it.termId == activeTermId && it.studentId in studentIds && it.subjectId in subjectIds } + justifiedCount(activeTermId)).coerceAtMost(totalRequired)
             val percent = ((totalEntered * 100) / totalRequired).coerceIn(0, 100)
             Triple(totalEntered, totalRequired, percent)
         }
@@ -4746,6 +5841,23 @@ fun GradesEntryTab(
     ) {
         if (isGradingActive && ((entryMode == 0 && activeSubject != null) || (entryMode == 1 && activeStudent != null))) {
             var globalSaveAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+            // حفظ تلقائي عند مغادرة صفحة الرصد بأي طريقة (زر الرجوع، رجوع الهاتف، تبويب آخر):
+            // آخر خانة تُكتب لا يخرج منها التركيز، فلا تُحفظ إلا بزر الحفظ، فتضيع إن غادر المستخدم دونه
+            val gradingLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+            DisposableEffect(gradingLifecycleOwner) {
+                // وكذلك عند خروج التطبيق إلى الخلفية (زر الرئيسية أو تبديل التطبيق) فقد يُغلقه النظام ولا يعود
+                val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                        try { globalSaveAction?.invoke() } catch (e: Exception) { e.printStackTrace() }
+                    }
+                }
+                gradingLifecycleOwner.lifecycle.addObserver(obs)
+                onDispose {
+                    gradingLifecycleOwner.lifecycle.removeObserver(obs)
+                    try { globalSaveAction?.invoke() } catch (e: Exception) { e.printStackTrace() }
+                }
+            }
 
             // Highly compact summary header to maximize screen space for the students list
             Row(
@@ -4777,28 +5889,34 @@ fun GradesEntryTab(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Black,
                         color = BentoText
+               ,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 
+                var showAbsHelpX by remember { mutableStateOf(false) }
+                if (showAbsHelpX) AbsenceHelpDialog(onDismiss = { showAbsHelpX = false })
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(onClick = { showAbsHelpX = true }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Info, contentDescription = uiT("استعلام عن الغياب"), tint = MaterialTheme.colorScheme.primary)
+                    }
                     Button(
                         onClick = { globalSaveAction?.invoke() },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(0.dp),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
-                            .height(34.dp)
+                            .size(40.dp)
                             .testTag("save_grades_top_sticky_button")
                     ) {
-                        Icon(Icons.Default.Save, contentDescription = "حفظ", modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(AppLocalization.tr("save_results_short", "حفظ النتائج 💾", appLanguage), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.Save, contentDescription = "حفظ النتائج", modifier = Modifier.size(18.dp))
                     }
 
                     Button(
@@ -4807,13 +5925,11 @@ fun GradesEntryTab(
                             containerColor = MaterialTheme.colorScheme.error,
                             contentColor = MaterialTheme.colorScheme.onError
                         ),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(0.dp),
                         shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.height(34.dp)
+                        modifier = Modifier.size(40.dp)
                     ) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Text(AppLocalization.tr("back_modify_options", "رجوع ↩️", appLanguage), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.ArrowBack, contentDescription = "رجوع", modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -4893,7 +6009,7 @@ fun GradesEntryTab(
                                     viewModel.saveStudentManualTermAverage(studentId, 1, p)
                                     recentlySavedSubjectStudentIds[studentId] = System.currentTimeMillis()
                                 } else {
-                                    Toast.makeText(context, "الرجاء كتابة معدل صحيح بين 0 و 20", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("الرجاء كتابة معدل صحيح بين 0 و 20"), Toast.LENGTH_SHORT).show()
                                 }
                             } else if (userTouchedScoreIds[studentId] == true) {
                                 viewModel.deleteStudentManualTermAverage(studentId, 1)
@@ -4905,7 +6021,7 @@ fun GradesEntryTab(
                                     viewModel.saveStudentManualTermAverage(studentId, 2, p)
                                     recentlySavedSubjectStudentIds[studentId] = System.currentTimeMillis()
                                 } else {
-                                    Toast.makeText(context, "الرجاء كتابة معدل صحيح بين 0 و 20", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("الرجاء كتابة معدل صحيح بين 0 و 20"), Toast.LENGTH_SHORT).show()
                                 }
                             } else if (userTouchedScoreIds[studentId] == true) {
                                 viewModel.deleteStudentManualTermAverage(studentId, 2)
@@ -4947,12 +6063,12 @@ fun GradesEntryTab(
                                     }
                                 }
                                 if (errorFound) {
-                                    Toast.makeText(context, "الرجاء كتابة معدلات صحيحة بين 0 و 20", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("الرجاء كتابة معدلات صحيحة بين 0 و 20"), Toast.LENGTH_LONG).show()
                                 } else {
                                     viewModel.saveManualTermAveragesBulk(1, averagesMap) {
                                         val now = System.currentTimeMillis()
                                         savedNow.forEach { id -> recentlySavedSubjectStudentIds[id] = now }
-                                        Toast.makeText(context, "تم حفظ معدلات الفصل الأول بنجاح!", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, com.example.ui.utils.uiT("تم حفظ معدلات الفصل الأول بنجاح!"), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             } else if (activeSubject.id == -102L) {
@@ -4971,12 +6087,12 @@ fun GradesEntryTab(
                                     }
                                 }
                                 if (errorFound) {
-                                    Toast.makeText(context, "الرجاء كتابة معدلات صحيحة بين 0 و 20", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("الرجاء كتابة معدلات صحيحة بين 0 و 20"), Toast.LENGTH_LONG).show()
                                 } else {
                                     viewModel.saveManualTermAveragesBulk(2, averagesMap) {
                                         val now = System.currentTimeMillis()
                                         savedNow.forEach { id -> recentlySavedSubjectStudentIds[id] = now }
-                                        Toast.makeText(context, "تم حفظ معدلات الفصل الثاني بنجاح!", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, com.example.ui.utils.uiT("تم حفظ معدلات الفصل الثاني بنجاح!"), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             } else {
@@ -4990,24 +6106,24 @@ fun GradesEntryTab(
                                         if (parseVal != null && parseVal in 0.0..activeSubject.maxPoints.toDouble()) {
                                             parseList.add(Grade(studentId, activeSubject.id, targetGradeTerm, parseVal))
                                             savedNow.add(studentId)
-                                        } else {
+                                        } else if (parseVal != null) {
                                             errorFound = true
                                         }
                                     }
                                 }
 
+                                // تُحفظ الدرجات الصحيحة دائمًا حتى لو وُجدت خانة واحدة خارج الحد (لا يضيع رصد القسم كله بسبب خانة)
+                                if (parseList.isNotEmpty() && viewModel.saveGrades(parseList)) {
+                                    val now = System.currentTimeMillis()
+                                    savedNow.forEach { id -> recentlySavedSubjectStudentIds[id] = now }
+                                    if (!errorFound) Toast.makeText(context, com.example.ui.utils.uiT("تم حفظ درجات المادة بنجاح!"), Toast.LENGTH_SHORT).show()
+                                }
                                 if (errorFound) {
                                     Toast.makeText(
                                         context,
                                         "الرجاء كتابة درجات صحيحة بين 0 و ${activeSubject.maxPoints}",
                                         Toast.LENGTH_LONG
                                     ).show()
-                                } else {
-                                    if (viewModel.saveGrades(parseList)) {
-                                        val now = System.currentTimeMillis()
-                                        savedNow.forEach { id -> recentlySavedSubjectStudentIds[id] = now }
-                                        Toast.makeText(context, "تم حفظ درجات المادة بنجاح!", Toast.LENGTH_SHORT).show()
-                                    }
                                 }
                             }
                         }
@@ -5024,10 +6140,24 @@ fun GradesEntryTab(
                         .fillMaxWidth()
                 ) {
                     val activeProgressTotal = classStudents.size
-                    val activeProgressCompleted = currentScoresInput.values.count { it.isNotBlank() }
+                    val progTermAbs = if (activeTermId == 4) 3 else activeTermId
+                    // الغياب (بمبرر أو بدون مبرر) يُحسب بندًا مرصودًا في الشريط
+                    val activeProgressCompleted = classStudents.count { st ->
+                        !currentScoresInput[st.id].isNullOrBlank() ||
+                            ((activeSubject?.id ?: 0L) > 0 && viewModel.absenceKind(st.id, activeSubject!!.id, progTermAbs) != 0)
+                    }
                     val activeProgressPercent = if (activeProgressTotal > 0) activeProgressCompleted.toFloat() / activeProgressTotal else 0f
 
-                    Card(
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(12.dp)),
+                        verticalArrangement = Arrangement.Top
+                    ) {
+                            item {
+Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 10.dp),
@@ -5036,10 +6166,9 @@ fun GradesEntryTab(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f))
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Row(
+                            Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 BiText(ar = uiT("شريط تقدم رصد المادة للقسم 📊"), fr = BiFr.of("شريط تقدم رصد المادة للقسم 📊"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
                                 BiText(ar = uiTf("تم رصد {0} من {1} طالب ({2}%)", activeProgressCompleted, activeProgressTotal, (activeProgressPercent * 100).toInt()), fr = BiFr.f("تم رصد {0} من {1} طالب ({2}%)", activeProgressCompleted, activeProgressTotal, (activeProgressPercent * 100).toInt()), fontSize = 11.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.secondary)
@@ -5056,15 +6185,7 @@ fun GradesEntryTab(
                             )
                         }
                     }
-
-                    LazyColumn(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
-                            .clip(RoundedCornerShape(12.dp)),
-                        verticalArrangement = Arrangement.Top
-                    ) {
+                            }
                         if (classStudents.isEmpty()) {
                             item {
                                 EmptyStateCard(
@@ -5114,7 +6235,27 @@ fun GradesEntryTab(
                                         val isSavedVisual = recentlySavedSubjectStudentIds.containsKey(student.id) &&
                                                 (System.currentTimeMillis() - (recentlySavedSubjectStudentIds[student.id] ?: 0L) < 1000L)
 
-                                        OutlinedTextField(
+                                        var showAbsDlgX by remember { mutableStateOf(false) }
+val absTermX = if (activeTermId == 4) 3 else activeTermId
+val absKindX = remember(allAbsences, grades, student.id, activeSubject?.id, absTermX) { if ((activeSubject?.id ?: 0L) > 0) viewModel.absenceKind(student.id, activeSubject!!.id, absTermX) else 0 }
+if (showAbsDlgX && activeSubject!!.id > 0) {
+    AbsenceChoiceDialog(
+        studentName = student.name,
+        subjectName = activeSubject!!.name,
+        currentKind = absKindX,
+        onDismiss = { showAbsDlgX = false },
+        onPick = { k ->
+            showAbsDlgX = false
+            viewModel.setAbsence(student.id, activeSubject!!.id, absTermX, k)
+            currentScoresInput[student.id] = if (k == 2) "0" else ""
+            userTouchedScoreIds.remove(student.id)
+        }
+    )
+}
+if (absKindX != 0) {
+    AbsenceCellDisplay(kind = absKindX, onClick = { showAbsDlgX = true })
+} else if (activeSubject!!.id < 0) {
+OutlinedTextField(
                                             value = currentScoresInput[student.id] ?: "",
                                             onValueChange = { newVal ->
                                                 userTouchedScoreIds[student.id] = true
@@ -5160,6 +6301,57 @@ fun GradesEntryTab(
                                                 focusedContainerColor = if (isSavedVisual) Color(0xFFE8F5E9) else Color.White
                                             )
                                         )
+} else {
+AbsenceLongPressBox(onLongPress = { showAbsDlgX = true }) { absFr ->
+OutlinedTextField(
+                                            value = currentScoresInput[student.id] ?: "",
+                                            onValueChange = { newVal ->
+                                                userTouchedScoreIds[student.id] = true
+                                                if (newVal.isEmpty()) {
+                                                    currentScoresInput[student.id] = newVal
+                                                } else {
+                                                    val parseVal = newVal.toDoubleOrNull()
+                                                    if (parseVal != null || newVal.endsWith(".")) {
+                                                        val limit = if (activeSubject!!.id < 0) 20.0 else activeSubject!!.maxPoints.toDouble()
+                                                        if (parseVal == null || parseVal <= limit) {
+                                                            currentScoresInput[student.id] = newVal
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            placeholder = { Text(if (activeSubject!!.id < 0) "0-20" else "0-${activeSubject!!.maxPoints}", fontSize = 11.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                                            keyboardActions = KeyboardActions(
+                                                onNext = {
+                                                    saveSingleStudentScoreMode0(student.id)
+                                                    defaultKeyboardAction(ImeAction.Next)
+                                                },
+                                                onDone = {
+                                                    saveSingleStudentScoreMode0(student.id)
+                                                }
+                                            ),
+                                            shape = RoundedCornerShape(8.dp),
+                                            textStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                                            modifier = Modifier
+                                                .width(85.dp)
+                                                .height(48.dp)
+                                                .onFocusChanged { focusState ->
+                                                    if (!focusState.isFocused) {
+                                                        saveSingleStudentScoreMode0(student.id)
+                                                    }
+                                                }
+                                                .focusRequester(absFr)
+.testTag("score_input_${student.id}"),
+                                            singleLine = true,
+                                            colors = OutlinedTextFieldDefaults.colors(
+                                                unfocusedBorderColor = if (isSavedVisual) Color(0xFF2E7D32) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                                                focusedBorderColor = if (isSavedVisual) Color(0xFF2E7D32) else MaterialTheme.colorScheme.primary,
+                                                unfocusedContainerColor = if (isSavedVisual) Color(0xFFE8F5E9) else Color.White,
+                                                focusedContainerColor = if (isSavedVisual) Color(0xFFE8F5E9) else Color.White
+                                            )
+                                        )
+}
+}
                                     }
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
                                 }
@@ -5167,8 +6359,6 @@ fun GradesEntryTab(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
-                    AppFooter()
                 }
             } else {
                 // Bulk enter subject results for a single Student
@@ -5241,7 +6431,7 @@ fun GradesEntryTab(
                                     viewModel.saveSingleGrade(activeStudent.id, subjectId, p, targetGradeTerm)
                                     recentlySavedSubjectIds[subjectId] = System.currentTimeMillis()
                                 } else {
-                                    Toast.makeText(context, "الرجاء كتابة درجة صحيحة بين 0 و $limit", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("الرجاء كتابة درجة صحيحة بين 0 و $limit"), Toast.LENGTH_SHORT).show()
                                 }
                             } else if (userTouchedSubjectIds[subjectId] == true) {
                                 viewModel.deleteGrade(activeStudent.id, subjectId, targetGradeTerm)
@@ -5257,7 +6447,7 @@ fun GradesEntryTab(
                                 if (p != null && p in 0.0..20.0) {
                                     viewModel.saveStudentManualTermAverage(activeStudent.id, 1, p)
                                 } else {
-                                    Toast.makeText(context, "الرجاء كتابة معدل صحيح بين 0 و 20", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("الرجاء كتابة معدل صحيح بين 0 و 20"), Toast.LENGTH_SHORT).show()
                                 }
                             } else if (userTouchedTerm1Avg.value) {
                                 viewModel.deleteStudentManualTermAverage(activeStudent.id, 1)
@@ -5273,7 +6463,7 @@ fun GradesEntryTab(
                                 if (p != null && p in 0.0..20.0) {
                                     viewModel.saveStudentManualTermAverage(activeStudent.id, 2, p)
                                 } else {
-                                    Toast.makeText(context, "الرجاء كتابة معدل صحيح بين 0 و 20", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("الرجاء كتابة معدل صحيح بين 0 و 20"), Toast.LENGTH_SHORT).show()
                                 }
                             } else if (userTouchedTerm2Avg.value) {
                                 viewModel.deleteStudentManualTermAverage(activeStudent.id, 2)
@@ -5294,7 +6484,7 @@ fun GradesEntryTab(
                                     if (parseVal != null && parseVal in 0.0..limit) {
                                         parseList.add(Grade(activeStudent!!.id, subjectId, targetGradeTerm, parseVal))
                                         savedNow.add(subjectId)
-                                    } else {
+                                    } else if (parseVal != null) {
                                         errorFound = true
                                     }
                                 }
@@ -5321,18 +6511,18 @@ fun GradesEntryTab(
                                 }
                             }
 
+                            // تُحفظ الدرجات الصحيحة دائمًا حتى لو وُجدت خانة واحدة خارج الحد
+                            if (parseList.isNotEmpty() && viewModel.saveGrades(parseList)) {
+                                val now = System.currentTimeMillis()
+                                savedNow.forEach { id -> recentlySavedSubjectIds[id] = now }
+                                if (!errorFound) Toast.makeText(context, com.example.ui.utils.uiT("تم حفظ درجات الطالب بنجاح!"), Toast.LENGTH_SHORT).show()
+                            }
                             if (errorFound) {
                                 Toast.makeText(
                                     context,
-                                    "الرجاء كتابة درجات ومعدلات صحيحة لا تتعدى الحد المسموح (0 - 20)",
+                                    com.example.ui.utils.uiT("الرجاء كتابة درجات ومعدلات صحيحة لا تتعدى الحد المسموح (0 - 20)"),
                                     Toast.LENGTH_LONG
                                 ).show()
-                            } else {
-                                if (viewModel.saveGrades(parseList)) {
-                                    val now = System.currentTimeMillis()
-                                    savedNow.forEach { id -> recentlySavedSubjectIds[id] = now }
-                                    Toast.makeText(context, "تم حفظ درجات الطالب بنجاح!", Toast.LENGTH_SHORT).show()
-                                }
                             }
                         }
                     }
@@ -5347,10 +6537,24 @@ fun GradesEntryTab(
                             .fillMaxWidth()
                     ) {
                         val activeProgressTotal = subjects.size
-                        val activeProgressCompleted = studentScoresInput.values.count { it.isNotBlank() }
+                        val progTermAbs = if (activeTermId == 4) 3 else activeTermId
+                        // الغياب (بمبرر أو بدون مبرر) يُحسب مادةً مرصودة في الشريط
+                        val activeProgressCompleted = subjects.count { sb ->
+                            !studentScoresInput[sb.id].isNullOrBlank() ||
+                                (activeStudent != null && sb.id > 0 && viewModel.absenceKind(activeStudent.id, sb.id, progTermAbs) != 0)
+                        }
                         val activeProgressPercent = if (activeProgressTotal > 0) activeProgressCompleted.toFloat() / activeProgressTotal else 0f
 
-                        Card(
+                        LazyColumn(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(12.dp)),
+                            verticalArrangement = Arrangement.Top
+                        ) {
+                            item {
+Card(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 10.dp),
@@ -5359,11 +6563,10 @@ fun GradesEntryTab(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f))
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                                Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                     BiText(ar = uiT("شريط تقدم رصد الطالب للمواد 📊"), fr = BiFr.of("شريط تقدم رصد الطالب للمواد 📊"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
                                     BiText(ar = uiTf("تم رصد {0} من {1} مادة ({2}%)", activeProgressCompleted, activeProgressTotal, (activeProgressPercent * 100).toInt()), fr = BiFr.f("تم رصد {0} من {1} مادة ({2}%)", activeProgressCompleted, activeProgressTotal, (activeProgressPercent * 100).toInt()), fontSize = 11.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.secondary)
                                 }
@@ -5379,15 +6582,7 @@ fun GradesEntryTab(
                                 )
                             }
                         }
-
-                        LazyColumn(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
-                                .clip(RoundedCornerShape(12.dp)),
-                            verticalArrangement = Arrangement.Top
-                        ) {
+                            }
                             if (activeTermId == 4) {
                                 item {
                                     Card(
@@ -5504,7 +6699,28 @@ fun GradesEntryTab(
                                         val isSavedVisual = recentlySavedSubjectIds.containsKey(subject.id) &&
                                                 (System.currentTimeMillis() - (recentlySavedSubjectIds[subject.id] ?: 0L) < 1000L)
 
-                                        OutlinedTextField(
+                                        var showAbsDlgX by remember { mutableStateOf(false) }
+val absTermX = if (activeTermId == 4) 3 else activeTermId
+val absKindX = remember(allAbsences, grades, activeStudent?.id, subject.id, absTermX) { if (subject.id > 0 && activeStudent != null) viewModel.absenceKind(activeStudent.id, subject.id, absTermX) else 0 }
+if (showAbsDlgX && subject.id > 0 && activeStudent != null) {
+    AbsenceChoiceDialog(
+        studentName = activeStudent.name,
+        subjectName = subject.name,
+        currentKind = absKindX,
+        onDismiss = { showAbsDlgX = false },
+        onPick = { k ->
+            showAbsDlgX = false
+            viewModel.setAbsence(activeStudent.id, subject.id, absTermX, k)
+            studentScoresInput[subject.id] = if (k == 2) "0" else ""
+            userTouchedSubjectIds.remove(subject.id)
+        }
+    )
+}
+if (absKindX != 0) {
+    AbsenceCellDisplay(kind = absKindX, onClick = { showAbsDlgX = true })
+} else {
+AbsenceLongPressBox(onLongPress = { showAbsDlgX = true }) { absFr ->
+OutlinedTextField(
                                             value = studentScoresInput[subject.id] ?: "",
                                             onValueChange = { newVal ->
                                                 userTouchedSubjectIds[subject.id] = true
@@ -5541,7 +6757,8 @@ fun GradesEntryTab(
                                                         saveSingleSubjectScoreMode1(subject.id)
                                                     }
                                                 }
-                                                .testTag("score_input_sub_${subject.id}"),
+                                                .focusRequester(absFr)
+.testTag("score_input_sub_${subject.id}"),
                                             singleLine = true,
                                             colors = OutlinedTextFieldDefaults.colors(
                                                 unfocusedBorderColor = if (isSavedVisual) Color(0xFF2E7D32) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
@@ -5550,14 +6767,14 @@ fun GradesEntryTab(
                                                 focusedContainerColor = if (isSavedVisual) Color(0xFFE8F5E9) else Color.White
                                             )
                                         )
+}
+}
                                     }
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(6.dp))
-                        AppFooter()
                     }
                 }
             }
@@ -5565,20 +6782,17 @@ fun GradesEntryTab(
             // STEP 1: CONFIGURATION & SELECTION VIEW
             Spacer(modifier = Modifier.height(8.dp))
 
-            Text(
-                text = AppLocalization.tr("grades_entry_title", "رصد وإدخال درجات الطلاب 📝", appLanguage),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = AppLocalization.tr("grades_entry_subtitle", "يرجى تحديد الفصل الدراسي وطريقة الإدخال ثم المادة لبدء واجهة رصد العلامات.", appLanguage),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            var showResultsGuide by remember { mutableStateOf(false) }
+            if (showResultsGuide) UserGuideDialog(onDismiss = { showResultsGuide = false }, section = "results")
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+            BiText(ar = AppLocalization.tr("grades_entry_title", "رصد وإدخال درجات الطلاب 📝", appLanguage), fr = if (appLanguage == "fr") null else BiFr.of("رصد وإدخال درجات الطلاب 📝"), fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary, fontSize = 18.sp)
+                }
+            }
+            BiText(ar = AppLocalization.tr("grades_entry_subtitle", "يرجى تحديد الفصل الدراسي وطريقة الإدخال ثم المادة لبدء واجهة رصد العلامات.", appLanguage), fr = if (appLanguage == "fr") null else BiFr.of("يرجى تحديد الفصل الدراسي وطريقة الإدخال ثم المادة لبدء واجهة رصد العلامات."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             
             if (activeClass != null) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 
                 val (totalEntered, totalRequired, progressPercent) = gradingProgressInfo
                 val progressColor = if (progressPercent == 100) Color(0xFF2E7D32) else MaterialTheme.colorScheme.primary
@@ -5592,7 +6806,7 @@ fun GradesEntryTab(
                     colors = CardDefaults.cardColors(containerColor = progressColor.copy(alpha = 0.05f)),
                     border = BorderStroke(1.dp, progressColor.copy(alpha = 0.2f))
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column(modifier = Modifier.padding(10.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -5643,7 +6857,7 @@ fun GradesEntryTab(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Term Selector Dropdown Card
             var expandedGradeTermDropdown by remember { mutableStateOf(false) }
@@ -5686,6 +6900,79 @@ fun GradesEntryTab(
                 }
             }
 
+            if (activeClass != null && (activeClass.level == 5 || activeClass.level == 6)) {
+                val concoursOn = remember(subjects, customizations, activeClass.id) {
+                    viewModel.isConcoursMode(activeClass.id, activeClass.level)
+                }
+                var confirmConcours by remember { mutableStateOf(false) }
+                var confirmConcoursOff by remember { mutableStateOf(false) }
+                if (confirmConcoursOff) {
+                    AlertDialog(
+                        onDismissRequest = { confirmConcoursOff = false },
+                        title = { Text(uiT("إلغاء نظام تنقيط المسابقة"), fontWeight = FontWeight.Bold) },
+                        text = {
+                            Column(modifier = Modifier.verticalScroll(rememberScrollState())) { Text(uiT("تعود التربية الفنية والرياضة البدنية إلى الظهور في المعدل والكشوف، وتعود نقاط المواد إلى ما كانت عليه قبل التفعيل. وتعود الدرجات الأصلية كما كانت، وما رُصد أثناء التفعيل يُحوَّل بالنسبة إلى النقاط القديمة."), fontSize = 13.sp, lineHeight = 19.sp) }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                confirmConcoursOff = false
+                                viewModel.disableConcoursMode(activeClass.id) {
+                                    Toast.makeText(context, com.example.ui.utils.uiT("تم إلغاء نظام المسابقة وعادت المواد كما كانت."), Toast.LENGTH_LONG).show()
+                                }
+                            }) { Text(uiT("إلغاء النظام")) }
+                        },
+                        dismissButton = { TextButton(onClick = { confirmConcoursOff = false }) { Text(uiT("تراجع")) } }
+                    )
+                }
+                if (confirmConcours) {
+                    AlertDialog(
+                        onDismissRequest = { confirmConcours = false },
+                        title = { Text(uiT("تفعيل نظام تنقيط المسابقة"), fontWeight = FontWeight.Bold) },
+                        text = {
+                            Column(modifier = Modifier.verticalScroll(rememberScrollState())) { Text(uiT(if (activeClass.level == 5) "تُعتمد نقاط الجدول الذي أرسلته بعض المفتشيات للسنة الخامسة: التربية الإسلامية 20، اللغة العربية 50، الرياضيات 50، التربية المدنية 10، Français 30، التاريخ والجغرافيا 20، العلوم الطبيعية 20 (المجموع 200). وتُخفى التربية الفنية والرياضة البدنية فلا تدخلان في المعدل ولا تظهران في الكشوف. وتُحوَّل الدرجات المرصودة سابقًا في هذه المواد بالنسبة (مثال: 15 من 30 تصير 10 من 20)، وتُحفظ الأصلية لتعود عند الإلغاء." else "تُعتمد نقاط امتحان شهادة الدروس الابتدائية: التربية الإسلامية 20، اللغة العربية 50، الرياضيات 50، التربية المدنية 10، Français 30، التاريخ والجغرافيا 20، العلوم الطبيعية 20 (المجموع 200). وتُخفى التربية الفنية والرياضة البدنية فلا تدخلان في المعدل ولا تظهران في الكشوف. وتُحوَّل الدرجات المرصودة سابقًا في هذه المواد بالنسبة (مثال: 15 من 30 تصير 10 من 20)، وتُحفظ الأصلية لتعود عند الإلغاء."), fontSize = 13.sp, lineHeight = 19.sp) }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                confirmConcours = false
+                                viewModel.enableConcoursMode(activeClass.id) { over ->
+                                    Toast.makeText(
+                                        context,
+                                        if (over > 0) "تم تفعيل نظام المسابقة وتحويل $over درجة بالنسبة." else "تم تفعيل نظام تنقيط المسابقة.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }) { Text(uiT("تفعيل")) }
+                        },
+                        dismissButton = { TextButton(onClick = { confirmConcours = false }) { Text(uiT("إلغاء")) } }
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            BiText(ar = uiT("🎓 نظام تنقيط المسابقة (الشهادة)"), fr = BiFr.of("🎓 نظام تنقيط المسابقة (الشهادة)"), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = BentoText)
+                            BiText(ar = uiT(if (activeClass.level == 5) "نقاط المواد حسب جدول بعض المفتشيات للسنة الخامسة (التربية الإسلامية 20 والرياضيات 50)، دون التربية الفنية والرياضة البدنية." else "نقاط المواد كما في امتحان شهادة الدروس الابتدائية، دون التربية الفنية والرياضة البدنية."), fr = BiFr.of(if (activeClass.level == 5) "نقاط المواد حسب جدول بعض المفتشيات للسنة الخامسة (التربية الإسلامية 20 والرياضيات 50)، دون التربية الفنية والرياضة البدنية." else "نقاط المواد كما في امتحان شهادة الدروس الابتدائية، دون التربية الفنية والرياضة البدنية."), fontSize = 11.sp, color = BentoPrimaryDesc)
+                        }
+                        Switch(
+                            checked = concoursOn,
+                            onCheckedChange = { on ->
+                                if (on) confirmConcours = true
+                                else confirmConcoursOff = true
+                            }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             // صفحة إدراج النتائج لا تُفتح على فصل مقفول: إن جاء الفصل المختار من صفحة الكشوف
             // (أو من حفظ سابق) ولم يكن مفعّلًا، نعيد الاختيار إلى أول فصل مفعّل.
             LaunchedEffect(activeTermId, activeClass?.id, activeClass?.isTerm2Activated, activeClass?.isTerm3Activated, activeClass?.isTerm4Activated, terms) {
@@ -5708,13 +6995,8 @@ fun GradesEntryTab(
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        text = AppLocalization.tr("select_current_term", "الفصل الدراسي", appLanguage),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Black,
-                        color = BentoText
-                    )
+                Column(modifier = Modifier.padding(10.dp)) {
+                    BiText(ar = AppLocalization.tr("select_current_term", "الفصل الدراسي", appLanguage), fr = if (appLanguage == "fr") null else BiFr.of("الفصل الدراسي"), fontWeight = FontWeight.Black, color = BentoText, fontSize = MaterialTheme.typography.titleSmall.fontSize)
                     Spacer(modifier = Modifier.height(8.dp))
                     Box(modifier = Modifier.fillMaxWidth()) {
                         OutlinedCard(
@@ -5824,7 +7106,7 @@ fun GradesEntryTab(
                                                     viewModel.resendUnsyncedClasses()
                                                     Toast.makeText(
                                                         context,
-                                                        "لم يصل قسمك إلى الخادم بعد. تأكد من اتصالك بالإنترنت وأعد المحاولة بعد لحظات.",
+                                                        com.example.ui.utils.uiT("لم يصل قسمك إلى الخادم بعد. تأكد من اتصالك بالإنترنت وأعد المحاولة بعد لحظات."),
                                                         Toast.LENGTH_LONG
                                                     ).show()
                                                 } else if (activeClass.isActivationExpired()) {
@@ -5854,7 +7136,7 @@ fun GradesEntryTab(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             // Selection Mode Card
             Card(
@@ -5863,14 +7145,9 @@ fun GradesEntryTab(
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = AppLocalization.tr("grading_method", "طريقة رصد العلامات 🛠️", appLanguage),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Black,
-                        color = BentoText
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
+                Column(modifier = Modifier.padding(10.dp)) {
+                    BiText(ar = AppLocalization.tr("grading_method", "طريقة رصد العلامات 🛠️", appLanguage), fr = if (appLanguage == "fr") null else BiFr.of("طريقة رصد العلامات 🛠️"), fontWeight = FontWeight.Black, color = BentoText, fontSize = MaterialTheme.typography.titleSmall.fontSize)
+                    Spacer(modifier = Modifier.height(5.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -5884,7 +7161,7 @@ fun GradesEntryTab(
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if (entryMode == 0) MaterialTheme.colorScheme.primary else Color.Transparent)
                                 .clickable { entryMode = 0 }
-                                .padding(12.dp),
+                                .padding(8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -5900,7 +7177,7 @@ fun GradesEntryTab(
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if (entryMode == 1) MaterialTheme.colorScheme.primary else Color.Transparent)
                                 .clickable { entryMode = 1 }
-                                .padding(12.dp),
+                                .padding(8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -5914,7 +7191,7 @@ fun GradesEntryTab(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             // Subject or Student Selector Card
             if (activeClass == null) {
@@ -5934,7 +7211,7 @@ fun GradesEntryTab(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                 ) {
                     Row(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -5968,7 +7245,7 @@ fun GradesEntryTab(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 val isReadyToStart = if (entryMode == 0) activeSubject != null else activeStudent != null
                 Button(
@@ -5976,7 +7253,7 @@ fun GradesEntryTab(
                     enabled = isReadyToStart,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .height(48.dp)
                         .testTag("start_grading_button"),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -6035,20 +7312,105 @@ fun GradesEntryTab(
         val className = (activeClass?.getFormattedName() ?: "").replace(Regex("\\s*\\[\\s*\\d{4}\\s*[-/]\\s*\\d{4}\\s*\\]"), "").trim()
         val academicYear = activeClass?.academicYear?.ifBlank { "2025-2026" } ?: "2025-2026"
 
-        ActivationPromoDialog(
-            email = email,
-            classId = classId,
-            className = className,
-            academicYear = academicYear,
-            wilaya = activeClass?.wilaya?.trim() ?: "",
-            moughataa = activeClass?.moughataa?.trim() ?: "",
-            targetTermName = targetTermNameForActivation ?: "الفصل الثاني",
-            isFinalTermOnlyFeatureEnabled = isFinalTermOnlyFeatureEnabled,
-            onDismiss = { showActivationPromoDialog = false }
+        val termNameForForm = targetTermNameForActivation ?: "الفصل الثاني"
+        val formTermId = when {
+            termNameForForm.contains("الأخير") || termNameForForm.contains("الرابع") -> 4
+            termNameForForm.contains("الثالث") -> 3
+            else -> 2
+        }
+        if (PayConfig.newMethodVisible() && !activationViaWhatsApp) {
+            ActivationPaymentDialog(
+                email = email,
+                classes = classSections,
+                initialClassId = classId,
+                targetTermId = formTermId,
+                isFinalTermOnly = formTermId == 4,
+                onWhatsApp = { activationViaWhatsApp = true },
+                onDismiss = { showActivationPromoDialog = false }
+            )
+        } else {
+            ActivationPromoDialog(
+                email = email,
+                classId = classId,
+                className = className,
+                academicYear = academicYear,
+                wilaya = activeClass?.wilaya?.trim() ?: "",
+                moughataa = activeClass?.moughataa?.trim() ?: "",
+                targetTermName = targetTermNameForActivation ?: "الفصل الثاني",
+                isFinalTermOnlyFeatureEnabled = isFinalTermOnlyFeatureEnabled,
+                onDismiss = { showActivationPromoDialog = false; activationViaWhatsApp = false }
+            )
+        }
+    }
+
+    var pendingSlip by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    val askSlipType: (String, () -> Unit) -> Unit = { kind, action -> pendingSlip = kind to action }
+    val slipClass = activeClass
+    val slipPending = pendingSlip
+    if (slipClass != null && slipPending != null) {
+        val kind = slipPending.first
+        val action = slipPending.second
+        var pickDouble by remember(kind) { mutableStateOf(false) }
+        val hasPrevOption = (kind == "term" || kind == "final") && activeTermId in 2..3
+        var prev by remember(kind) { mutableStateOf(true) }
+        val frInit = remember(slipClass.id) { DoubleSlips.frNames(context, slipClass) }
+        var frSchool by remember(slipClass.id) { mutableStateOf(frInit.school) }
+        val prefix = if (kind == "term" && activeTermId >= 3) "final" else kind
+        fun preview(name: String): androidx.compose.ui.graphics.ImageBitmap? = try {
+            val suffix = if (kind == "term" || kind == "final") (if (hasPrevOption && prev) "_p1" else "_p0") else ""
+            context.assets.open("slip_previews/${prefix}_$name$suffix.jpg").use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap()
+        } catch (e: Exception) { null }
+        AlertDialog(
+            onDismissRequest = { pendingSlip = null },
+            title = { Text(if (kind.startsWith("list")) "اختر شكل اللائحة" else "اختر شكل الكشف", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        if (pickDouble == false) Button(onClick = { pickDouble = false }, modifier = Modifier.weight(1f)) { Text((if (kind.startsWith("list")) "لائحة عربية" else "كشف عربي"), fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                        else OutlinedButton(onClick = { pickDouble = false }, modifier = Modifier.weight(1f)) { Text((if (kind.startsWith("list")) "لائحة عربية" else "كشف عربي"), fontSize = 13.sp) }
+                        if (pickDouble == true) Button(onClick = { pickDouble = true }, modifier = Modifier.weight(1f)) { Text((if (kind.startsWith("list")) "لائحة مزدوجة (عربي + فرنسي)" else "كشف مزدوج (عربي + فرنسي)"), fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                        else OutlinedButton(onClick = { pickDouble = true }, modifier = Modifier.weight(1f)) { Text((if (kind.startsWith("list")) "لائحة مزدوجة (عربي + فرنسي)" else "كشف مزدوج (عربي + فرنسي)"), fontSize = 13.sp) }
+                    }
+                    if (hasPrevOption) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                if (activeTermId == 2) "إخفاء نتائج الفصل الأول من الكشف"
+                                else "إخفاء نقاط مواد الفصلين الأول والثاني (تظهر معدلاتهما والمعدل العام فقط)",
+                                fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)
+                            )
+                            Switch(checked = !prev, onCheckedChange = { prev = !it })
+                        }
+                    }
+                    if (pickDouble) {
+                        Text("اسم المدرسة بالفرنسية (غير موجود في قاموس، صحّحه إن كان النقل غير صحيح):", fontSize = 11.sp)
+                        OutlinedTextField(value = frSchool, onValueChange = { frSchool = it }, label = { Text("École (المدرسة)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    }
+                    run {
+                        val bmp = remember(kind, pickDouble, prev) { preview(if (pickDouble) "dbl" else "ar") }
+                        androidx.compose.material3.Card(modifier = Modifier.fillMaxWidth(), border = androidx.compose.foundation.BorderStroke(1.dp, Color.LightGray)) {
+                            Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (bmp != null) androidx.compose.foundation.Image(bitmap = bmp, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.FillWidth, modifier = Modifier.fillMaxWidth().heightIn(max = 430.dp))
+                                Text("نموذج توضيحي", fontSize = 10.sp, color = Color.Gray)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (pickDouble) DoubleSlips.saveSchoolFr(context, slipClass, frSchool)
+                    DoubleSlips.enabled = pickDouble
+                    if (hasPrevOption) { DoubleSlips.showPrev = prev; DoubleSlips.printPrev = prev } else DoubleSlips.printPrev = null
+                    pendingSlip = null
+                    action()
+                }) { Text(if (kind.startsWith("list")) "سحب اللائحة" else "سحب الكشف") }
+            },
+            dismissButton = { TextButton(onClick = { pendingSlip = null }) { Text("إلغاء") } }
         )
     }
 
-    if (showPullOptionsDialog && activeClass != null) {
+    
+if (showPullOptionsDialog && activeClass != null) {
         AlertDialog(
             onDismissRequest = { showPullOptionsDialog = false },
             title = {
@@ -6085,13 +7447,34 @@ fun GradesEntryTab(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                     )
 
+                    // نوع الكشف: عربي أو مزدوج (عربي + فرنسي جنبًا إلى جنب)
+                    LaunchedEffect(Unit) { DoubleSlips.enabled = false }
+                    LaunchedEffect(activeTermId) { DoubleSlips.showPrev = true }
+                    BiText(ar = uiT("تم رصد جميع النتائج بنجاح! اختر نوع الكشف الذي ترغب في طباعته أو تصديره بصيغة PDF:"), fr = BiFr.of("تم رصد جميع النتائج بنجاح! اختر نوع الكشف الذي ترغب في طباعته أو تصديره بصيغة PDF:"), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f), fontSize = MaterialTheme.typography.bodySmall.fontSize)
+
+                    // نوع الكشف: عربي أو مزدوج (عربي + فرنسي جنبًا إلى جنب)
+                    LaunchedEffect(Unit) { DoubleSlips.enabled = false }
+                    // إظهار نتائج الفصول السابقة في كشف الفصل (الثاني: الأول، الثالث/الأخير: الأول والثاني)
+                    var showPrevTerms by remember(activeTermId) { mutableStateOf(true) }
+                    LaunchedEffect(activeTermId) { DoubleSlips.showPrev = true }
+                    if (activeTermId >= 2) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                if (activeTermId == 2) "إخفاء نتائج الفصل الأول من الكشف"
+                                else "إخفاء نقاط مواد الفصلين الأول والثاني (تظهر معدلاتهما والمعدل العام فقط)",
+                                fontSize = 12.sp, fontWeight = FontWeight.Bold, color = BentoText, modifier = Modifier.weight(1f)
+                            )
+                            Switch(checked = !showPrevTerms, onCheckedChange = { showPrevTerms = !it; DoubleSlips.showPrev = !it })
+                        }
+                    }
+
                     // Option 1: سحب كشوف درجات القسم
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         BiText(ar = uiT("🗒️ كشوف درجات طلاب القسم للفصل المحدد (كشفين بالصفحة)"), fr = BiFr.of("🗒️ كشوف درجات طلاب القسم للفصل المحدد (كشفين بالصفحة)"), fontWeight = FontWeight.Bold, fontSize = 11.sp, color = BentoText)
                         Button(
-                            onClick = {
+                            onClick = { askSlipType("term") {
                                 if (performanceList.isEmpty()) {
-                                    Toast.makeText(context, "لا توجد علامات مرصودة بالقسم للمشاركة", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("لا توجد علامات مرصودة بالقسم للمشاركة"), Toast.LENGTH_SHORT).show()
                                 } else {
                                     viewModel.runWithLoading("جاري تصدير كشوف درجات الطلاب كملف PDF للمشاركة...") {
                                         val html = HtmlReportHelper.generateReportCardsHtml(
@@ -6112,7 +7495,7 @@ fun GradesEntryTab(
                                         HtmlReportHelper.shareHtmlAsPdf(context, html, "كشوف_درجات_قسم_${activeClass.name}_الفصل_${termName}.pdf", isLandscape = true)
                                     }
                                 }
-                            },
+                            } },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
@@ -6129,7 +7512,7 @@ fun GradesEntryTab(
                         Button(
                             onClick = {
                                 if (performanceList.isEmpty()) {
-                                    Toast.makeText(context, "لا توجد علامات مرصودة بالقسم للمشاركة", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("لا توجد علامات مرصودة بالقسم للمشاركة"), Toast.LENGTH_SHORT).show()
                                 } else {
                                     viewModel.runWithLoading("جاري تصدير لائحة النتائج التفصيلية كملف PDF للمشاركة...") {
                                         val html = HtmlReportHelper.generateDetailedTermLedgerHtml(
@@ -6174,9 +7557,9 @@ fun GradesEntryTab(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(if (activeTermId == 4) "🗒️ كشف درجات الفصل الأخير مع معدلات الفصول السابقة والمعدل العام (كشفين بالصفحة)" else "🗒️ كشف درجات الفصل الثالث مع المعدلات والمعدل العام (كشفين بالصفحة)", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = BentoText)
                             Button(
-                                onClick = {
+                                onClick = { askSlipType("final") {
                                     if (performanceList.isEmpty()) {
-                                        Toast.makeText(context, "لا توجد علامات مرصودة بالقسم للمشاركة", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, com.example.ui.utils.uiT("لا توجد علامات مرصودة بالقسم للمشاركة"), Toast.LENGTH_SHORT).show()
                                     } else {
                                         val labelText = if (activeTermId == 4) "الفصل الأخير" else "الفصل الثالث"
                                         viewModel.runWithLoading("جاري تصدير كشوف درجات $labelText كملف PDF للمشاركة...") {
@@ -6193,7 +7576,7 @@ fun GradesEntryTab(
                                             HtmlReportHelper.shareHtmlAsPdf(context, html, "كشوف_درجات_${fileNameSuffix}_قسم_${activeClass.name}.pdf", isLandscape = true)
                                         }
                                     }
-                                },
+                                } },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
@@ -6208,9 +7591,9 @@ fun GradesEntryTab(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             BiText(ar = uiT("📑 كشف درجات المعدلات والرتبة السنوية فقط (3 بالورقة عمودياً)"), fr = BiFr.of("📑 كشف درجات المعدلات والرتبة السنوية فقط (3 بالورقة عمودياً)"), fontWeight = FontWeight.Bold, fontSize = 11.sp, color = BentoText)
                             Button(
-                                onClick = {
+                                onClick = { askSlipType("avg") {
                                     if (classStudents.isEmpty()) {
-                                        Toast.makeText(context, "القسم فارغ لا يمكن سحب الكشوف", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, com.example.ui.utils.uiT("القسم فارغ لا يمكن سحب الكشوف"), Toast.LENGTH_SHORT).show()
                                     } else {
                                         viewModel.runWithLoading("جاري تصدير كشوف المعدلات السنوية كملف PDF للمشاركة...") {
                                             val html = HtmlReportHelper.generateAveragesOnlyReportCardsHtml(
@@ -6223,7 +7606,7 @@ fun GradesEntryTab(
                                             HtmlReportHelper.shareHtmlAsPdf(context, html, "كشوف_المعدلات_فقط_قسم_${activeClass.name}.pdf", isLandscape = false)
                                         }
                                     }
-                                },
+                                } },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
@@ -6238,9 +7621,9 @@ fun GradesEntryTab(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             BiText(ar = uiT("📊 كشوف نقاط المواد في جميع الفصول مع المعدل العام والرتبة السنوية (كشفان بالصفحة)"), fr = BiFr.of("📊 كشوف نقاط المواد في جميع الفصول مع المعدل العام والرتبة السنوية (كشفان بالصفحة)"), fontWeight = FontWeight.Bold, fontSize = 11.sp, color = BentoText)
                             Button(
-                                onClick = {
+                                onClick = { askSlipType("annual") {
                                     if (classStudents.isEmpty()) {
-                                        Toast.makeText(context, "القسم فارغ لا يمكن سحب الكشوف", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, com.example.ui.utils.uiT("القسم فارغ لا يمكن سحب الكشوف"), Toast.LENGTH_SHORT).show()
                                     } else {
                                         viewModel.runWithLoading("جاري تصدير كشوف النقاط السنوية كملف PDF للمشاركة...") {
                                             val html = HtmlReportHelper.generateThreeTermGradesReportCardsHtml(
@@ -6254,7 +7637,7 @@ fun GradesEntryTab(
                                             HtmlReportHelper.shareHtmlAsPdf(context, html, "كشوف_النقاط_الفصول_الثلاثة_قسم_${activeClass.name}.pdf", isLandscape = true)
                                         }
                                     }
-                                },
+                                } },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
@@ -6300,7 +7683,7 @@ fun GradesEntryTab(
                         HtmlReportHelper.printHtml(context, html, "كشف_درجات_${student.name}", isLandscape = true)
                     }
                 } else {
-                    Toast.makeText(context, "الرجاء التأكد من رصد درجات هذا الطالب", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, com.example.ui.utils.uiT("الرجاء التأكد من رصد درجات هذا الطالب"), Toast.LENGTH_SHORT).show()
                 }
                 showStudentSelectorInDialog = false
             },
@@ -6365,12 +7748,14 @@ fun ReportsTab(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 BiText(ar = uiT("المجموعة والصف"), fr = BiFr.of("المجموعة والصف"), fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                 Text(
                     text = activeClass?.name ?: "الرجاء اختيار مجموعة معينة...",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
+                    fontSize = 14.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                 )
             }
             Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
@@ -6570,12 +7955,14 @@ fun ReportsTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         BiText(ar = uiT("طالب كشف النقاط"), fr = BiFr.of("طالب كشف النقاط"), fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                         Text(
                             text = activeStudentPerf?.student?.name ?: "اختر طالباً...",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
+                            fontSize = 14.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
@@ -6604,14 +7991,7 @@ fun ReportsTab(
                     } else {
                         activeStudentPerf.averageScore
                     }
-                    val remarkText = when {
-                        remarkAvg >= 16.0 -> "ممتاز"
-                        remarkAvg >= 14.0 -> "جيد جداً"
-                        remarkAvg >= 12.0 -> "جيد"
-                        remarkAvg >= 10.0 -> "حسن"
-                        remarkAvg >= 8.0 -> "مقبول"
-                        else -> "ضعيف"
-                    }
+                    val remarkText = HtmlReportHelper.remarkFor(remarkAvg, viewModel, activeStudentPerf.student.id, activeClass.id, activeClass.level, activeTermId.coerceAtMost(3))
 
                     Card(
                         modifier = Modifier
@@ -6643,7 +8023,7 @@ fun ReportsTab(
                                     BiText(ar = uiT("وزارة التربية وإصلاح النظام التعليمي"), fr = BiFr.of("وزارة التربية وإصلاح النظام التعليمي"), fontSize = 7.5.sp, color = Color.Black, fontWeight = FontWeight.Bold)
                                     Text("الإدارة الجهوية للتربية: ${activeClass.wilaya.ifBlank { "غوركل" }}", fontSize = 7.5.sp, color = Color.Black)
                                     Text("مفتشية مقاطعة: ${activeClass.moughataa.ifBlank { "لكصيبه 1" }}", fontSize = 7.5.sp, color = Color.Black)
-                                    Text("مدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}", fontSize = 7.5.sp, color = Color.Black)
+                                    Text("المدرسة: ${activeClass.schoolName.ifBlank { "الطلحايه 1" }}", fontSize = 7.5.sp, color = Color.Black)
                                 }
 
                                 // Center Column (Emblem + Title)
@@ -6675,7 +8055,7 @@ fun ReportsTab(
                                     modifier = Modifier.weight(1.0f),
                                     horizontalAlignment = Alignment.End
                                 ) {
-                                    BiText(ar = uiT("شرف - إخاء - عدالة"), fr = BiFr.of("شرف - إخاء - عدالة"), fontSize = 8.5.sp, fontWeight = FontWeight.Black, color = Color.Black)
+                                    BiText(ar = uiT("شرف - إخاء - عدل"), fr = BiFr.of("شرف - إخاء - عدل"), fontSize = 8.5.sp, fontWeight = FontWeight.Black, color = Color.Black)
                                     Text("السنة الدراسية: ${activeClass.academicYear.ifBlank { "2025 - 2026" }}", fontSize = 7.5.sp, color = Color.Black)
                                     BiText(ar = uiTf("القسم: {0}", HtmlReportHelper.getDisplayClassName(activeClass)), fr = BiFr.f("القسم: {0}", HtmlReportHelper.getDisplayClassName(activeClass)), fontSize = 7.5.sp, color = Color.Black, fontWeight = FontWeight.Bold)
                                     Text("الفصل: ${when(activeTermId) { 1 -> "الأول" 2 -> "الثاني" else -> "الثالث" }}", fontSize = 7.5.sp, color = Color.Black)
@@ -6738,8 +8118,9 @@ fun ReportsTab(
                                     var totalScoreValue = 0.0
                                     subjects.forEach { sub ->
                                         val score = activeStudentPerf.gradesMap[sub.id]
-                                        val scoreStr = if (score != null) HtmlReportHelper.formatCleanNumber(score) else "-"
-                                        totalMax += sub.maxPoints
+                                        val isJustX = sub.id in activeStudentPerf.justifiedSubjectIds
+                                        val scoreStr = if (isJustX) "غ|م" else if (score != null) HtmlReportHelper.formatCleanNumber(score) else "-"
+                                        if (!isJustX) totalMax += sub.maxPoints
                                         totalScoreValue += (score ?: 0.0)
 
                                         Row(modifier = Modifier.fillMaxWidth()) {
@@ -6800,7 +8181,7 @@ fun ReportsTab(
                                                 BiText(ar = uiT("معدل الامتحان الأول"), fr = BiFr.of("معدل الامتحان الأول"), fontSize = 10.sp, modifier = Modifier.padding(start = 4.dp), color = Color.Black)
                                             }
                                             Box(modifier = Modifier.weight(1f).border(0.5.dp, Color.Black).padding(vertical = 4.dp, horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                                                Text("20 / ${HtmlReportHelper.formatCleanNumber(avg1)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                                Text(if (viewModel.isTermFullyAbsent(activeStudentPerf.student.id, activeClass.id, 1)) "-" else "20 / ${HtmlReportHelper.formatCleanNumber(avg1)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                             }
                                         }
                                         // Exam 2 Avg
@@ -6809,7 +8190,7 @@ fun ReportsTab(
                                                 BiText(ar = uiT("معدل الامتحان الثاني"), fr = BiFr.of("معدل الامتحان الثاني"), fontSize = 10.sp, modifier = Modifier.padding(start = 4.dp), color = Color.Black)
                                             }
                                             Box(modifier = Modifier.weight(1f).border(0.5.dp, Color.Black).padding(vertical = 4.dp, horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                                                Text("20 / ${HtmlReportHelper.formatCleanNumber(avg2)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                                Text(if (viewModel.isTermFullyAbsent(activeStudentPerf.student.id, activeClass.id, 2)) "-" else "20 / ${HtmlReportHelper.formatCleanNumber(avg2)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                             }
                                         }
                                         // Exam 3 Avg
@@ -6818,7 +8199,7 @@ fun ReportsTab(
                                                 BiText(ar = uiT("معدل الامتحان الثالث"), fr = BiFr.of("معدل الامتحان الثالث"), fontSize = 10.sp, modifier = Modifier.padding(start = 4.dp), color = Color.Black)
                                             }
                                             Box(modifier = Modifier.weight(1f).border(0.5.dp, Color.Black).padding(vertical = 4.dp, horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                                                Text("20 / ${HtmlReportHelper.formatCleanNumber(avg3)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                                Text(if (activeStudentPerf.termFullyAbsent) "-" else "20 / ${HtmlReportHelper.formatCleanNumber(avg3)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                             }
                                         }
                                         // General Average (المعدل العام)
@@ -6827,16 +8208,16 @@ fun ReportsTab(
                                                 BiText(ar = uiT("المعدل العام"), fr = BiFr.of("المعدل العام"), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp), color = Color.Black)
                                             }
                                             Box(modifier = Modifier.weight(1f).border(0.5.dp, Color.Black).padding(vertical = 4.dp, horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                                                Text("20 / ${HtmlReportHelper.formatCleanNumber(generalAverage)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                                Text(if (viewModel.isYearFullyAbsent(activeStudentPerf.student.id, activeClass.id)) "-" else "20 / ${HtmlReportHelper.formatCleanNumber(generalAverage)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                             }
                                         }
                                         // Final status
                                         Row(modifier = Modifier.fillMaxWidth()) {
                                             Box(modifier = Modifier.weight(2f).border(0.5.dp, Color.Black).padding(vertical = 4.dp, horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
-                                                BiText(ar = uiT("القرار أو الملاحظة"), fr = BiFr.of("القرار أو الملاحظة"), fontSize = 10.sp, modifier = Modifier.padding(start = 4.dp), color = Color.Black)
+                                                BiText(ar = uiT("القرار"), fr = BiFr.of("القرار"), fontSize = 10.sp, modifier = Modifier.padding(start = 4.dp), color = Color.Black)
                                             }
                                             Box(modifier = Modifier.weight(1f).border(0.5.dp, Color.Black).padding(vertical = 4.dp, horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                                                Text(if (generalAverage >= 10.0) "ناجح" else "راسب", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                                Text(viewModel.decisionText(activeClass.id, activeClass.level, 3, (if (isOutOfTen) generalAverage / 2.0 else generalAverage) >= viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level, 3) && !viewModel.passBlocked(activeStudentPerf.student.id, activeClass.id, 3)), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                             }
                                         }
                                         // Rank (الرتبة)
@@ -6858,7 +8239,7 @@ fun ReportsTab(
                                                 BiText(ar = uiT("المعدل"), fr = BiFr.of("المعدل"), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp), color = Color.Black)
                                             }
                                             Box(modifier = Modifier.weight(1f).border(0.5.dp, Color.Black).padding(vertical = 4.dp, horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                                                Text("20 / ${HtmlReportHelper.formatCleanNumber(avg)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                                Text(if (activeStudentPerf.termFullyAbsent) "-" else "20 / ${HtmlReportHelper.formatCleanNumber(avg)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                             }
                                         }
                                         // Final status
@@ -6867,7 +8248,7 @@ fun ReportsTab(
                                                 BiText(ar = uiT("النتيجة النهائية"), fr = BiFr.of("النتيجة النهائية"), fontSize = 10.sp, modifier = Modifier.padding(start = 4.dp), color = Color.Black)
                                             }
                                             Box(modifier = Modifier.weight(1f).border(0.5.dp, Color.Black).padding(vertical = 4.dp, horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                                                Text(if (avg >= 10.0) "ناجح" else "راسب", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                                Text(viewModel.decisionText(activeClass.id, activeClass.level, activeTermId.coerceAtMost(3), (if (isOutOfTen) avg / 2.0 else avg) >= viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level, activeTermId.coerceAtMost(3)) && !viewModel.passBlocked(activeStudentPerf.student.id, activeClass.id, activeTermId.coerceAtMost(3))), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                             }
                                         }
                                         // Rank (الرتبة)
@@ -6954,7 +8335,7 @@ fun ReportsTab(
                                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                         val clip = ClipData.newPlainText("كشف الدرجات", text)
                                         clipboard.setPrimaryClip(clip)
-                                        Toast.makeText(context, "تم نسخ كشف الدرجات للحافظة", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, com.example.ui.utils.uiT("تم نسخ كشف الدرجات للحافظة"), Toast.LENGTH_SHORT).show()
                                     },
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
@@ -7158,10 +8539,10 @@ fun ReportsTab(
                                     }
 
                                     Column(horizontalAlignment = Alignment.End) {
-                                        val totalMaxPoints = subjects.sumOf { it.maxPoints }
+                                        val totalMaxPoints = subjects.filter { it.id !in perf.justifiedSubjectIds }.sumOf { it.maxPoints }
                                         val totalAchievedPoints = perf.gradesMap.values.sum()
                                         BiText(ar = uiTf("المجموع: {0} / {1}", HtmlReportHelper.formatCleanNumber(totalAchievedPoints), totalMaxPoints), fr = BiFr.f("المجموع: {0} / {1}", HtmlReportHelper.formatCleanNumber(totalAchievedPoints), totalMaxPoints), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        BiText(ar = uiTf("المعدل: {0}", HtmlReportHelper.formatCleanNumber(perf.averageScore)), fr = BiFr.f("المعدل: {0}", HtmlReportHelper.formatCleanNumber(perf.averageScore)), fontWeight = FontWeight.Black, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
+                                        BiText(ar = uiTf("المعدل: {0}", if (perf.termFullyAbsent) "-" else HtmlReportHelper.formatCleanNumber(perf.averageScore)), fr = BiFr.f("المعدل: {0}", if (perf.termFullyAbsent) "-" else HtmlReportHelper.formatCleanNumber(perf.averageScore)), fontWeight = FontWeight.Black, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
                                     }
                                 }
                             }
@@ -7363,7 +8744,8 @@ fun SubjectsTab(
         }
     } else {
         // ADMIN DASHBOARD
-        var adminTab by remember { mutableStateOf(2) } // 2: الإحصائيات, 4: إظهار الفصل الأخير
+        val pendingPayCount = viewModel.pendingPayRequests.collectAsState().value.size
+        var adminTab by remember { mutableStateOf(2).also { AdminNav.openPayTab = false } } // 2: الإحصائيات, 4: إظهار الفصل الأخير, 5: التصحيح, 6: طلبات التفعيل
 
         var adminClassToDeleteFor9999 by remember { mutableStateOf<com.example.data.models.ClassSection?>(null) }
         var adminConfirmDeleteClassCode by remember { mutableStateOf("") }
@@ -7443,6 +8825,7 @@ fun SubjectsTab(
                     ) {
                         val pendingInfoRequestsCount = viewModel.classInfoRequests.collectAsState().value.size
                         listOf(
+                            "تفعيل بالكود 🔑" to 6,
                             "الإحصائيات 📊" to 2,
                             (if (pendingInfoRequestsCount > 0) "طلبات التصحيح ✏️ ($pendingInfoRequestsCount)" else "طلبات التصحيح ✏️") to 5
                         ).forEach { (title, idx) ->
@@ -7477,11 +8860,18 @@ fun SubjectsTab(
                 }
             }
 
+            if (adminTab == 6) {
+                item {
+                    AdminActivateByCodeTab(viewModel = viewModel)
+                }
+            }
+
             if (adminTab == 5) {
                 item {
                     AdminClassInfoRequestsTab(viewModel = viewModel)
                 }
             }
+
 
 
 
@@ -7732,7 +9122,7 @@ fun PersonalClassSubjectsEditor(
                                                     resetAffectedCount = affectedNow
                                                 } else {
                                                     viewModel.removeSubjectCustomization(activeClass.id, subject.id)
-                                                    Toast.makeText(context, "تمت استعادة الاسم والدرجة الافتراضية بنجاح", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, com.example.ui.utils.uiT("تمت استعادة الاسم والدرجة الافتراضية بنجاح"), Toast.LENGTH_SHORT).show()
                                                 }
                                             },
                                             modifier = Modifier
@@ -7755,7 +9145,7 @@ fun PersonalClassSubjectsEditor(
                                                 subjectToHideConfirm = subject
                                             } else {
                                             viewModel.hideSubjectInClass(activeClass.id, subject.id) {
-                                                Toast.makeText(context, "تم إخفاء المادة من هذا القسم", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, com.example.ui.utils.uiT("تم إخفاء المادة من هذا القسم"), Toast.LENGTH_SHORT).show()
                                             }
                                             }
                                         },
@@ -7810,7 +9200,7 @@ fun PersonalClassSubjectsEditor(
                                         Text(text = hiddenSub.name, color = Color.Gray, fontSize = 14.sp)
                                         TextButton(onClick = {
                                             viewModel.unhideSubjectInClass(activeClass.id, hiddenSub.id) {
-                                                Toast.makeText(context, "تمت إعادة المادة إلى هذا القسم", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, com.example.ui.utils.uiT("تمت إعادة المادة إلى هذا القسم"), Toast.LENGTH_SHORT).show()
                                             }
                                         }) {
                                             BiTextA(ar = uiT("إرجاع"), fr = BiFr.of("إرجاع"), color = BentoPrimary, fontWeight = FontWeight.Bold)
@@ -7830,7 +9220,7 @@ fun PersonalClassSubjectsEditor(
             onDismissRequest = { showAddSubjectDialog = false },
             title = { BiTextA(ar = uiT("إضافة مادة جديدة لقسمك 📚"), fr = BiFr.of("إضافة مادة جديدة لقسمك 📚"), fontWeight = FontWeight.Bold, color = BentoPrimary) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     OutlinedTextField(
                         value = newSubjectName,
                         onValueChange = { newSubjectName = it },
@@ -7860,15 +9250,15 @@ fun PersonalClassSubjectsEditor(
                                 classId = activeClass.id,
                                 onSuccess = {
                                     showAddSubjectDialog = false
-                                    Toast.makeText(context, "تمت إضافة المادة بنجاح", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("تمت إضافة المادة بنجاح"), Toast.LENGTH_SHORT).show()
                                 },
                                 onFailure = { err ->
                                     showAddSubjectDialog = false
-                                    Toast.makeText(context, "خطأ: $err", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("خطأ: $err"), Toast.LENGTH_SHORT).show()
                                 }
                             )
                         } else {
-                            Toast.makeText(context, "الرجاء إدخال اسم المادة", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT("الرجاء إدخال اسم المادة"), Toast.LENGTH_SHORT).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
@@ -7893,7 +9283,7 @@ fun PersonalClassSubjectsEditor(
             onDismissRequest = { showEditDialog = null },
             title = { BiTextA(ar = uiT("تعديل معلومات المادة ✏️"), fr = BiFr.of("تعديل معلومات المادة ✏️"), fontWeight = FontWeight.Bold, color = BentoPrimary) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     OutlinedTextField(
                         value = editName,
                         onValueChange = { editName = it },
@@ -7945,15 +9335,15 @@ fun PersonalClassSubjectsEditor(
                                             newMaxPoints = points
                                         ) { changed ->
                                             if (changed > 0) {
-                                                Toast.makeText(context, "تم تعديل المادة وتحويل $changed درجة إلى السلم الجديد", Toast.LENGTH_LONG).show()
+                                                Toast.makeText(context, com.example.ui.utils.uiT("تم تعديل المادة وتحويل $changed درجة إلى السلم الجديد"), Toast.LENGTH_LONG).show()
                                             } else {
-                                                Toast.makeText(context, "تم تعديل المادة بنجاح", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, com.example.ui.utils.uiT("تم تعديل المادة بنجاح"), Toast.LENGTH_SHORT).show()
                                             }
                                         }
                                     },
                                     onFailure = { err ->
                                         showEditDialog = null
-                                        Toast.makeText(context, "خطأ: $err", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, com.example.ui.utils.uiT("خطأ: $err"), Toast.LENGTH_SHORT).show()
                                     }
                                 )
                             } else {
@@ -7971,14 +9361,14 @@ fun PersonalClassSubjectsEditor(
                                     newMaxPoints = points
                                 ) { changed ->
                                     if (changed > 0) {
-                                        Toast.makeText(context, "تم تعديل المادة وتحويل $changed درجة إلى السلم الجديد", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, com.example.ui.utils.uiT("تم تعديل المادة وتحويل $changed درجة إلى السلم الجديد"), Toast.LENGTH_LONG).show()
                                     } else {
-                                        Toast.makeText(context, "تم تعديل المادة بنجاح", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, com.example.ui.utils.uiT("تم تعديل المادة بنجاح"), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             }
                         } else {
-                            Toast.makeText(context, "يرجى كتابة اسم المادة", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT("يرجى كتابة اسم المادة"), Toast.LENGTH_SHORT).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
@@ -8002,7 +9392,7 @@ fun PersonalClassSubjectsEditor(
             onDismissRequest = { rescaleSubject = null },
             title = { BiTextA(ar = uiT("تنبيه: ستتحوّل الدرجات ⚠️"), fr = BiFr.of("تنبيه: ستتحوّل الدرجات ⚠️"), fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     BiTextA(ar = uiTf("غيّرت الدرجة القصوى لمادة ({0}) من {1} إلى {2}.", rSubject.name, rescaleOldPoints, rescaleNewPoints), fr = BiFr.f("غيّرت الدرجة القصوى لمادة ({0}) من {1} إلى {2}.", rSubject.name, rescaleOldPoints, rescaleNewPoints))
                     BiTextA(ar = uiTf("سيؤدي هذا إلى تحويل {0} درجة مرصودة لتلاميذ هذا القسم إلى السلم الجديد.", rescaleAffectedCount), fr = BiFr.f("سيؤدي هذا إلى تحويل {0} درجة مرصودة لتلاميذ هذا القسم إلى السلم الجديد.", rescaleAffectedCount))
                     BiTextA(ar = uiTf("يمكنك الرجوع لاحقاً بإعادة الدرجة القصوى إلى {0}، فتعود الدرجات كما كانت.", rescaleOldPoints), fr = BiFr.f("يمكنك الرجوع لاحقاً بإعادة الدرجة القصوى إلى {0}، فتعود الدرجات كما كانت.", rescaleOldPoints))
@@ -8029,11 +9419,11 @@ fun PersonalClassSubjectsEditor(
                                         oldMaxPoints = rOld,
                                         newMaxPoints = rNew
                                     ) { changed ->
-                                        Toast.makeText(context, "تم تعديل المادة وتحويل $changed درجة إلى السلم الجديد", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, com.example.ui.utils.uiT("تم تعديل المادة وتحويل $changed درجة إلى السلم الجديد"), Toast.LENGTH_LONG).show()
                                     }
                                 },
                                 onFailure = { err ->
-                                    Toast.makeText(context, "خطأ: $err", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("خطأ: $err"), Toast.LENGTH_SHORT).show()
                                 }
                             )
                         } else {
@@ -8049,7 +9439,7 @@ fun PersonalClassSubjectsEditor(
                                 oldMaxPoints = rOld,
                                 newMaxPoints = rNew
                             ) { changed ->
-                                Toast.makeText(context, "تم تعديل المادة وتحويل $changed درجة إلى السلم الجديد", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("تم تعديل المادة وتحويل $changed درجة إلى السلم الجديد"), Toast.LENGTH_LONG).show()
                             }
                         }
                     },
@@ -8073,7 +9463,7 @@ fun PersonalClassSubjectsEditor(
             onDismissRequest = { resetSubject = null },
             title = { BiTextA(ar = uiT("تنبيه: ستتحوّل الدرجات ⚠️"), fr = BiFr.of("تنبيه: ستتحوّل الدرجات ⚠️"), fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     BiTextA(ar = uiTf("ستعود مادة ({0}) إلى اسمها ودرجتها الافتراضية، فتتغير الدرجة القصوى من {1} إلى {2}.", resSubject.name, resetOldPoints, resetNewPoints), fr = BiFr.f("ستعود مادة ({0}) إلى اسمها ودرجتها الافتراضية، فتتغير الدرجة القصوى من {1} إلى {2}.", resSubject.name, resetOldPoints, resetNewPoints))
                     BiTextA(ar = uiTf("وسيتم تحويل {0} درجة مرصودة لتلاميذ هذا القسم إلى السلم الجديد حتى تبقى النتائج صحيحة.", resetAffectedCount), fr = BiFr.f("وسيتم تحويل {0} درجة مرصودة لتلاميذ هذا القسم إلى السلم الجديد حتى تبقى النتائج صحيحة.", resetAffectedCount))
                     BiTextA(ar = uiTf("يمكنك الرجوع لاحقاً بتعديل المادة وإعادة الدرجة القصوى إلى {0}.", resetOldPoints), fr = BiFr.f("يمكنك الرجوع لاحقاً بتعديل المادة وإعادة الدرجة القصوى إلى {0}.", resetOldPoints))
@@ -8093,7 +9483,7 @@ fun PersonalClassSubjectsEditor(
                             oldMaxPoints = rOld,
                             newMaxPoints = rNew
                         ) { changed ->
-                            Toast.makeText(context, "تمت الاستعادة وتحويل $changed درجة إلى السلم الجديد", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT("تمت الاستعادة وتحويل $changed درجة إلى السلم الجديد"), Toast.LENGTH_LONG).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
@@ -8119,7 +9509,7 @@ fun PersonalClassSubjectsEditor(
             },
             title = { BiTextA(ar = uiT("تأكيد حذف المادة ⚠️"), fr = BiFr.of("تأكيد حذف المادة ⚠️"), fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     BiTextA(ar = uiTf("هل أنت متأكد من حذف المادة ({0}) نهائياً؟ سيؤدي هذا الإجراء إلى حذف كافة الدرجات المسجلة للتلاميذ في هذه المادة بشكل كامل ونهائي ولا يمكن استرجاعها!", subject.name), fr = BiFr.f("هل أنت متأكد من حذف المادة ({0}) نهائياً؟ سيؤدي هذا الإجراء إلى حذف كافة الدرجات المسجلة للتلاميذ في هذه المادة بشكل كامل ونهائي ولا يمكن استرجاعها!", subject.name))
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -8147,10 +9537,10 @@ fun PersonalClassSubjectsEditor(
                             viewModel.deleteSubject(
                                 id = subject.id,
                                 onSuccess = {
-                                    Toast.makeText(context, "تم حذف المادة بنجاح", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("تم حذف المادة بنجاح"), Toast.LENGTH_SHORT).show()
                                 },
                                 onFailure = { err ->
-                                    Toast.makeText(context, "خطأ: $err", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("خطأ: $err"), Toast.LENGTH_SHORT).show()
                                 }
                             )
                             subjectToDeleteFor9999 = null
@@ -8184,7 +9574,7 @@ fun PersonalClassSubjectsEditor(
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.hideSubjectInClass(activeClass.id, sub.id) {
-                        Toast.makeText(context, "تم إخفاء المادة من هذا القسم", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, com.example.ui.utils.uiT("تم إخفاء المادة من هذا القسم"), Toast.LENGTH_SHORT).show()
                     }
                     subjectToHideConfirm = null
                 }) {
@@ -8333,7 +9723,7 @@ fun <T> DialogSelection(
                                     if (item is ClassSection) {
                                         val paidTerms = item.getPaidTerms()
                                         val isAnyPaid = paidTerms.isNotEmpty()
-                                        val badgeText = if (isAnyPaid) "مدفوع (${paidTerms.joinToString("، ")})" else "غير مدفوع"
+                                        val badgeText = if (isAnyPaid) com.example.ui.utils.uiT("مدفوع") + " (" + paidTerms.joinToString(if (BiFr.enabled) ", " else "، ") { it.toString() } + ")" else com.example.ui.utils.uiT("غير مدفوع")
                                         val badgeColor = if (isAnyPaid) Color(0xFF2E7D32) else Color(0xFF616161)
                                         val badgeBg = if (isAnyPaid) Color(0xFFE8F5E9) else Color(0xFFF5F5F5)
                                         Box(
@@ -8499,6 +9889,8 @@ fun EnhancedReportsTab(
     val veryGoodBoundT3 by viewModel.veryGoodBoundT3.collectAsState()
 
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var showReportsGuide by remember { mutableStateOf(false) }
+    if (showReportsGuide) UserGuideDialog(onDismiss = { showReportsGuide = false }, section = "reports")
     var showPrintDesignDialog by remember { mutableStateOf(false) }
     var settingsTermId by remember { mutableStateOf(if (activeTermId in 1..3) activeTermId else 3) }
 
@@ -8509,7 +9901,7 @@ fun EnhancedReportsTab(
     val activeStudentPerf = performanceList.find { it.student.id == selectedStudentId }
     val failBoundValue = remember(activeClass, isOutOfTen) {
         if (activeClass != null) {
-            viewModel.getFailBoundForClass(activeClass.id, activeClass.level)
+            viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level)
         } else {
             10.0
         }
@@ -8530,7 +9922,7 @@ fun EnhancedReportsTab(
         val missing = mutableListOf<Pair<Student, Subject>>()
         performanceList.forEach { perf ->
             resolvedSubjects.forEach { sub ->
-                if (!perf.gradesMap.containsKey(sub.id)) {
+                if (!perf.gradesMap.containsKey(sub.id) && sub.id !in perf.justifiedSubjectIds) {
                     missing.add(Pair(perf.student, sub))
                 }
             }
@@ -8664,7 +10056,7 @@ fun EnhancedReportsTab(
         Spacer(modifier = Modifier.height(16.dp))
 
         if (showPrintDesignDialog) {
-            PrintDesignDialog(onDismiss = { showPrintDesignDialog = false })
+            PrintDesignDialog(onDismiss = { showPrintDesignDialog = false }, schoolName = activeClass?.schoolName ?: "")
         }
 
         // Settings Dialog implementation
@@ -8710,10 +10102,12 @@ fun EnhancedReportsTab(
 
                         HorizontalDivider(modifier = Modifier.padding(bottom = 16.dp))
 
+                        val settingsScroll = rememberScrollState()
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .verticalScroll(rememberScrollState()),
+                                .verticalScrollbar(settingsScroll)
+                                .verticalScroll(settingsScroll),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             // --- Quick Subjects Editor ---
@@ -8811,8 +10205,6 @@ fun EnhancedReportsTab(
                                 }
                             }
 
-                            // Sliding Ranges Title
-                            BiText(ar = uiT("تعديل مجالات التقييم والملاحظات لكل فصل 🎚️"), fr = BiFr.of("تعديل مجالات التقييم والملاحظات لكل فصل 🎚️"), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
 
                             // Segmented row for term-specific remarks configuration
                             Row(
@@ -8844,92 +10236,83 @@ fun EnhancedReportsTab(
 
                             val scaleMax = if (isOutOfTen) 10f else 20f
 
-                            val currentFail = when (settingsTermId) {
-                                1 -> failBoundT1
-                                2 -> failBoundT2
-                                else -> failBoundT3
-                            }
-                            val currentPass = when (settingsTermId) {
-                                1 -> passBoundT1
-                                2 -> passBoundT2
-                                else -> passBoundT3
-                            }
-                            val currentAcceptable = when (settingsTermId) {
-                                1 -> acceptableBoundT1
-                                2 -> acceptableBoundT2
-                                else -> acceptableBoundT3
-                            }
-                            val currentGood = when (settingsTermId) {
-                                1 -> goodBoundT1
-                                2 -> goodBoundT2
-                                else -> goodBoundT3
-                            }
-                            val currentVeryGood = when (settingsTermId) {
-                                1 -> veryGoodBoundT1
-                                2 -> veryGoodBoundT2
-                                else -> veryGoodBoundT3
+                            // القيم الفعلية المعتمدة في الكشوف (حدود الفصل التي عدّلها المستخدم، وإلا الافتراضية حسب المستوى)
+                            var boundsVersion by remember { mutableStateOf(0) }
+                            val bClassId = activeClass?.id ?: 0L
+                            val bLevel = activeClass?.level ?: 1
+                            val currentFail = remember(boundsVersion, settingsTermId, isOutOfTen, bClassId) { viewModel.getFailBoundForClass(bClassId, bLevel, settingsTermId).toFloat() }
+                            val currentPass = remember(boundsVersion, settingsTermId, isOutOfTen, bClassId) { viewModel.getPassBoundForClass(bClassId, settingsTermId).toFloat() }
+                            val currentAcceptable = remember(boundsVersion, settingsTermId, isOutOfTen, bClassId) { viewModel.getAcceptableBoundForClass(bClassId, settingsTermId).toFloat() }
+                            val currentGood = remember(boundsVersion, settingsTermId, isOutOfTen, bClassId) { viewModel.getGoodBoundForClass(bClassId, settingsTermId).toFloat() }
+                            val currentVeryGood = remember(boundsVersion, settingsTermId, isOutOfTen, bClassId) { viewModel.getVeryGoodBoundForClass(bClassId, settingsTermId).toFloat() }
+
+                            val applyBounds = { i: Int, st: Float, en: Float ->
+                                val bs = floatArrayOf(currentFail, currentPass, currentAcceptable, currentGood, currentVeryGood)
+                                bs[i] = en
+                                if (i > 0) bs[i - 1] = st
+                                viewModel.updateClassTermBounds(bClassId, settingsTermId, bs[0], bs[1], bs[2], bs[3], bs[4])
+                                boundsVersion++
                             }
 
-                            // Slider 1: راسب (من 0 إلى failBound)
+                            val rt = { i: Int -> viewModel.getRemarkTextForClass(bClassId, bLevel, i, settingsTermId) }
+                            val saveRemark = { i: Int, t: String ->
+                                val def = viewModel.defaultRemarkText(bLevel, i, settingsTermId)
+                                viewModel.setClassRemarkText(bClassId, settingsTermId, i, if (t.isBlank() || t == def) "" else t)
+                                boundsVersion++
+                            }
+
+SettingsSectionFrame(uiT("1 - إعدادات الملاحظات"), uiT("الكلمة المكتوبة في الكشف حسب المعدل")) {
+                            // راسب (من 0 إلى failBound)
                             BoundarySliderCard(
-                                title = "من 0.0 إلى ${String.format(Locale.US, "%.1f", currentFail)} : راسب",
+                                title = com.example.ui.utils.uiRange("0.0", String.format(Locale.US, "%.1f", currentFail), viewModel.getRemarkTextForClass(bClassId, bLevel, 0, settingsTermId)),
                                 value = currentFail,
                                 color = Color(0xFFE53935),
-                                max = scaleMax
-                            ) { newVal ->
-                                val bounded = newVal.coerceIn(0f, currentPass)
-                                viewModel.updateBoundsForTerm(settingsTermId, bounded, currentPass, currentAcceptable, currentGood, currentVeryGood)
-                            }
-
-                            // Slider 2: ناجح (من failBound إلى passBound)
+                                max = scaleMax,
+                                remark = rt(0), defaultRemark = viewModel.defaultRemarkText(bLevel, 0, settingsTermId), onRemarkSave = { t -> saveRemark(0, t) },
+                                start = 0f, startEditable = false, startMin = 0f, endMax = currentPass
+                            ) { st, en -> applyBounds(0, st, en) }
+                            // ناجح (من failBound إلى passBound)
                             BoundarySliderCard(
-                                title = "من ${String.format(Locale.US, "%.1f", currentFail)} إلى ${String.format(Locale.US, "%.1f", currentPass)} : ناجح",
+                                title = com.example.ui.utils.uiRange(String.format(Locale.US, "%.1f", currentFail), String.format(Locale.US, "%.1f", currentPass), rt(1)),
                                 value = currentPass,
                                 color = Color(0xFFFB8C00),
-                                max = scaleMax
-                            ) { newVal ->
-                                val bounded = newVal.coerceIn(currentFail, currentAcceptable)
-                                viewModel.updateBoundsForTerm(settingsTermId, currentFail, bounded, currentAcceptable, currentGood, currentVeryGood)
-                            }
-
-                            // Slider 3: مقبول (من passBound إلى acceptableBound)
+                                max = scaleMax,
+                                remark = rt(1), defaultRemark = viewModel.defaultRemarkText(bLevel, 1, settingsTermId), onRemarkSave = { t -> saveRemark(1, t) },
+                                start = currentFail, startEditable = true, startMin = 0f, endMax = currentAcceptable
+                            ) { st, en -> applyBounds(1, st, en) }
+                            // مقبول (من passBound إلى acceptableBound)
                             BoundarySliderCard(
-                                title = "من ${String.format(Locale.US, "%.1f", currentPass)} إلى ${String.format(Locale.US, "%.1f", currentAcceptable)} : مقبول",
+                                title = com.example.ui.utils.uiRange(String.format(Locale.US, "%.1f", currentPass), String.format(Locale.US, "%.1f", currentAcceptable), rt(2)),
                                 value = currentAcceptable,
                                 color = Color(0xFFFBC02D),
-                                max = scaleMax
-                            ) { newVal ->
-                                val bounded = newVal.coerceIn(currentPass, currentGood)
-                                viewModel.updateBoundsForTerm(settingsTermId, currentFail, currentPass, bounded, currentGood, currentVeryGood)
-                            }
-
-                            // Slider 4: جيد (من acceptableBound إلى goodBound)
+                                max = scaleMax,
+                                remark = rt(2), defaultRemark = viewModel.defaultRemarkText(bLevel, 2, settingsTermId), onRemarkSave = { t -> saveRemark(2, t) },
+                                start = currentPass, startEditable = true, startMin = currentFail, endMax = currentGood
+                            ) { st, en -> applyBounds(2, st, en) }
+                            // جيد (من acceptableBound إلى goodBound)
                             BoundarySliderCard(
-                                title = "من ${String.format(Locale.US, "%.1f", currentAcceptable)} إلى ${String.format(Locale.US, "%.1f", currentGood)} : جيد",
+                                title = com.example.ui.utils.uiRange(String.format(Locale.US, "%.1f", currentAcceptable), String.format(Locale.US, "%.1f", currentGood), rt(3)),
                                 value = currentGood,
                                 color = Color(0xFF43A047),
-                                max = scaleMax
-                            ) { newVal ->
-                                val bounded = newVal.coerceIn(currentAcceptable, currentVeryGood)
-                                viewModel.updateBoundsForTerm(settingsTermId, currentFail, currentPass, currentAcceptable, bounded, currentVeryGood)
-                            }
-
-                            // Slider 5: جيد جداً (من goodBound إلى veryGoodBound)
+                                max = scaleMax,
+                                remark = rt(3), defaultRemark = viewModel.defaultRemarkText(bLevel, 3, settingsTermId), onRemarkSave = { t -> saveRemark(3, t) },
+                                start = currentAcceptable, startEditable = true, startMin = currentPass, endMax = currentVeryGood
+                            ) { st, en -> applyBounds(3, st, en) }
+                            // جيد جداً (من goodBound إلى veryGoodBound)
                             BoundarySliderCard(
-                                title = "من ${String.format(Locale.US, "%.1f", currentGood)} إلى ${String.format(Locale.US, "%.1f", currentVeryGood)} : جيد جداً",
+                                title = com.example.ui.utils.uiRange(String.format(Locale.US, "%.1f", currentGood), String.format(Locale.US, "%.1f", currentVeryGood), rt(4)),
                                 value = currentVeryGood,
                                 color = Color(0xFF1B5E20),
-                                max = scaleMax
-                            ) { newVal ->
-                                val bounded = newVal.coerceIn(currentGood, scaleMax)
-                                viewModel.updateBoundsForTerm(settingsTermId, currentFail, currentPass, currentAcceptable, currentGood, bounded)
-                            }
-
-                            // Range displays: ممتاز
+                                max = scaleMax,
+                                remark = rt(4), defaultRemark = viewModel.defaultRemarkText(bLevel, 4, settingsTermId), onRemarkSave = { t -> saveRemark(4, t) },
+                                start = currentGood, startEditable = true, startMin = currentAcceptable, endMax = scaleMax
+                            ) { st, en -> applyBounds(4, st, en) }
+                            // Range displays: ممتاز (الضغط عليه يفتح تعديل ملاحظته)
+                            var showExcellentEdit by remember { mutableStateOf(false) }
                             Card(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().clickable { showExcellentEdit = true },
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)),
+                                border = BorderStroke(1.5.dp, Color(0xFF00ACC1).copy(alpha = 0.55f)),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Row(
@@ -8940,75 +10323,133 @@ fun EnhancedReportsTab(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "من ${String.format(Locale.US, "%.1f", currentVeryGood)} إلى ${String.format(Locale.US, "%.1f", scaleMax)} : ممتاز",
+                                        text = com.example.ui.utils.uiRange(String.format(Locale.US, "%.1f", currentVeryGood), String.format(Locale.US, "%.1f", scaleMax), rt(5)),
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
                                         color = Color(0xFF00ACC1)
                                     )
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(Color(0xFF00ACC1).copy(alpha = 0.15f))
-                                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                                    ) {
-                                        BiText(ar = uiT("تلقائي"), fr = BiFr.of("تلقائي"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00ACC1))
-                                    }
+                                    SettingEditPill(Color(0xFF00ACC1)) { showExcellentEdit = true }
                                 }
                             }
 
-                            // Section: إعدادات الفصل الثالث والامتحان النهائي
-                            BiText(ar = uiT("إعدادات الفصل الثالث والامتحانات 📋"), fr = BiFr.of("إعدادات الفصل الثالث والامتحانات 📋"), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
-
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
-                                shape = RoundedCornerShape(16.dp)
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    // Switch: استخدام صيغة الامتحان النهائي
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = uiT("استخدام صيغة الامتحان النهائي"),
-                                                fontWeight = FontWeight.Bold,
-                                                style = MaterialTheme.typography.bodyMedium
+                            if (showExcellentEdit) {
+                                var exText by remember { mutableStateOf(rt(5)) }
+                                val exDef = viewModel.defaultRemarkText(bLevel, 5, settingsTermId)
+                                AlertDialog(
+                                    onDismissRequest = { showExcellentEdit = false },
+                                    title = { Text(com.example.ui.utils.uiRange(String.format(Locale.US, "%.1f", currentVeryGood), String.format(Locale.US, "%.1f", scaleMax), ""), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF00ACC1)) },
+                                    text = {
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            OutlinedTextField(
+                                                value = exText,
+                                                onValueChange = { exText = it },
+                                                label = { Text("الملاحظة المكتوبة في الكشف", fontSize = 11.sp) },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth()
                                             )
-                                            Text(
-                                                text = uiT("في الامتحان الثالث، سيتم ضرب الامتحان الأول في 1، والثاني في 2، والثالث في 3."),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                            if (exText.trim() != exDef) {
+                                                TextButton(onClick = { exText = exDef }) {
+                                                    Text("استعادة الملاحظة الأصلية: $exDef", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
                                         }
-                                        Switch(
-                                            checked = useFinalExamFormula,
-                                            onCheckedChange = { viewModel.updateUseFinalExamFormula(it) }
-                                        )
-                                    }
+                                    },
+                                    confirmButton = {
+                                        Button(onClick = { saveRemark(5, exText.trim()); showExcellentEdit = false }) { Text("حفظ", fontWeight = FontWeight.Bold) }
+                                    },
+                                    dismissButton = { TextButton(onClick = { showExcellentEdit = false }) { Text("إلغاء") } }
+                                )
+                            }
 
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
+}
+SettingsSectionFrame(uiT("2 - إعدادات القرار"), uiT("ناجح أو غير ناجح حسب المعدل")) {
+                            val decBound = remember(boundsVersion, settingsTermId, isOutOfTen, bClassId) { viewModel.getDecisionBoundForClass(bClassId, bLevel, settingsTermId).toFloat() }
+                            val decFailWord = remember(boundsVersion, settingsTermId, bClassId) { viewModel.getDecisionFailWord(bClassId, bLevel, settingsTermId) }
+                            val decPassWord = remember(boundsVersion, settingsTermId, bClassId) { viewModel.getDecisionPassWord(bClassId, settingsTermId) }
+                            val decFailDefault = viewModel.defaultDecisionFailWord(bLevel, settingsTermId)
+                            BoundarySliderCard(
+                                title = com.example.ui.utils.uiRange("0.0", String.format(Locale.US, "%.1f", decBound), decFailWord),
+                                value = decBound,
+                                color = Color(0xFFC62828),
+                                max = scaleMax,
+                                start = 0f, startEditable = false, startMin = 0f, endMax = scaleMax,
+                                remark = decFailWord, remarkLabel = "كلمة القرار لغير الناجح", defaultRemark = decFailDefault,
+                                onRemarkSave = { t ->
+                                    viewModel.setDecisionWords(bClassId, settingsTermId, decPassWord, if (t.isBlank() || t == decFailDefault) "" else t)
+                                    boundsVersion++
+                                }
+                            ) { _, en ->
+                                viewModel.setDecisionBound(bClassId, settingsTermId, en)
+                                boundsVersion++
+                            }
+                            var showDecPassEdit by remember { mutableStateOf(false) }
+                            Card(
+                                modifier = Modifier.fillMaxWidth().clickable { showDecPassEdit = true },
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.5.dp, Color(0xFF2E7D32).copy(alpha = 0.55f)),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = com.example.ui.utils.uiRange(String.format(Locale.US, "%.1f", decBound), String.format(Locale.US, "%.1f", scaleMax), decPassWord),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = Color(0xFF2E7D32),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    SettingEditPill(Color(0xFF2E7D32)) { showDecPassEdit = true }
+                                }
+                            }
+                            if (showDecPassEdit) {
+                                var pw by remember { mutableStateOf(decPassWord) }
+                                AlertDialog(
+                                    onDismissRequest = { showDecPassEdit = false },
+                                    title = { Text(com.example.ui.utils.uiRange(String.format(Locale.US, "%.1f", decBound), String.format(Locale.US, "%.1f", scaleMax), ""), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF2E7D32)) },
+                                    text = {
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            OutlinedTextField(
+                                                value = pw,
+                                                onValueChange = { pw = it },
+                                                label = { Text("كلمة القرار للناجح", fontSize = 11.sp) },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                            if (pw.trim() != "ناجح") {
+                                                TextButton(onClick = { pw = "ناجح" }) {
+                                                    Text("استعادة الأصل: ناجح", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    },
+                                    confirmButton = {
+                                        Button(onClick = {
+                                            viewModel.setDecisionWords(bClassId, settingsTermId, pw, if (decFailWord == decFailDefault) "" else decFailWord)
+                                            boundsVersion++
+                                            showDecPassEdit = false
+                                        }) { Text("حفظ", fontWeight = FontWeight.Bold) }
+                                    },
+                                    dismissButton = { TextButton(onClick = { showDecPassEdit = false }) { Text("إلغاء") } }
+                                )
+                            }
 
-                                    // Select note for failure in exam 1/2
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(
-                                            text = uiT("ملاحظة الرسوب في الامتحان الأول والثاني:"),
-                                            fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                        Text(
-                                            text = uiT("اختر الملاحظة الافتراضية المناسبة للراسبين في الفترات الأولى والثانية قبل الامتحان النهائي."),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(bottom = 4.dp)
-                                        )
-                                        Row(
+}
+SettingsSectionFrame(uiT("3 - استخدام صيغة الامتحان النهائي"), uiT("في الفصل الثالث: ضرب الامتحان الأول في 1 والثاني في 2 والثالث في 3")) {
+Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Text(uiT("تفعيل الصيغة"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    Switch(checked = useFinalExamFormula, onCheckedChange = { viewModel.updateUseFinalExamFormula(it) })
+}
+}
+SettingsSectionFrame(uiT("4 - كلمة القرار لغير الناجحين في الامتحان الأول والثاني"), uiT("الكلمة المكتوبة في كشف الفصلين الأول والثاني فقط")) {
+Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            listOf("راسب", "ضعيف", "مستحسن").forEach { option ->
+                                            viewModel.decisionFailPhrases.forEach { option ->
                                                 val isSel = failNoteExam1and2 == option
                                                 Box(
                                                     modifier = Modifier
@@ -9028,9 +10469,7 @@ fun EnhancedReportsTab(
                                                 }
                                             }
                                         }
-                                    }
-                                }
-                            }
+}
                         }
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -9336,7 +10775,8 @@ fun EnhancedReportsTab(
             }
         } else {
             // Filter missing grades/averages for the warning banner based on term
-            val studentMissingItems = remember(classStudents, resolvedSubjects, allGrades, manualTermAverages, selectedReportTermId, activeTermId) {
+            val allAbsencesForReports by viewModel.absences.collectAsState()
+            val studentMissingItems = remember(classStudents, resolvedSubjects, allGrades, manualTermAverages, selectedReportTermId, activeTermId, allAbsencesForReports) {
                 val items = mutableListOf<Pair<Student, String>>()
                 val currentTerm = selectedReportTermId ?: activeTermId
                 val targetGradeTerm = if (currentTerm == 4) 3 else currentTerm
@@ -9344,7 +10784,7 @@ fun EnhancedReportsTab(
                 classStudents.forEach { student ->
                     // 1. Check subject grades for active term
                     val studentTermGrades = allGrades.filter { it.studentId == student.id && it.termId == targetGradeTerm }
-                    val studentGradedSubjectIds = studentTermGrades.map { it.subjectId }.toSet()
+                    val studentGradedSubjectIds = studentTermGrades.map { it.subjectId }.toSet() + viewModel.justifiedSubjectIds(student.id, targetGradeTerm)
                     resolvedSubjects.forEach { sub ->
                         if (!studentGradedSubjectIds.contains(sub.id)) {
                             val termSuffix = if (currentTerm == 3) " (الفصل 3)" else ""
@@ -9357,21 +10797,21 @@ fun EnhancedReportsTab(
                         // الفصل الثالث والأخير فقط هو الذي تظهر رسالة معدل الفصل الثاني لأنه لا يحتاج نقاط الفصل الثاني كلها
                         val hasT1Manual = manualTermAverages.any { it.studentId == student.id && it.termId == 1 && it.averageScore > 0.0 }
                         val t1Grades = allGrades.filter { it.studentId == student.id && it.termId == 1 }
-                        val hasT1Grades = resolvedSubjects.isNotEmpty() && resolvedSubjects.all { sub -> t1Grades.any { it.subjectId == sub.id } }
+                        val hasT1Grades = resolvedSubjects.isNotEmpty() && resolvedSubjects.all { sub -> t1Grades.any { it.subjectId == sub.id } || sub.id in viewModel.justifiedSubjectIds(student.id, 1) }
                         if (!hasT1Manual && !hasT1Grades) {
                             items.add(Pair(student, "نتيجة الفصل الأول"))
                         }
 
                         val hasT2Manual = manualTermAverages.any { it.studentId == student.id && it.termId == 2 && it.averageScore > 0.0 }
                         val t2Grades = allGrades.filter { it.studentId == student.id && it.termId == 2 }
-                        val hasT2Grades = resolvedSubjects.isNotEmpty() && resolvedSubjects.all { sub -> t2Grades.any { it.subjectId == sub.id } }
+                        val hasT2Grades = resolvedSubjects.isNotEmpty() && resolvedSubjects.all { sub -> t2Grades.any { it.subjectId == sub.id } || sub.id in viewModel.justifiedSubjectIds(student.id, 2) }
                         if (!hasT2Manual && !hasT2Grades) {
                             items.add(Pair(student, "نتيجة الفصل الثاني"))
                         }
                     } else if (currentTerm == 3) {
                         // الفصل الثالث العادي: يعتمد على درجات جميع المواد المسجلة في الفصلين 1 و 2
                         val t1Grades = allGrades.filter { it.studentId == student.id && it.termId == 1 }
-                        val t1GradedIds = t1Grades.map { it.subjectId }.toSet()
+                        val t1GradedIds = t1Grades.map { it.subjectId }.toSet() + viewModel.justifiedSubjectIds(student.id, 1)
                         resolvedSubjects.forEach { sub ->
                             if (!t1GradedIds.contains(sub.id)) {
                                 items.add(Pair(student, "درجة مادة «${sub.name}» (الفصل 1)"))
@@ -9379,7 +10819,7 @@ fun EnhancedReportsTab(
                         }
 
                         val t2Grades = allGrades.filter { it.studentId == student.id && it.termId == 2 }
-                        val t2GradedIds = t2Grades.map { it.subjectId }.toSet()
+                        val t2GradedIds = t2Grades.map { it.subjectId }.toSet() + viewModel.justifiedSubjectIds(student.id, 2)
                         resolvedSubjects.forEach { sub ->
                             if (!t2GradedIds.contains(sub.id)) {
                                 items.add(Pair(student, "درجة مادة «${sub.name}» (الفصل 2)"))
@@ -9432,11 +10872,14 @@ fun EnhancedReportsTab(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
-            val executeReportShare: (Int) -> Unit = { mode ->
+            val executeReportShareInner: suspend (Int) -> Unit = { reqMode ->
+                // الفصل الثالث: كشوف الفصل تُسحب بالدالة التي تحترم زر «إظهار الفصل الأول والثاني»؛
+                // عند إيقافه تظهر نتائج الفصل الثالث فقط، وعند تفعيله تظهر الفصول السابقة معه
+                val mode = if (activeTermId == 3) when (reqMode) { 11 -> 10; 8 -> 1; 14 -> 13; else -> reqMode } else reqMode
                 when (mode) {
                     1 -> {
                         if (performanceList.isEmpty()) {
-                            Toast.makeText(context, "لا توجد علامات مرصودة بالقسم بعد للمشاركة", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT("لا توجد علامات مرصودة بالقسم بعد للمشاركة"), Toast.LENGTH_SHORT).show()
                         } else {
                             val html = HtmlReportHelper.generateReportCardsHtml(
                                 context = context,
@@ -9458,7 +10901,7 @@ fun EnhancedReportsTab(
                     }
                     10 -> {
                         if (performanceList.isEmpty()) {
-                            Toast.makeText(context, "لا توجد علامات مرصودة بالقسم بعد للمشاركة", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT("لا توجد علامات مرصودة بالقسم بعد للمشاركة"), Toast.LENGTH_SHORT).show()
                         } else {
                             val html = HtmlReportHelper.generateReportCardsHtml(
                                 context = context,
@@ -9481,7 +10924,7 @@ fun EnhancedReportsTab(
                     }
                     8 -> {
                         if (classStudents.isEmpty()) {
-                            Toast.makeText(context, "القسم فارغ لا يمكن سحب الكشوف", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT("القسم فارغ لا يمكن سحب الكشوف"), Toast.LENGTH_SHORT).show()
                         } else {
                             val html = HtmlReportHelper.generateThreeTermGradesReportCardsHtml(
                                 context = context,
@@ -9496,7 +10939,7 @@ fun EnhancedReportsTab(
                     }
                     11 -> {
                         if (classStudents.isEmpty()) {
-                            Toast.makeText(context, "القسم فارغ لا يمكن سحب الكشوف", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT("القسم فارغ لا يمكن سحب الكشوف"), Toast.LENGTH_SHORT).show()
                         } else {
                             val html = HtmlReportHelper.generateThreeTermGradesReportCardsHtml(
                                 context = context,
@@ -9512,7 +10955,7 @@ fun EnhancedReportsTab(
                     }
                     7 -> {
                         if (classStudents.isEmpty()) {
-                            Toast.makeText(context, "القسم فارغ لا يمكن سحب الكشوف", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT("القسم فارغ لا يمكن سحب الكشوف"), Toast.LENGTH_SHORT).show()
                         } else {
                             val html = HtmlReportHelper.generateAveragesOnlyReportCardsHtml(
                                 context = context,
@@ -9526,7 +10969,7 @@ fun EnhancedReportsTab(
                     }
                     5 -> {
                         if (performanceList.isEmpty()) {
-                            Toast.makeText(context, "الرجاء رصد درجات ومواد القسم للحصول على نتائج", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT("الرجاء رصد درجات ومواد القسم للحصول على نتائج"), Toast.LENGTH_SHORT).show()
                         } else {
                             val html = HtmlReportHelper.generateDetailedTermLedgerHtml(
                                 context = context,
@@ -9549,7 +10992,7 @@ fun EnhancedReportsTab(
                     }
                     13 -> {
                         if (performanceList.isEmpty()) {
-                            Toast.makeText(context, "لا توجد علامات مرصودة بالقسم بعد للمشاركة", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT("لا توجد علامات مرصودة بالقسم بعد للمشاركة"), Toast.LENGTH_SHORT).show()
                         } else {
                             val html = HtmlReportHelper.generateReportCardsHtml(
                                 context = context,
@@ -9572,7 +11015,7 @@ fun EnhancedReportsTab(
                     }
                     14 -> {
                         if (classStudents.isEmpty()) {
-                            Toast.makeText(context, "القسم فارغ لا يمكن سحب الكشوف", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT("القسم فارغ لا يمكن سحب الكشوف"), Toast.LENGTH_SHORT).show()
                         } else {
                             val html = HtmlReportHelper.generateThreeTermGradesReportCardsHtml(
                                 context = context,
@@ -9588,16 +11031,19 @@ fun EnhancedReportsTab(
                     }
                     12 -> {
                         if (classStudents.isEmpty()) {
-                            Toast.makeText(context, "القسم فارغ لا يمكن سحب الشهادات", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT("القسم فارغ لا يمكن سحب الشهادات"), Toast.LENGTH_SHORT).show()
                         } else {
                             val html = HtmlReportHelper.generateHonorCertificatesHtml(
                                 context = context,
                                 activeClass = activeClass,
                                 students = classStudents,
-                                viewModel = viewModel
+                                viewModel = viewModel,
+                                bilingual = DoubleSlips.enabled
                             )
+                            }
+                            DoubleSlips.enabled = false
                             if (html.isBlank()) {
-                                Toast.makeText(context, "لا توجد معدلات مرصودة بعد لاستخراج الشهادات", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("لا توجد معدلات مرصودة بعد لاستخراج الشهادات"), Toast.LENGTH_LONG).show()
                             } else {
                                 HtmlReportHelper.shareHtmlAsPdf(context, html, "شهادات_التفوق_قسم_${activeClass.name}.pdf", isLandscape = true)
                             }
@@ -9605,7 +11051,7 @@ fun EnhancedReportsTab(
                     }
                     6 -> {
                         if (classStudents.isEmpty()) {
-                            Toast.makeText(context, "القسم فارغ لا يمكن سحب المعدلات", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT("القسم فارغ لا يمكن سحب المعدلات"), Toast.LENGTH_SHORT).show()
                         } else {
                             val html = HtmlReportHelper.generateAnnualAveragesHtml(
                                 context = context,
@@ -9617,6 +11063,13 @@ fun EnhancedReportsTab(
                             HtmlReportHelper.shareHtmlAsPdf(context, html, "لائحة_المعدلات_السنوية_للسراج_قسم_${activeClass.name}.pdf", isLandscape = true)
                         }
                     }
+                }
+            }
+
+            val executeReportShare: (Int) -> Unit = { mode ->
+                viewModel.runWithLoading("جاري تجهيز الكشوف... قد يستغرق ذلك لحظات") {
+                    kotlinx.coroutines.delay(60)
+                    executeReportShareInner(mode)
                 }
             }
 
@@ -9662,6 +11115,97 @@ fun EnhancedReportsTab(
             var busyGroupIndex by remember(activeTermId) { mutableStateOf(-1) }
             var isGeneratingPdf by remember { mutableStateOf(false) }
 
+            var pendingSlip by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+            val askSlipType: (String, () -> Unit) -> Unit = { kind, action -> pendingSlip = kind to action }
+            val slipClass = activeClass
+            val slipPending = pendingSlip
+            if (slipClass != null && slipPending != null) {
+                val kind = slipPending.first
+                val action = slipPending.second
+                var pickDouble by remember(kind) { mutableStateOf(false) }
+                val hasPrevOption = (kind == "term" || kind == "final") && activeTermId in 2..3
+                var prev by remember(kind) { mutableStateOf(true) }
+                val frInit = remember(slipClass.id) { DoubleSlips.frNames(context, slipClass) }
+                var frSchool by remember(slipClass.id) { mutableStateOf(frInit.school) }
+                val prefix = if (kind == "term" && activeTermId >= 3) "final" else kind
+                fun preview(name: String): androidx.compose.ui.graphics.ImageBitmap? = try {
+                    val suffix = if (kind == "term" || kind == "final") (if (hasPrevOption && prev) "_p1" else "_p0") else ""
+                    context.assets.open("slip_previews/${prefix}_$name$suffix.jpg").use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap()
+                } catch (e: Exception) { null }
+                AlertDialog(
+                    onDismissRequest = { pendingSlip = null },
+                    title = { Text(if (kind.startsWith("list")) "اختر شكل اللائحة" else if (kind == "cert") "اختر شكل الشهادة" else "اختر شكل الكشف", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                if (pickDouble == false) Button(onClick = { pickDouble = false }, modifier = Modifier.weight(1f)) { Text((if (kind.startsWith("list")) "لائحة عربية" else if (kind == "cert") "شهادة عربية" else "كشف عربي"), fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                                else OutlinedButton(onClick = { pickDouble = false }, modifier = Modifier.weight(1f)) { Text((if (kind.startsWith("list")) "لائحة عربية" else if (kind == "cert") "شهادة عربية" else "كشف عربي"), fontSize = 13.sp) }
+                                if (pickDouble == true) Button(onClick = { pickDouble = true }, modifier = Modifier.weight(1f)) { Text((if (kind.startsWith("list")) "لائحة مزدوجة (عربي + فرنسي)" else if (kind == "cert") "شهادة مزدوجة (عربي + فرنسي)" else "كشف مزدوج (عربي + فرنسي)"), fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                                else OutlinedButton(onClick = { pickDouble = true }, modifier = Modifier.weight(1f)) { Text((if (kind.startsWith("list")) "لائحة مزدوجة (عربي + فرنسي)" else if (kind == "cert") "شهادة مزدوجة (عربي + فرنسي)" else "كشف مزدوج (عربي + فرنسي)"), fontSize = 13.sp) }
+                            }
+                            if (hasPrevOption) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        if (activeTermId == 2) "إخفاء نتائج الفصل الأول من الكشف"
+                                        else "إخفاء نقاط مواد الفصلين الأول والثاني (تظهر معدلاتهما والمعدل العام فقط)",
+                                        fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)
+                                    )
+                                    Switch(checked = !prev, onCheckedChange = { prev = !it })
+                                }
+                            }
+                            if (pickDouble) {
+                                Text("اسم المدرسة بالفرنسية (غير موجود في قاموس، صحّحه إن كان النقل غير صحيح):", fontSize = 11.sp)
+                                OutlinedTextField(value = frSchool, onValueChange = { frSchool = it }, label = { Text("École (المدرسة)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            }
+                            run {
+                                val bmp = remember(kind, pickDouble, prev) { preview(if (pickDouble) "dbl" else "ar") }
+                                androidx.compose.material3.Card(modifier = Modifier.fillMaxWidth(), border = androidx.compose.foundation.BorderStroke(1.dp, Color.LightGray)) {
+                                    Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        if (bmp != null) androidx.compose.foundation.Image(bitmap = bmp, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.FillWidth, modifier = Modifier.fillMaxWidth().heightIn(max = 430.dp))
+                                        Text("نموذج توضيحي", fontSize = 10.sp, color = Color.Gray)
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            if (pickDouble) DoubleSlips.saveSchoolFr(context, slipClass, frSchool)
+                            DoubleSlips.enabled = pickDouble
+                            if (hasPrevOption) { DoubleSlips.showPrev = prev; DoubleSlips.printPrev = prev } else DoubleSlips.printPrev = null
+                            pendingSlip = null
+                            action()
+                        }) { Text(if (kind.startsWith("list")) "سحب اللائحة" else if (kind == "cert") "سحب الشهادات" else "سحب الكشف") }
+                    },
+                    dismissButton = { TextButton(onClick = { pendingSlip = null }) { Text("إلغاء") } }
+                )
+            }
+
+            // الكشوف التي لها شكلان (عربي/مزدوج): نسأل عن الشكل قبل التجهيز، وإلا ظلّ الشكل السابق
+            val startReport: (Int, Int) -> Unit = { mode, gIndex ->
+                val slipKind = when (mode) {
+                    10, 1, 13 -> if (activeTermId == 4) "final" else "term"
+                    11, 8, 14 -> "term"
+                    7 -> "avg"
+                    5 -> "list5"
+                    6 -> "list6"
+                    12 -> "cert"
+                    else -> null
+                }
+                if (slipKind == null) {
+                    DoubleSlips.enabled = false
+                    reportMode = -1
+                    busyGroupIndex = gIndex
+                    executeReportShare(mode)
+                } else {
+                    askSlipType(slipKind) {
+                        reportMode = -1
+                        busyGroupIndex = gIndex
+                        executeReportShare(mode)
+                    }
+                }
+            }
+
             LaunchedEffect(isGeneratingPdf) {
                 if (!isGeneratingPdf) {
                     busyGroupIndex = -1
@@ -9687,9 +11231,7 @@ fun EnhancedReportsTab(
                                         if (optId == 0) {
                                             reportMode = 0
                                         } else {
-                                            reportMode = -1
-                                            busyGroupIndex = gIndex
-                                            executeReportShare(optId)
+                                            startReport(optId, gIndex)
                                         }
                                         openGroupIndex = -1
                                     } else {
@@ -9730,9 +11272,7 @@ fun EnhancedReportsTab(
                                     },
                                     onClick = {
                                         openGroupIndex = -1
-                                        reportMode = -1
-                                        busyGroupIndex = gIndex
-                                        executeReportShare(idx)
+                                        startReport(idx, gIndex)
                                     }
                                 )
                             }
@@ -9755,12 +11295,14 @@ fun EnhancedReportsTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             BiText(ar = uiT("طالب كشف النقاط"), fr = BiFr.of("طالب كشف النقاط"), fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                             Text(
                                 text = activeStudentPerf?.student?.name ?: "اختر طالباً...",
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
+                                fontSize = 14.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                             )
                         }
                         Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
@@ -9785,12 +11327,12 @@ fun EnhancedReportsTab(
                         } else {
                             activeStudentPerf.averageScore
                         }
-                        val remarkText = HtmlReportHelper.getRemarkString(remarkAvg, viewModel, activeClass.id, activeClass.level)
+                        val remarkText = HtmlReportHelper.remarkFor(remarkAvg, viewModel, activeStudentPerf.student.id, activeClass.id, activeClass.level, activeTermId.coerceAtMost(3))
 
                         // Modern, elegant placeholder/summary card instead of the raw printed-sheet-like preview
                         val isOutOfTen = viewModel.isOutOfTen.value
                         val targetLevel = activeClass.level
-                        val failBoundValue = viewModel.getFailBoundForClass(activeClass.id, activeClass.level)
+                        val failBoundValue = viewModel.getDecisionBoundForClass(activeClass.id, activeClass.level, activeTermId.coerceAtMost(3))
 
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -9887,8 +11429,8 @@ fun EnhancedReportsTab(
                                         } else {
                                             activeStudentPerf.averageScore
                                         }
-                                        val isPass = (if (isOutOfTen) displayAvg / 2.0 else displayAvg) >= failBoundValue
-                                        val resultText = if (isPass) "ناجح" else { if (targetLevel == 1) "متجاوز" else "راسب" }
+                                        val isPass = (if (isOutOfTen) displayAvg / 2.0 else displayAvg) >= failBoundValue && !viewModel.passBlocked(activeStudentPerf.student.id, activeClass.id, activeTermId.coerceAtMost(3))
+                                        val resultText = viewModel.decisionText(activeClass.id, targetLevel, activeTermId.coerceAtMost(3), isPass)
                                         val resultColor = if (isPass) Color(0xFF2E7D32) else Color.Red
                                         Text(resultText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = resultColor)
                                     }
@@ -9925,6 +11467,7 @@ fun EnhancedReportsTab(
                                             .background(if (isOptSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                                             .clickable {
                                                 individualVariant = optId
+                                                askSlipType(if (optId == 3) "avg" else if (activeTermId == 4) "final" else "term") {
                                                 when (optId) {
                                                     1 -> {
                                                         if (activeTermId == 3) {
@@ -10004,6 +11547,7 @@ fun EnhancedReportsTab(
                                                         HtmlReportHelper.shareHtmlAsPdf(context, html, "كشف_معدلات_طالب_${activeStudentPerf.student.name}.pdf", isLandscape = false)
                                                     }
                                                 }
+                                                }
                                             }
                                             .padding(horizontal = 14.dp, vertical = 12.dp),
                                         contentAlignment = Alignment.Center
@@ -10028,8 +11572,9 @@ fun EnhancedReportsTab(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         onPrintClick = {
                             if (classStudents.isEmpty()) {
-                                Toast.makeText(context, "الرجاء تسجيل الطلاب للقسم أولاً للطباعة", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("الرجاء تسجيل الطلاب للقسم أولاً للطباعة"), Toast.LENGTH_SHORT).show()
                             } else {
+                                DoubleSlips.enabled = false
                                 val html = HtmlReportHelper.generateStudentDirectoryHtml(
                                     context = context,
                                     className = activeClass.name,
@@ -10042,8 +11587,9 @@ fun EnhancedReportsTab(
                         },
                         onShareClick = {
                             if (classStudents.isEmpty()) {
-                                Toast.makeText(context, "الرجاء تسجيل الطلاب للقسم أولاً للمشاركة", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("الرجاء تسجيل الطلاب للقسم أولاً للمشاركة"), Toast.LENGTH_SHORT).show()
                             } else {
+                                DoubleSlips.enabled = false
                                 val html = HtmlReportHelper.generateStudentDirectoryHtml(
                                     context = context,
                                     className = activeClass.name,
@@ -10069,7 +11615,7 @@ fun EnhancedReportsTab(
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         onPrintClick = {
                             if (classStudents.isEmpty()) {
-                                Toast.makeText(context, "الرجاء تسجيل الطلاب للقسم أولاً للتقسيم والطباعة", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("الرجاء تسجيل الطلاب للقسم أولاً للتقسيم والطباعة"), Toast.LENGTH_SHORT).show()
                             } else {
                                 val html = HtmlReportHelper.generateHymnsGroupsHtml(
                                     context = context,
@@ -10083,7 +11629,7 @@ fun EnhancedReportsTab(
                         },
                         onShareClick = {
                             if (classStudents.isEmpty()) {
-                                Toast.makeText(context, "الرجاء تسجيل الطلاب للقسم أولاً للتقسيم", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("الرجاء تسجيل الطلاب للقسم أولاً للتقسيم"), Toast.LENGTH_SHORT).show()
                             } else {
                                 val html = HtmlReportHelper.generateHymnsGroupsHtml(
                                     context = context,
@@ -10109,7 +11655,7 @@ fun EnhancedReportsTab(
                         containerColor = Color(0xFFFFF9C4),
                         onPrintClick = {
                             if (classStudents.isEmpty()) {
-                                Toast.makeText(context, "لا توجد أسماء بالقسم لبناء جدول النظافة", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("لا توجد أسماء بالقسم لبناء جدول النظافة"), Toast.LENGTH_SHORT).show()
                             } else {
                                 val html = HtmlReportHelper.generateCleaningGroupsHtml(
                                     context = context,
@@ -10123,7 +11669,7 @@ fun EnhancedReportsTab(
                         },
                         onShareClick = {
                             if (classStudents.isEmpty()) {
-                                Toast.makeText(context, "لا توجد أسماء بالقسم لبناء جدول النظافة", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("لا توجد أسماء بالقسم لبناء جدول النظافة"), Toast.LENGTH_SHORT).show()
                             } else {
                                 val html = HtmlReportHelper.generateCleaningGroupsHtml(
                                     context = context,
@@ -10144,16 +11690,16 @@ fun EnhancedReportsTab(
 
                 9 -> {
                     // -- Mode 9: French Grades Entry List (portrait) --
-                    val frenchSub = resolvedSubjects.find { it.name.contains("فرنسية") || it.name.lowercase().contains("french") }
+                    val frenchSub = resolvedSubjects.find { it.id in setOf(206L, 306L, 406L, 506L, 606L) || it.name.contains("فرنسية") || it.name.lowercase().let { n -> n.contains("french") || n.contains("français") || n.contains("francais") } }
                     val frenchMaxPoints = frenchSub?.maxPoints ?: 20
 
                     ReportExportActionCard(
                         title = "📝 سجل معلم الفرنسية",
-                        description = "توليد ورقة رصد درجات اللغة الفرنسية للقسم فارغة وتحتوي على رقم النداء والاسم بالعربية والفرنسية، ليقوم معلم الفرنسية بتسجيل العلامات عليها يدوياً وإعادتها لإدارجها في التطبيق (مجموع نقاط المادة لهذا المستوى: $frenchMaxPoints ن)",
+                        description = "توليد ورقة رصد درجات Français للقسم فارغة وتحتوي على رقم النداء والاسم بالعربية والفرنسية، ليقوم معلم الفرنسية بتسجيل العلامات عليها يدوياً وإعادتها لإدارجها في التطبيق (مجموع نقاط المادة لهذا المستوى: $frenchMaxPoints ن)",
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         onPrintClick = {
                             if (classStudents.isEmpty()) {
-                                Toast.makeText(context, "لا توجد أسماء طلاب بالقسم بعد للطباعة", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("لا توجد أسماء طلاب بالقسم بعد للطباعة"), Toast.LENGTH_SHORT).show()
                             } else {
                                 val html = HtmlReportHelper.generateFrenchGradesEntryHtml(
                                     context = context,
@@ -10163,12 +11709,12 @@ fun EnhancedReportsTab(
                                     frenchMaxPoints = frenchMaxPoints,
                                     viewModel = viewModel
                                 )
-                                HtmlReportHelper.printHtml(context, html, "لائحة_رصد_الفرنسية_قسم_${activeClass.name.replace(" ", "_")}")
+                                HtmlReportHelper.printHtml(context, html, "لائحة_رصد_Français_قسم_${activeClass.name.replace(" ", "_")}")
                             }
                         },
                         onShareClick = {
                             if (classStudents.isEmpty()) {
-                                Toast.makeText(context, "لا توجد أسماء طلاب بالقسم بعد للمشاركة", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("لا توجد أسماء طلاب بالقسم بعد للمشاركة"), Toast.LENGTH_SHORT).show()
                             } else {
                                 val html = HtmlReportHelper.generateFrenchGradesEntryHtml(
                                     context = context,
@@ -10178,7 +11724,7 @@ fun EnhancedReportsTab(
                                     frenchMaxPoints = frenchMaxPoints,
                                     viewModel = viewModel
                                 )
-                                HtmlReportHelper.shareHtmlAsPdf(context, html, "لائحة_رصد_الفرنسية_قسم_${activeClass.name.replace(" ", "_")}.pdf")
+                                HtmlReportHelper.shareHtmlAsPdf(context, html, "لائحة_رصد_Français_قسم_${activeClass.name.replace(" ", "_")}.pdf")
                             }
                         },
                         viewModel = viewModel,
@@ -10230,21 +11776,73 @@ fun EnhancedReportsTab(
 }
 
 @Composable
+fun SettingsSectionFrame(title: String, desc: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
+                Text(desc, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        }
+    }
+}
+
+@Composable
+fun SettingEditPill(color: Color, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(color.copy(alpha = 0.15f))
+            .border(1.dp, color.copy(alpha = 0.6f), CircleShape)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text("✏️ تعديل", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = color)
+    }
+}
+
+@Composable
 fun BoundarySliderCard(
     title: String,
     value: Float,
     color: Color,
     max: Float,
-    onValueChange: (Float) -> Unit
+    start: Float,
+    startEditable: Boolean,
+    startMin: Float,
+    endMax: Float,
+    remark: String? = null,
+    remarkLabel: String = "الملاحظة المكتوبة في الكشف",
+    defaultRemark: String = "",
+    onRemarkSave: ((String) -> Unit)? = null,
+    onApply: (Float, Float) -> Unit
 ) {
+    var showEdit by remember { mutableStateOf(false) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.5.dp, color.copy(alpha = 0.55f)),
+        shape = RoundedCornerShape(14.dp)
+    ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp, horizontal = 4.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -10252,28 +11850,112 @@ fun BoundarySliderCard(
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.5.sp,
                 color = color,
-                textAlign = TextAlign.Right
+                textAlign = TextAlign.Right,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            SettingEditPill(color) { showEdit = true }
+        }
+        // المؤشر للعرض فقط؛ الضغط عليه أو على زر التعديل يفتح نافذة إدخال نقطة البداية والنهاية
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Slider(
+                value = value.coerceIn(0f, max),
+                onValueChange = {},
+                valueRange = 0f..max,
+                colors = SliderDefaults.colors(
+                    thumbColor = color,
+                    activeTrackColor = color,
+                    inactiveTrackColor = color.copy(alpha = 0.22f)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable { showEdit = true }
             )
         }
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = 0f..max,
-            colors = SliderDefaults.colors(
-                thumbColor = color,
-                activeTrackColor = color,
-                inactiveTrackColor = color.copy(alpha = 0.22f)
-            ),
-            modifier = Modifier.fillMaxWidth()
+    }
+    }
+    if (showEdit) {
+        fun fmt(v: Float) = String.format(Locale.US, "%.1f", v)
+        var startText by remember { mutableStateOf(fmt(start)) }
+        var endText by remember { mutableStateOf(fmt(value)) }
+        var remarkText by remember { mutableStateOf(remark ?: "") }
+        var error by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { showEdit = false },
+            title = { Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = color) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = startText,
+                        onValueChange = { startText = it; error = null },
+                        label = { BiText(ar = uiT("نقطة البداية"), fr = BiFr.of("نقطة البداية")) },
+                        enabled = startEditable,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = endText,
+                        onValueChange = { endText = it; error = null },
+                        label = { BiText(ar = uiT("نقطة النهاية"), fr = BiFr.of("نقطة النهاية")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (onRemarkSave != null) {
+                        OutlinedTextField(
+                            value = remarkText,
+                            onValueChange = { remarkText = it },
+                            label = { Text(remarkLabel, fontSize = 11.sp) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (remarkText.trim() != defaultRemark) {
+                            TextButton(onClick = { remarkText = defaultRemark }) {
+                                Text("استعادة الأصل: $defaultRemark", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    if (error != null) {
+                        Text(error!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    fun parse(t: String): Float? = t.trim().replace(',', '.').replace('٫', '.').toFloatOrNull()
+                    val st = if (startEditable) parse(startText) else start
+                    val en = parse(endText)
+                    if (st == null || en == null) {
+                        error = uiT("أدخل رقمًا صحيحًا")
+                    } else {
+                        val sR = Math.round(st * 10f) / 10f
+                        val eR = Math.round(en * 10f) / 10f
+                        if (sR < startMin || eR > endMax || sR > eR) {
+                            error = uiT("القيم خارج المجال المسموح") + " (${fmt(startMin)} - ${fmt(endMax)})"
+                        } else {
+                            onApply(sR, eR)
+                            onRemarkSave?.invoke(remarkText.trim())
+                            showEdit = false
+                        }
+                    }
+                }) { BiTextA(ar = uiT("حفظ"), fr = BiFr.of("حفظ"), fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEdit = false }) { BiTextA(ar = uiT("إلغاء"), fr = BiFr.of("إلغاء")) }
+            }
         )
     }
 }
 
 @Composable
 fun TeacherLoginSignupScreen(viewModel: TeacherViewModel) {
-    val appLanguage by viewModel.appLanguage.collectAsState()
-    val tr = remember(appLanguage) {
-        if (appLanguage == "fr") {
+    val loginFrench = BiFr.enabled
+    val tr = remember(loginFrench) {
+        if (loginFrench) {
             mapOf(
                 "title" to "Connexion de l'Enseignant",
                 "welcome" to "Bienvenue à nouveau ! Connectez-vous rapidement pour lier vos données, suivre et gérer les notes et les élèves de vos classes.",
@@ -10417,7 +12099,7 @@ fun TeacherLoginSignupScreen(viewModel: TeacherViewModel) {
     ) { result ->
         if (!isNetworkAvailable(context)) {
             val netErr = "لا يوجد اتصال بالإنترنت أو الاتصال ضعيف"
-            Toast.makeText(context, netErr, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, com.example.ui.utils.uiT(netErr), Toast.LENGTH_LONG).show()
             lastApiExceptionInfo = netErr
             return@rememberLauncherForActivityResult
         }
@@ -10431,11 +12113,11 @@ fun TeacherLoginSignupScreen(viewModel: TeacherViewModel) {
                     lastApiExceptionInfo = null
                     viewModel.clearAuthError()
                     viewModel.loginWithGoogleCredential(idToken) {
-                        Toast.makeText(context, "تم تسجيل الدخول بنجاح بحساب Google! 🎉", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, com.example.ui.utils.uiT("تم تسجيل الدخول بنجاح بحساب Google! 🎉"), Toast.LENGTH_SHORT).show()
                     }
                 } else {
                     val err = "تعذر الحصول على رمز تعريف Google (ID Token)."
-                    Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, com.example.ui.utils.uiT(err), Toast.LENGTH_SHORT).show()
                     lastApiExceptionInfo = err
                 }
             } catch (e: ApiException) {
@@ -10451,7 +12133,7 @@ fun TeacherLoginSignupScreen(viewModel: TeacherViewModel) {
                     e.statusCode == 12501 || e.statusCode == 12502 || msg.contains("cancel", ignoreCase = true) -> "تم إلغاء عملية الدخول"
                     else -> "فشل تسجيل الدخول بحساب Google (رمز: ${e.statusCode})"
                 }
-                Toast.makeText(context, userMsg, Toast.LENGTH_LONG).show()
+                Toast.makeText(context, com.example.ui.utils.uiT(userMsg), Toast.LENGTH_LONG).show()
                 lastApiExceptionInfo = userMsg
             } catch (e: Exception) {
                 val msg = e.localizedMessage ?: ""
@@ -10466,7 +12148,7 @@ fun TeacherLoginSignupScreen(viewModel: TeacherViewModel) {
                     msg.contains("cancel", ignoreCase = true) || msg.contains("12501") -> "تم إلغاء عملية الدخول"
                     else -> "حدث خطأ أثناء المصادقة: ${e.localizedMessage ?: "فشل الاتصال"}"
                 }
-                Toast.makeText(context, userMsg, Toast.LENGTH_LONG).show()
+                Toast.makeText(context, com.example.ui.utils.uiT(userMsg), Toast.LENGTH_LONG).show()
                 lastApiExceptionInfo = userMsg
             }
         } else {
@@ -10478,7 +12160,7 @@ fun TeacherLoginSignupScreen(viewModel: TeacherViewModel) {
             } else {
                 "تعذر الاتصال بخدمات الدخول"
             }
-            Toast.makeText(context, userMsg, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, com.example.ui.utils.uiT(userMsg), Toast.LENGTH_SHORT).show()
             lastApiExceptionInfo = userMsg
         }
     }
@@ -10559,9 +12241,12 @@ fun TeacherLoginSignupScreen(viewModel: TeacherViewModel) {
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
 
+                // زر تبديل اللغة (العربية / الفرنسية)
+                LanguageToggleChip(onChange = { viewModel.setBilingual(it) })
+
                 // 2. نص الإشراف أعلى عنوان تسجيل الدخول
                 Text(
-                    text = APP_SUPERVISION_TEXT,
+                    text = if (BiFr.enabled) APP_SUPERVISION_TEXT_FR else APP_SUPERVISION_TEXT,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF2E7D32),
@@ -10632,7 +12317,7 @@ fun TeacherLoginSignupScreen(viewModel: TeacherViewModel) {
                         viewModel.clearAuthError()
                         if (!isNetworkAvailable(context)) {
                             val netErr = "لا يوجد اتصال بالإنترنت أو الاتصال ضعيف"
-                            Toast.makeText(context, netErr, Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT(netErr), Toast.LENGTH_LONG).show()
                             lastApiExceptionInfo = netErr
                             return@Button
                         }
@@ -10656,7 +12341,7 @@ fun TeacherLoginSignupScreen(viewModel: TeacherViewModel) {
                                 } else {
                                     "${tr["auth_error_init"] ?: "حدث خطأ في تهيئة خدمات Google: "}$msg"
                                 }
-                                Toast.makeText(context, userMsg, Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT(userMsg), Toast.LENGTH_LONG).show()
                                 lastApiExceptionInfo = userMsg
                             }
                         }
@@ -10758,7 +12443,7 @@ fun TeacherLoginSignupScreen(viewModel: TeacherViewModel) {
                 }
 
                 Text(
-                    text = "إصدار التطبيق: ${diagnosticVersionCodeAndName.replace("VersionCode: ", "كود ").replace("VersionName: ", "نسخة ")}",
+                    text = if (BiFr.enabled) "Version de l'application : ${diagnosticVersionCodeAndName.replace("VersionCode: ", "code ").replace("VersionName: ", "version ")}" else "إصدار التطبيق: ${diagnosticVersionCodeAndName.replace("VersionCode: ", "كود ").replace("VersionName: ", "نسخة ")}",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
@@ -10795,7 +12480,7 @@ fun TeacherLoginSignupScreen(viewModel: TeacherViewModel) {
             text = {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).fillMaxWidth()
                 ) {
                     BiText(ar = uiT("أدخل عنوان البريد الإلكتروني المسجل وسنقوم بإرسال رابط آمن لإعادة تعيين كلمة المرور الخاصة بك."), fr = BiFr.of("أدخل عنوان البريد الإلكتروني المسجل وسنقوم بإرسال رابط آمن لإعادة تعيين كلمة المرور الخاصة بك."), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(
@@ -10820,17 +12505,17 @@ fun TeacherLoginSignupScreen(viewModel: TeacherViewModel) {
                 Button(
                     onClick = {
                         if (resetEmailInput.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(resetEmailInput).matches()) {
-                            android.widget.Toast.makeText(context, "الرجاء إدخال بريد إلكتروني صالح", android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(context, com.example.ui.utils.uiT("الرجاء إدخال بريد إلكتروني صالح"), android.widget.Toast.LENGTH_LONG).show()
                         } else {
                             viewModel.sendPasswordResetEmail(
                                 email = resetEmailInput,
                                 onSuccess = {
-                                    android.widget.Toast.makeText(context, "تم إرسال رابط استعادة كلمة المرور لبريدكم بنجاح! 📨", android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(context, com.example.ui.utils.uiT("تم إرسال رابط استعادة كلمة المرور لبريدكم بنجاح! 📨"), android.widget.Toast.LENGTH_LONG).show()
                                     showForgotPasswordDialog = false
                                     failedAttemptsCount = 0
                                 },
                                 onFailure = { errorMsg ->
-                                    android.widget.Toast.makeText(context, "خطأ: $errorMsg", android.widget.Toast.LENGTH_LONG).show()
+                                    android.widget.Toast.makeText(context, com.example.ui.utils.uiT("خطأ: $errorMsg"), android.widget.Toast.LENGTH_LONG).show()
                                 }
                             )
                         }
@@ -10874,7 +12559,7 @@ fun TeacherLoginSignupScreen(viewModel: TeacherViewModel) {
             text = {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).fillMaxWidth()
                 ) {
                     Text(
                         text = tr["web_client_desc"] ?: "لتفعيل ميزة تسجيل الدخول المباشر والسريع بحساب جوجل، يجب ربط التطبيق بـ Web Client ID الخاص بك من لوحة تحكم Firebase (تحت إعدادات Google Sign-In).\n\n💡 كيف تحصل عليه؟\n1. اذهب للوحة Firebase -> Authentication -> Sign-in method -> Google.\n2. انقر تعديل وستجد 'Web client ID' مسجلاً هناك.\n3. قم بنسخه ولصقه في الحقل أدناه ليتم حفظه على جهازك للاختبار، أو قم بتحديث ملف google-services.json سحابياً.",
@@ -10942,7 +12627,9 @@ fun AdminStatsTabContent(viewModel: TeacherViewModel) {
     val isLoadingCounts by viewModel.statsCountsLoading.collectAsState()
     val isLoadingStats by viewModel.isLoadingStats.collectAsState()
 
-    var selectedYearFilter by remember { mutableStateOf("الكل") }
+    // تُعرض لوحة المدير افتراضيًا على السنة الدراسية الحالية، ويمكنه اختيار «الكل» أو سنة أخرى.
+    val currentAcademicYear = remember { normalizeAcademicYear(viewModel.getAutomaticAcademicYear()) }
+    var selectedYearFilter by remember { mutableStateOf(currentAcademicYear) }
     val context = LocalContext.current
 
     var isAdminLocking by remember { mutableStateOf(false) }
@@ -10952,9 +12639,8 @@ fun AdminStatsTabContent(viewModel: TeacherViewModel) {
         java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1
     }
 
-    val uniqueYears = remember(allClasses) {
-        val list = allClasses.map { normalizeAcademicYear(it.academicYear) }.distinct().sorted()
-        if (list.isEmpty()) listOf("2025-2026") else list
+    val uniqueYears = remember(allClasses, currentAcademicYear) {
+        (allClasses.map { normalizeAcademicYear(it.academicYear) } + currentAcademicYear).distinct().sorted()
     }
 
     LaunchedEffect(Unit) {
@@ -11006,7 +12692,7 @@ fun AdminStatsTabContent(viewModel: TeacherViewModel) {
                     onClick = {
                         viewModel.loadStatsData()
                         viewModel.loadStatsCounts()
-                        android.widget.Toast.makeText(context, "تم تحديث البيانات والإحصائيات فورياً! 🔄", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(context, com.example.ui.utils.uiT("تم تحديث البيانات والإحصائيات فورياً! 🔄"), android.widget.Toast.LENGTH_SHORT).show()
                     },
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.textButtonColors(contentColor = BentoPrimary)
@@ -11360,6 +13046,69 @@ fun AdminStatsTabContent(viewModel: TeacherViewModel) {
                 HorizontalDivider(color = BentoGrayOutline.copy(alpha = 0.5f))
                 Spacer(modifier = Modifier.height(8.dp))
 
+                // جدول عدد الأقسام وتفعيلاتها لكل مستوى (يتبع فلتر السنة الدراسية). الفصل الأول مجاني للجميع فلا يُعدّ تفعيلًا؛ كل فصل في عمود مستقل.
+                val levelStats = remember(filteredClasses) {
+                    val levels = (1..6).toList() + filteredClasses.map { it.level }.filter { it !in 1..6 }.distinct().sorted()
+                    levels.map { lv ->
+                        val list = filteredClasses.filter { it.level == lv }
+                        listOf(lv, list.size, list.count { it.isTermUnlocked(2) }, list.count { it.isTermUnlocked(3) }, list.count { it.isTermUnlocked(4) })
+                    }
+                }
+                val levelNames = mapOf(1 to "السنة 1 (1AP)", 2 to "السنة 2 (2AP)", 3 to "السنة 3 (3AP)", 4 to "السنة 4 (4AP)", 5 to "السنة 5 (5AP)", 6 to "السنة 6 (6AP)")
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "📊 عدد الأقسام وتفعيلاتها حسب المستوى",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = BentoPrimary
+                    )
+                    Text(
+                        text = if (selectedYearFilter == "الكل") "لجميع السنوات الدراسية. الفصل الأول مجاني للجميع، وكل فصل مفعّل في عمود مستقل." else "للسنة الدراسية \u2066$selectedYearFilter\u2069. الفصل الأول مجاني للجميع، وكل فصل مفعّل في عمود مستقل.",
+                        fontSize = 11.sp,
+                        color = Color.Gray
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, BentoGrayOutline, RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(12.dp))
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().background(BentoSecondaryContainer).padding(vertical = 8.dp, horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("المستوى", modifier = Modifier.weight(1.5f), fontSize = 11.sp, fontWeight = FontWeight.Black, color = BentoText)
+                            listOf("الأقسام", "الفصل 2", "الفصل 3", "الأخير").forEach { h ->
+                                Text(h, modifier = Modifier.weight(1f), fontSize = 10.sp, fontWeight = FontWeight.Black, color = BentoText, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
+                            }
+                        }
+                        levelStats.forEachIndexed { index, st ->
+                            val lv = st[0]
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .background(if (index % 2 == 1) BentoLightLavender.copy(alpha = 0.15f) else Color.White)
+                                    .padding(vertical = 9.dp, horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(levelNames[lv] ?: "المستوى $lv", modifier = Modifier.weight(1.5f), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BentoText)
+                                (1..4).forEach { c ->
+                                    Text("${st[c]}", modifier = Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Black, color = if (c == 1) BentoPrimary else Color(0xFF2E7D32), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().background(BentoSecondaryContainer).padding(vertical = 9.dp, horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("المجموع", modifier = Modifier.weight(1.5f), fontSize = 11.sp, fontWeight = FontWeight.Black, color = BentoText)
+                            (1..4).forEach { c ->
+                                Text("${levelStats.sumOf { it[c] }}", modifier = Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Black, color = if (c == 1) BentoPrimary else Color(0xFF2E7D32), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+
                 val classesByWilaya = remember(filteredClasses) {
                     filteredClasses
                         .groupBy { if (it.wilaya.trim().isBlank()) "غير محددة" else it.wilaya.trim() }
@@ -11368,6 +13117,30 @@ fun AdminStatsTabContent(viewModel: TeacherViewModel) {
                         .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
                         .toMap()
                 }
+
+                // لكل ولاية: عدد الأقسام المفعّلة (الفصل 2 أو 3 أو الأخير) والمبلغ المستحق.
+                // الأسعار: فصل 2 = 190، فصل 3 = 190، الفصلان معًا (سنوي) = 350، «الأخير فقط» = 200. الفصل الأول مجاني دائمًا.
+                // ولاية كوركول مجانية: يُعرض عدد تفعيلاتها فقط ولا تدخل في المجموع.
+                val wilayaStats = remember(filteredClasses) {
+                    filteredClasses
+                        .groupBy { if (it.wilaya.trim().isBlank()) "غير محددة" else it.wilaya.trim() }
+                        .mapValues { (_, list) ->
+                            var activated = 0
+                            var amount = 0
+                            list.forEach { c ->
+                                val t2 = c.isTermUnlocked(2)
+                                val t3 = c.isTermUnlocked(3)
+                                val t4 = c.isTermUnlocked(4)
+                                if (t2 || t3 || t4) activated++
+                                amount += if (t2 && t3) 350 else (if (t2) 190 else 0) + (if (t3) 190 else 0) + (if (t4) 200 else 0)
+                            }
+                            Pair(activated, amount)
+                        }
+                }
+                val freeWilayas = setOf("كوركول", "غوركل", "كوركل")
+                val grandTotalAmount = wilayaStats.entries
+                    .filter { it.key.replace(" ", "") !in freeWilayas }
+                    .sumOf { it.value.second }
 
                 Column(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -11378,6 +13151,11 @@ fun AdminStatsTabContent(viewModel: TeacherViewModel) {
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = BentoPrimary
+                    )
+                    Text(
+                        text = "المبلغ = مجموع تفعيلات الولاية (ولاية كوركول مجانية: يظهر عدد تفعيلاتها فقط ولا تدخل في المجموع)",
+                        fontSize = 11.sp,
+                        color = Color.Gray
                     )
 
                     if (classesByWilaya.isEmpty()) {
@@ -11415,12 +13193,28 @@ fun AdminStatsTabContent(viewModel: TeacherViewModel) {
                                             color = BentoText
                                         )
                                     }
-                                    Box(
-                                        modifier = Modifier
-                                            .background(BentoSecondaryContainer, RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                                    ) {
-                                        BiText(ar = uiTf("{0} أقسام", entry.value), fr = BiFr.f("{0} أقسام", entry.value), fontSize = 11.sp, fontWeight = FontWeight.Black, color = BentoPrimary)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            modifier = Modifier
+                                                .background(BentoSecondaryContainer, RoundedCornerShape(8.dp))
+                                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        ) {
+                                            BiText(ar = uiTf("{0} أقسام", entry.value), fr = BiFr.f("{0} أقسام", entry.value), fontSize = 11.sp, fontWeight = FontWeight.Black, color = BentoPrimary)
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .background(Color(0xFFE8F5E9), RoundedCornerShape(8.dp))
+                                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        ) {
+                                            val st = wilayaStats[entry.key] ?: Pair(0, 0)
+                                            val isFree = entry.key.replace(" ", "") in freeWilayas
+                                            Text(
+                                                text = if (isFree) "${st.first} ت" else "${st.second} أوقية",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = Color(0xFF2E7D32)
+                                            )
+                                        }
                                     }
                                 }
                                 if (index < classesByWilaya.size - 1) {
@@ -11428,6 +13222,83 @@ fun AdminStatsTabContent(viewModel: TeacherViewModel) {
                                 }
                             }
                         }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFFE8F5E9), RoundedCornerShape(12.dp))
+                                .padding(vertical = 12.dp, horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("💰 المجموع العام", fontWeight = FontWeight.Black, color = Color(0xFF1B5E20))
+                            Text("$grandTotalAmount أوقية", fontWeight = FontWeight.Black, fontSize = 15.sp, color = Color(0xFF1B5E20))
+                        }
+
+                        // ===== مداخيل كل شهر (من تاريخ تفعيل كل فصل؛ التفعيلات القديمة بلا تاريخ تُجمع في سطر مستقل) =====
+                        val monthlyIncome = remember(filteredClasses) {
+                            val byMonth = java.util.TreeMap<String, Int>()
+                            var undated = 0
+                            val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
+                            fun monthKey(ts: Long): String {
+                                cal.timeInMillis = ts
+                                return "%04d-%02d".format(cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH) + 1)
+                            }
+                            filteredClasses.filter { it.wilaya.replace(" ", "") !in freeWilayas }.forEach { c ->
+                                // مفتاح الشهر لكل فصل مفعّل ("" = بلا تاريخ)
+                                val k2 = if (c.isTermUnlocked(2)) (if (c.term2ActivatedAt > 0) monthKey(c.term2ActivatedAt) else "") else null
+                                val k3 = if (c.isTermUnlocked(3)) (if (c.term3ActivatedAt > 0) monthKey(c.term3ActivatedAt) else "") else null
+                                val k4 = if (c.isTermUnlocked(4)) (if (c.term4ActivatedAt > 0) monthKey(c.term4ActivatedAt) else "") else null
+                                fun add(k: String, v: Int) { if (k.isEmpty()) undated += v else byMonth[k] = (byMonth[k] ?: 0) + v }
+                                if (k2 != null && k3 != null && k2 == k3) add(k2, 350) else {
+                                    if (k2 != null) add(k2, 190)
+                                    if (k3 != null) add(k3, 190)
+                                }
+                                if (k4 != null) add(k4, 200)
+                            }
+                            Pair(byMonth.toMap(), undated)
+                        }
+                        val monthNames = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
+                        Text(
+                            text = "📅 مداخيل كل شهر",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = BentoPrimary
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, BentoGrayOutline, RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(12.dp))
+                        ) {
+                            val sy = (if (selectedYearFilter != "الكل") selectedYearFilter else filteredClasses.maxOfOrNull { normalizeAcademicYear(it.academicYear) })
+                                ?.split("-")?.firstOrNull()?.trim()?.toIntOrNull() ?: 2026
+                            // أشهر السنة الدراسية: أكتوبر → يونيو
+                            val months = listOf(10, 11, 12, 1, 2, 3, 4, 5, 6)
+                            val undated = monthlyIncome.second
+                            val shown = months.map { m ->
+                                val y = if (m >= 10) sy else sy + 1
+                                var v = monthlyIncome.first["%04d-%02d".format(y, m)] ?: 0
+                                // ما فُعِّل قبل تسجيل التواريخ يُقسَّم بين أكتوبر ونوفمبر
+                                if (m == 10) v += (undated + 1) / 2
+                                if (m == 11) v += undated / 2
+                                Triple(monthNames[m - 1], y, v)
+                            }
+                            shown.forEachIndexed { i, e ->
+                                Row(
+                                    Modifier.fillMaxWidth().background(if (i % 2 == 1) BentoLightLavender.copy(alpha = 0.15f) else Color.White).padding(vertical = 10.dp, horizontal = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("${e.first} ${e.second}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = BentoText)
+                                    Text("${e.third} أوقية", fontWeight = FontWeight.Black, fontSize = 13.sp, color = if (e.third > 0) Color(0xFF2E7D32) else Color.Gray)
+                                }
+                                if (i < shown.size - 1) HorizontalDivider(color = BentoGrayOutline.copy(alpha = 0.4f))
+                            }
+                        }
+                        Text(
+                            text = "الأشهر تُحسب من تاريخ التفعيل المسجَّل ابتداءً من هذه النسخة؛ ما فُعِّل قبلها يُقسَّم بين أكتوبر ونوفمبر.",
+                            fontSize = 10.sp,
+                            color = Color.Gray
+                        )
                     }
                 }
             }
@@ -11542,7 +13413,7 @@ fun DeveloperContactBar() {
                                 }
                                 context.startActivity(Intent.createChooser(intent, "إرسال بريد إلكتروني..."))
                             } catch (e: Exception) {
-                                Toast.makeText(context, "لا يوجد تطبيق بريد إلكتروني مثبت", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("لا يوجد تطبيق بريد إلكتروني مثبت"), Toast.LENGTH_SHORT).show()
                             }
                         },
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
@@ -11582,7 +13453,7 @@ fun DeveloperContactBar() {
                                 val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.facebook.com/share/1D9F6VUWDY/"))
                                 context.startActivity(intent)
                             } catch (e: Exception) {
-                                Toast.makeText(context, "تعذر فتح الرابط", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("تعذر فتح الرابط"), Toast.LENGTH_SHORT).show()
                             }
                         },
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F0FE)),
@@ -11622,7 +13493,7 @@ fun DeveloperContactBar() {
                                 val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://whatsapp.com/channel/0029Vb8xtQ80AgWAQMnIao1C"))
                                 context.startActivity(intent)
                             } catch (e: Exception) {
-                                Toast.makeText(context, "تعذر فتح الرابط", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("تعذر فتح الرابط"), Toast.LENGTH_SHORT).show()
                             }
                         },
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
@@ -11672,6 +13543,8 @@ fun ActivationPromoDialog(
     val context = androidx.compose.ui.platform.LocalContext.current
     val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
     var selectedPlan by remember { mutableStateOf("single") }
+    var sendingRequest by remember { mutableStateOf(false) }
+    var sendError by remember { mutableStateOf<String?>(null) }
 
     val termId = remember(targetTermName) {
         when {
@@ -11695,7 +13568,7 @@ fun ActivationPromoDialog(
 
     val messageText = if (isFinalOnly) {
         "السلام عليكم،\n" +
-                "أنا معلم القسم: $className\nالسنة الدراسية: $academicYear\n" +
+                "أنا معلم القسم: $className\nرقم القسم الفريد: $classId\nالسنة الدراسية: $academicYear\n" +
                 "أريد تفعيل مسار (استخدام الفصل الأخير فقط بـ 200 أوقية) لهذا القسم.\n\n" +
                 "------------------------------------\n" +
                 "رابط طلب التفعيل:\n" +
@@ -11703,7 +13576,7 @@ fun ActivationPromoDialog(
     } else {
         if (selectedPlan == "full") {
             "السلام عليكم،\n" +
-                    "أنا معلم القسم: $className\nالسنة الدراسية: $academicYear\n" +
+                    "أنا معلم القسم: $className\nرقم القسم الفريد: $classId\nالسنة الدراسية: $academicYear\n" +
                     "أريد تفعيل اشتراك جميع فصول السنة (الفصل الثاني والثالث) لهذا القسم (350 أوقية)\n\n" +
                     "------------------------------------\n" +
                     "رابط طلب التفعيل:\n" +
@@ -11715,7 +13588,7 @@ fun ActivationPromoDialog(
                 else -> ""
             }
             "السلام عليكم،\n" +
-                    "أنا معلم القسم: $className\nالسنة الدراسية: $academicYear\n" +
+                    "أنا معلم القسم: $className\nرقم القسم الفريد: $classId\nالسنة الدراسية: $academicYear\n" +
                     "أريد تفعيل اشتراك هذا القسم" + termLine + termPriceNote + "\n\n" +
                     "------------------------------------\n" +
                     "رابط طلب التفعيل:\n" +
@@ -11747,7 +13620,7 @@ fun ActivationPromoDialog(
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).fillMaxWidth()
             ) {
                 if (isFinalOnly) {
                     Text(
@@ -11844,7 +13717,7 @@ fun ActivationPromoDialog(
                                 TextButton(
                                     onClick = {
                                         clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(classId.toString()))
-                                        android.widget.Toast.makeText(context, "تم نسخ رقم القسم الفريد ($classId) بنجاح! 📋", android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, com.example.ui.utils.uiT("تم نسخ رقم القسم الفريد ($classId) بنجاح! 📋"), android.widget.Toast.LENGTH_SHORT).show()
                                     },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
@@ -11930,41 +13803,58 @@ fun ActivationPromoDialog(
                         }
                     }
                 }
+                com.example.ui.utils.ActivationSendStatus(sending = sendingRequest, error = sendError)
             }
         },
         confirmButton = {
             Button(
+                enabled = !sendingRequest,
                 onClick = {
-                    try {
-                        val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
-                        val currentUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
-                        val requestDoc = mapOf(
-                            "requestId" to requestId,
-                            "userId" to currentUid,
-                            "classId" to classId,
-                            "termId" to termId,
-                            "status" to "pending",
-                            "createdAt" to System.currentTimeMillis(),
-                            "className" to className,
-                            "wilaya" to wilaya,
-                            "moughataa" to moughataa,
-                            "termName" to (targetTermName ?: "الفصل الثاني"),
-                            "email" to email
-                        )
-                        db.collection("activation_requests").document(requestId).set(requestDoc)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-
-                    try {
-                        val encodedMessage = android.net.Uri.encode(messageText)
-                        val url = "https://api.whatsapp.com/send?phone=22237786585&text=$encodedMessage"
-                        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                        context.startActivity(intent)
-                    } catch (e: Exception) {
-                        android.widget.Toast.makeText(context, "لم نتمكن من فتح الواتساب، يرجى التأكد من توفر التطبيق على جهازك.", android.widget.Toast.LENGTH_LONG).show()
-                    }
-                    onDismiss()
+                    val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                    val currentUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
+                    val requestDoc = mapOf(
+                        "requestId" to requestId,
+                        "userId" to currentUid,
+                        "classId" to classId,
+                        "termId" to termId,
+                        "status" to "pending",
+                        "createdAt" to System.currentTimeMillis(),
+                        "className" to className,
+                        "wilaya" to wilaya,
+                        "moughataa" to moughataa,
+                        "termName" to (targetTermName ?: "الفصل الثاني"),
+                        "email" to email
+                    )
+                    com.example.ui.utils.ActivationRequestSender.send(
+                        context = context,
+                        docRef = db.collection("activation_requests").document(requestId),
+                        data = requestDoc,
+                        onSending = { sendingRequest = it; if (it) sendError = null },
+                        onSuccess = {
+                            try {
+                                MyRequestsStore.add(
+                                    context, currentUid,
+                                    MyRequestRecord(
+                                        id = requestId, kind = "class", createdAt = System.currentTimeMillis(), status = "pending",
+                                        title = "تفعيل بالطريقة القديمة (واتساب)",
+                                        lines = listOf("$className" + (if (wilaya.isNotBlank()) " · $wilaya" else "") + ": " + (targetTermName ?: "الفصل الثاني")),
+                                        amountDue = 0, grossAmount = 0, freeCount = 0, walletName = "", txnId = "",
+                                        retry = listOf(classId),
+                                        retryPlan = if (selectedPlan == "full") "full" else if (termId == 4) "final" else if (termId == 3) "s3" else "s2"
+                                    )
+                                )
+                            } catch (_: Throwable) {}
+                            try {
+                                val encodedMessage = android.net.Uri.encode(messageText)
+                                val url = "https://api.whatsapp.com/send?phone=22237786585&text=$encodedMessage"
+                                context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                            } catch (e: Exception) {
+                                android.widget.Toast.makeText(context, com.example.ui.utils.uiT("تم إرسال الطلب، لكن لم نتمكن من فتح الواتساب. تأكد من توفر التطبيق على جهازك."), android.widget.Toast.LENGTH_LONG).show()
+                            }
+                            onDismiss()
+                        },
+                        onFail = { msg -> sendError = msg; android.widget.Toast.makeText(context, com.example.ui.utils.uiT(msg), android.widget.Toast.LENGTH_LONG).show() }
+                    )
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF25D366),
@@ -11978,7 +13868,7 @@ fun ActivationPromoDialog(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                BiTextA(ar = uiT("تواصل على الواتساب"), fr = BiFr.of("تواصل على الواتساب"), fontWeight = FontWeight.Bold)
+                BiTextA(ar = uiT(if (sendingRequest) "جاري إرسال الطلب..." else "تواصل على الواتساب"), fr = BiFr.of(if (sendingRequest) "جاري إرسال الطلب..." else "تواصل على الواتساب"), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -12049,7 +13939,125 @@ fun AboutAppScreen(
             }
         }
 
+        // دليل عمل المعلم خلال السنة
         item {
+            val guideFr = com.example.ui.utils.AppLocalization.lang == "fr"
+            // النوع: T عنوان، S عنوان فرعي، H مرحلة، G صفحة، I بند، J بند فرعي، N ملاحظة
+            var guideTab by remember { mutableStateOf("T") }
+            val teacherGuide = listOf(
+                Triple("T", "📋 عمل المعلم", "📋 Le travail de l'enseignant"),
+                Triple("S", "لسنة دراسية ناجحة تربويًا وإداريًا", "Pour une année scolaire réussie sur le plan pédagogique et administratif"),
+                Triple("H", "🌱 أولًا: افتتاح السنة", "🌱 1. Ouverture de l'année"),
+                Triple("G", "1️⃣ 👥 صفحة الطلاب", "1️⃣ 👥 Page des élèves"),
+                Triple("I", "✏️ تسجيل معلومات التلاميذ", "✏️ Inscrire les informations des élèves"),
+                Triple("I", "📥 سحب دفاتر المعلم واللوائح اللازمة، ومنها ثلاثة دفاتر أساسية:", "📥 Exporter les cahiers et listes nécessaires, dont trois cahiers essentiels :"),
+                Triple("J", "🗂️ دفتر الغياب: لإدراج الغياب اليومي للتلاميذ", "🗂️ Cahier d'absences : pour saisir les absences quotidiennes des élèves"),
+                Triple("J", "📓 دفتر التحضير: لتحضير دروس المعلم، ويوقّعه المدير والمفتش في زياراتهما", "📓 Cahier de préparation : pour préparer les leçons ; le directeur et l'inspecteur le signent lors de leurs visites"),
+                Triple("J", "📘 دفتر المتابعة: لإجراء تقييمات الكفايات، وتدوين الحلول المتخذة لعلاج من لم يكتسبوها، ويوقّعه المدير والمفتش في زياراتهما", "📘 Cahier de suivi : pour évaluer les compétences et noter les solutions de remédiation pour ceux qui ne les ont pas acquises ; le directeur et l'inspecteur le signent lors de leurs visites"),
+                Triple("G", "2️⃣ 🕒 صفحة الجدول الزمني", "2️⃣ 🕒 Page de l'emploi du temps"),
+                Triple("I", "📥 سحب الجدول الزمني الخاص بالمعلم", "📥 Exporter l'emploi du temps de l'enseignant"),
+                Triple("H", "📚 ثانيًا: مواصلة التدريس", "📚 2. Poursuite de l'enseignement"),
+                Triple("G", "3️⃣ 🗓️ صفحة التخطيط السنوي", "3️⃣ 🗓️ Page de la planification annuelle"),
+                Triple("I", "🎯 التدريس وفق البرنامج السنوي لمفتشية التعليم الأساسي", "🎯 Enseigner selon le programme annuel de l'inspection de l'enseignement fondamental"),
+                Triple("I", "📖 أسابيع التدريس: تحضير الدروس وتقديمها", "📖 Semaines d'enseignement : préparer et donner les leçons"),
+                Triple("I", "🔄 أسابيع الإدماج والتقويم والعلاج:", "🔄 Semaines d'intégration, d'évaluation et de remédiation :"),
+                Triple("J", "✅ إجراء تقويمات للكفايات المنتهية وإدراجها في دفتر المتابعة", "✅ Évaluer les compétences terminées et les saisir dans le cahier de suivi"),
+                Triple("J", "🩹 علاج من لم يكتسبوا الكفايات", "🩹 Remédiation pour ceux qui n'ont pas acquis les compétences"),
+                Triple("J", "🧩 تقديم دروس الإدماج", "🧩 Donner les leçons d'intégration"),
+                Triple("I", "📝 أسابيع الامتحانات: إجراء الامتحانات واستخدام صفحة النتائج", "📝 Semaines d'examens : faire passer les examens et utiliser la page des résultats"),
+                Triple("H", "🏁 ثالثًا: رصد النتائج وتسليمها (في كل فصل)", "🏁 3. Saisie et remise des résultats (à chaque trimestre)"),
+                Triple("G", "4️⃣ 📊 صفحة النتائج", "4️⃣ 📊 Page des résultats"),
+                Triple("I", "✅ إدراج نتائج جميع التلاميذ في كل المواد", "✅ Saisir les résultats de tous les élèves dans toutes les matières"),
+                Triple("G", "5️⃣ 🧾 صفحة الكشوف", "5️⃣ 🧾 Page des relevés"),
+                Triple("I", "عند اكتمال إدراج نتائج جميع المواد لجميع التلاميذ، يسحب المعلم:", "Une fois les résultats de toutes les matières saisis pour tous les élèves, l'enseignant exporte :"),
+                Triple("J", "📄 كشوف النقاط (بالحجم الذي يراه مناسبًا)", "📄 Les relevés de notes (au format qu'il juge adapté)"),
+                Triple("J", "📑 لائحة النتائج التفصيلية", "📑 La liste détaillée des résultats"),
+                Triple("J", "🤝 ثم يسلّمها إلى الإدارة", "🤝 Puis il les remet à l'administration"),
+                Triple("N", "🔁 تتكرر المراحل الثانية والثالثة في الفصل الثاني.", "🔁 Les étapes 2 et 3 se répètent au deuxième trimestre."),
+                Triple("N", "🎓 في الفصل الثالث (آخر السنة): يسلّم المعلم أيضًا لائحة المعدلات السنوية مع الكشوف ولائحة النتائج التفصيلية", "🎓 Au troisième trimestre (fin d'année) : l'enseignant remet aussi la liste des moyennes annuelles avec les relevés et la liste détaillée des résultats")
+            )
+            val directorGuide = listOf(
+                Triple("T", "🧑‍💼 عمل المدير", "🧑‍💼 Le travail du directeur"),
+                Triple("S", "لسنة دراسية ناجحة تربويًا وإداريًا", "Pour une année scolaire réussie sur le plan pédagogique et administratif"),
+                Triple("H", "🌱 أولًا: بداية السنة", "🌱 1. Début de l'année"),
+                Triple("I", "📥 سحب دفاتر الإدارة لتسجيل المعلومات الإدارية للعام الدراسي", "📥 Exporter les cahiers de l'administration pour enregistrer les informations administratives de l'année scolaire"),
+                Triple("I", "🏫 إنشاء الأقسام وتسجيل معلومات تلاميذ جميع الأقسام", "🏫 Créer les classes et enregistrer les informations des élèves de toutes les classes"),
+                Triple("I", "📤 إرسال لوائح التلاميذ إلى المعلمين، وفيها المعلومات الأساسية التي يحتاجونها، مثل الاسم والرقم المدرسي اللذين يظهران في كشوف الدرجات، والملاحظات الصحية إن وجدت", "📤 Envoyer aux enseignants les listes d'élèves contenant les informations de base dont ils ont besoin, comme le nom et le numéro scolaire qui apparaissent dans les relevés de notes, ainsi que les remarques de santé le cas échéant"),
+                Triple("I", "📝 سحب سجلات معلمي الفرنسية وتسليمها لهم لملء خانات النتائج، ثم تعود إلى الإدارة ليسجّلها معلم العربية في كشوف القسم", "📝 Exporter les registres des enseignants de français et les leur remettre pour remplir les cases de résultats, puis les rapporter à l'administration afin que l'enseignant d'arabe les saisisse dans les relevés de la classe"),
+                Triple("I", "📲 يرفع المعلم لائحة التلاميذ التي وصلته من الإدارة في صفحة «الطلاب»، ويدرج نتائجه عليها", "📲 L'enseignant importe la liste d'élèves reçue de l'administration dans la page «Élèves» et y saisit ses résultats"),
+                Triple("H", "🏁 ثانيًا: نهاية كل فصل", "🏁 2. Fin de chaque trimestre"),
+                Triple("I", "✅ عند اكتمال الكشوف يسحب كل معلم كشوف قسمه ويوقّعها ويسلّمها إلى الإدارة", "✅ Une fois les relevés complets, chaque enseignant exporte les relevés de sa classe, les signe et les remet à l'administration"),
+                Triple("I", "🖋️ تضع الإدارة عليها الختم والتوقيع قبل توزيعها على التلاميذ", "🖋️ L'administration y appose le cachet et la signature avant la distribution aux élèves"),
+                Triple("N", "🔁 يتكرر ذلك عند كل فصل دراسي.", "🔁 Cela se répète à chaque trimestre.")
+            )
+            val guide = if (guideTab == "D") directorGuide else teacherGuide
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    Triple("T", "📋 عمل المعلم", "📋 Travail de l'enseignant"),
+                    Triple("D", "🧑‍💼 عمل المدير", "🧑‍💼 Travail du directeur")
+                ).forEach { (k, ar, fr) ->
+                    val sel = guideTab == k
+                    Button(
+                        onClick = { guideTab = k },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (sel) BentoPrimary else BentoPrimary.copy(alpha = 0.12f),
+                            contentColor = if (sel) Color.White else BentoPrimary
+                        )
+                    ) {
+                        Text(if (guideFr) fr else ar, fontWeight = FontWeight.Bold, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 2)
+                    }
+                }
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    guide.forEach { (k, ar, fr) ->
+                        val t = if (guideFr) fr else ar
+                        when (k) {
+                            "T" -> Text(t, fontWeight = FontWeight.Black, fontSize = 18.sp, color = BentoText, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                            "S" -> Text(t, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = BentoPrimary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
+                            "H" -> Surface(shape = RoundedCornerShape(10.dp), color = BentoPrimary.copy(alpha = 0.12f), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                Text(t, fontWeight = FontWeight.Black, fontSize = 14.sp, color = BentoPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                            }
+                            "G" -> Text(t, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BentoText, modifier = Modifier.padding(top = 4.dp))
+                            "I" -> Text(t, fontSize = 12.5.sp, color = BentoPrimaryDesc, lineHeight = 18.sp, modifier = Modifier.padding(start = 12.dp))
+                            "J" -> Text(t, fontSize = 12.sp, color = BentoPrimaryDesc, lineHeight = 17.sp, modifier = Modifier.padding(start = 28.dp))
+                            else -> Text(t, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = BentoText, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
+                }
+            }
+            }
+        }
+
+        item {
+            Button(
+                onClick = {
+                    try {
+                        val intent = Intent(Intent.ACTION_SENDTO).apply {
+                            data = android.net.Uri.parse("mailto:devyedali@gmail.com")
+                            putExtra(Intent.EXTRA_SUBJECT, "اقتراح / ملاحظة - تطبيقي المدرسي")
+                        }
+                        context.startActivity(intent)
+                    } catch (e: Exception) {
+                        Toast.makeText(context, com.example.ui.utils.uiT("لا يوجد تطبيق بريد على هذا الهاتف. راسلنا على: devyedali@gmail.com"), Toast.LENGTH_LONG).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("✉️ التواصل مع المطور (لإضافة مزايا أو أي خدمات تخدم المعلم)\nأو إبداء أي ملاحظات لعرضها على فريق إدارة التطبيق", fontWeight = FontWeight.Bold, fontSize = 13.sp, textAlign = TextAlign.Center)
+            }
         }
 
         // 2. Official Social Channels (قناة الواتساب وصفحة الفيسبوك)
@@ -12078,7 +14086,7 @@ fun AboutAppScreen(
                                 try {
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, "تعذر فتح الرابط", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("تعذر فتح الرابط"), Toast.LENGTH_SHORT).show()
                                 }
                             },
                         shape = RoundedCornerShape(12.dp),
@@ -12119,7 +14127,7 @@ fun AboutAppScreen(
                                 try {
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, "تعذر فتح الرابط", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("تعذر فتح الرابط"), Toast.LENGTH_SHORT).show()
                                 }
                             },
                         shape = RoundedCornerShape(12.dp),
@@ -12160,7 +14168,7 @@ fun AboutAppScreen(
                                 try {
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, "تعذر فتح الرابط", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("تعذر فتح الرابط"), Toast.LENGTH_SHORT).show()
                                 }
                             },
                         shape = RoundedCornerShape(12.dp),
@@ -12201,7 +14209,7 @@ fun AboutAppScreen(
                                 try {
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, "تعذر فتح الرابط", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("تعذر فتح الرابط"), Toast.LENGTH_SHORT).show()
                                 }
                             },
                         shape = RoundedCornerShape(12.dp),
@@ -12232,6 +14240,46 @@ fun AboutAppScreen(
                             )
                         }
                     }
+                    // TikTok Channel Button
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tiktok.com/@dm625302?_r=1&_t=ZS-9Cbc1tN33sf"))
+                                try {
+                                    context.startActivity(intent)
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, com.example.ui.utils.uiT("تعذر فتح الرابط"), Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F1F1)),
+                        border = BorderStroke(1.dp, Color(0xFF111111))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = com.example.R.drawable.ic_tiktok),
+                                contentDescription = "TikTok Channel",
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                BiText(ar = uiT("قناة التيك توك الرسمية 🎵"), fr = BiFr.of("قناة التيك توك الرسمية 🎵"), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF111111))
+                                BiText(ar = uiT("اضغط لمتابعة الفيديوهات القصيرة والشروحات والتحديثات"), fr = BiFr.of("اضغط لمتابعة الفيديوهات القصيرة والشروحات والتحديثات"), fontSize = 10.5.sp, color = Color(0xFF333333))
+                            }
+                            Icon(
+                                imageVector = Icons.Default.ArrowForward,
+                                contentDescription = null,
+                                tint = Color(0xFF111111),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                     // Official Website Button
                     Card(
                         modifier = Modifier
@@ -12241,7 +14289,7 @@ fun AboutAppScreen(
                                 try {
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, "تعذر فتح الرابط", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("تعذر فتح الرابط"), Toast.LENGTH_SHORT).show()
                                 }
                             },
                         shape = RoundedCornerShape(12.dp),
@@ -12298,6 +14346,10 @@ fun SingleRequestActivationView(
     currentUser: com.google.firebase.auth.FirebaseUser?,
     onClose: () -> Unit
 ) {
+    if (requestId.contains("_pay_")) {
+        AdminBulkRequestView(requestId = requestId, viewModel = viewModel, onClose = onClose)
+        return
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val isAdmin = currentUser?.email?.trim()?.lowercase() == "elyedalimoctar@gmail.com"
 
@@ -12580,7 +14632,12 @@ fun SingleRequestActivationView(
                                         isActivating = true
                                         actionMessage = null
                                         val tId = requestData?.get("userId") as? String ?: ""
-                                        val cId = requestData?.get("classId") as? Long ?: 0L
+                                        val cId = (requestData?.get("classId") as? Number)?.toLong() ?: 0L
+                                        if (tId.isBlank() || cId == 0L) {
+                                            isActivating = false
+                                            actionMessage = "⚠️ بيانات الطلب ناقصة (المستخدم أو القسم). لا يمكن التفعيل من هذا الرابط؛ فعّله من قائمة طلبات التفعيل."
+                                            return@Button
+                                        }
                                         val termId = when (val t = requestData?.get("termId")) {
                                             is Long -> t.toInt()
                                             is Int -> t
@@ -12624,9 +14681,9 @@ fun SingleRequestActivationView(
                                                 updatedMap["status"] = "completed"
                                                 requestData = updatedMap
                                                 if (marked) {
-                                                    android.widget.Toast.makeText(context, "تم تفعيل الاشتراك وتحديث الطلب بنجاح! 🎉", android.widget.Toast.LENGTH_LONG).show()
+                                                    android.widget.Toast.makeText(context, com.example.ui.utils.uiT("تم تفعيل الاشتراك وتحديث الطلب بنجاح! 🎉"), android.widget.Toast.LENGTH_LONG).show()
                                                 } else {
-                                                    android.widget.Toast.makeText(context, "✅ تم التفعيل. تعذّر فقط تحديث حالة الرابط بسبب ضعف الشبكة، ولا يؤثر ذلك على المشترك.", android.widget.Toast.LENGTH_LONG).show()
+                                                    android.widget.Toast.makeText(context, com.example.ui.utils.uiT("✅ تم التفعيل. تعذّر فقط تحديث حالة الرابط بسبب ضعف الشبكة، ولا يؤثر ذلك على المشترك."), android.widget.Toast.LENGTH_LONG).show()
                                                 }
                                             }
                                         }
@@ -13093,7 +15150,7 @@ fun ExchangeRequestApprovalView(
                                     }
                                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                                         BiText(ar = uiT("المدرسة:"), fr = BiFr.of("المدرسة:"), fontWeight = FontWeight.Bold, color = BentoPrimaryDesc, fontSize = 14.sp)
-                                        Text(schoolName, fontWeight = FontWeight.Medium, color = BentoPrimary, fontSize = 14.sp)
+                                        Text(com.example.ui.utils.BiFr.school(schoolName), fontWeight = FontWeight.Medium, color = BentoPrimary, fontSize = 14.sp)
                                     }
                                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                                         BiText(ar = uiT("الولايات المستهدفة:"), fr = BiFr.of("الولايات المستهدفة:"), fontWeight = FontWeight.Bold, color = BentoPrimaryDesc, fontSize = 14.sp)
@@ -13172,9 +15229,9 @@ fun ExchangeRequestApprovalView(
                                                     updatedMap["status"] = "completed"
                                                     requestData = updatedMap
                                                     if (marked) {
-                                                        android.widget.Toast.makeText(context, "تمت الموافقة على إعلان التبادل ونشره بنجاح! 🎉", android.widget.Toast.LENGTH_LONG).show()
+                                                        android.widget.Toast.makeText(context, com.example.ui.utils.uiT("تمت الموافقة على إعلان التبادل ونشره بنجاح! 🎉"), android.widget.Toast.LENGTH_LONG).show()
                                                     } else {
-                                                        android.widget.Toast.makeText(context, "✅ تم نشر الإعلان. تعذّر فقط تحديث حالة الرابط بسبب ضعف الشبكة، ولا يؤثر ذلك على النشر.", android.widget.Toast.LENGTH_LONG).show()
+                                                        android.widget.Toast.makeText(context, com.example.ui.utils.uiT("✅ تم نشر الإعلان. تعذّر فقط تحديث حالة الرابط بسبب ضعف الشبكة، ولا يؤثر ذلك على النشر."), android.widget.Toast.LENGTH_LONG).show()
                                                     }
                                                 }
                                             }
@@ -13212,3 +15269,157 @@ fun ExchangeRequestApprovalView(
     }
 }
 
+
+
+/** يحسب السن تلقائياً من تاريخ الميلاد المكتوب (yyyy/mm/dd أو dd/mm/yyyy بفاصل / أو - أو .). يعيد null إن تعذّرت القراءة. */
+/** السن بالسنوات من تاريخ الميلاد المكتوب، أو null إن تعذّرت القراءة. */
+internal fun studentAgeYears(birth: String?): Int? {
+    if (birth.isNullOrBlank()) return null
+    val nums = Regex("\\d+").findAll(
+        birth.map { ch -> if (ch in '\u0660'..'\u0669') ('0' + (ch - '\u0660')) else if (ch in '\u06F0'..'\u06F9') ('0' + (ch - '\u06F0')) else ch }.joinToString("")
+    ).map { it.value }.toList()
+    if (nums.size != 3) return null
+    val (y, m, d) = when {
+        nums[0].length == 4 -> Triple(nums[0].toInt(), nums[1].toInt(), nums[2].toInt())
+        nums[2].length == 4 -> Triple(nums[2].toInt(), nums[1].toInt(), nums[0].toInt())
+        else -> return null
+    }
+    if (m !in 1..12 || d !in 1..31 || y < 1900) return null
+    val now = java.util.Calendar.getInstance()
+    var years = now.get(java.util.Calendar.YEAR) - y
+    val nm = now.get(java.util.Calendar.MONTH) + 1
+    val nd = now.get(java.util.Calendar.DAY_OF_MONTH)
+    if (nm < m || (nm == m && nd < d)) years--
+    if (years < 0) return null
+    return years
+}
+
+internal fun studentAgeText(birth: String?): String? {
+    val years = studentAgeYears(birth) ?: return null
+    val unit = when {
+        years == 1 -> "سنة واحدة"
+        years == 2 -> "سنتان"
+        years in 3..10 -> "$years سنوات"
+        else -> "$years سنة"
+    }
+    return unit
+}
+
+
+/** نافذة اختيار شكل (عربي / مزدوج) مع صورة توضيحية لكل شكل. تضبط DoubleSlips.enabled ثم تنفّذ السحب. */
+@Composable
+fun SlipTypePickerDialog(
+    previewPrefix: String,
+    title: String,
+    arLabel: String,
+    dblLabel: String,
+    confirmLabel: String,
+    slipClass: ClassSection,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val context = LocalContext.current
+    var pickDouble by remember { mutableStateOf(false) }
+    val frInit = remember(slipClass.id) { DoubleSlips.frNames(context, slipClass) }
+    var frSchool by remember(slipClass.id) { mutableStateOf(frInit.school) }
+    fun preview(name: String): androidx.compose.ui.graphics.ImageBitmap? = try {
+        context.assets.open("slip_previews/${previewPrefix}_$name.jpg").use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap()
+    } catch (e: Exception) { null }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                listOf(false to arLabel, true to dblLabel).forEach { (dbl, label) ->
+                    val sel = pickDouble == dbl
+                    val bmp = remember(dbl) { preview(if (dbl) "dbl" else "ar") }
+                    androidx.compose.material3.Card(
+                        onClick = { pickDouble = dbl },
+                        modifier = Modifier.fillMaxWidth(),
+                        border = androidx.compose.foundation.BorderStroke(if (sel) 3.dp else 1.dp, if (sel) MaterialTheme.colorScheme.primary else Color.LightGray)
+                    ) {
+                        Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text((if (sel) "✔ " else "") + label, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            if (bmp != null) androidx.compose.foundation.Image(bitmap = bmp, contentDescription = label, contentScale = androidx.compose.ui.layout.ContentScale.FillWidth, modifier = Modifier.fillMaxWidth())
+                            Text("نموذج توضيحي", fontSize = 10.sp, color = Color.Gray)
+                        }
+                    }
+                }
+                if (pickDouble) {
+                    Text("اسم المدرسة بالفرنسية (صحّحه إن كان النقل غير صحيح):", fontSize = 11.sp)
+                    OutlinedTextField(value = frSchool, onValueChange = { frSchool = it }, label = { Text("École (المدرسة)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                if (pickDouble) DoubleSlips.saveSchoolFr(context, slipClass, frSchool)
+                DoubleSlips.enabled = pickDouble
+                DoubleSlips.printPrev = null
+                onConfirm()
+            }) { Text(confirmLabel) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+    )
+}
+
+
+/** نافذة تأكيد اسم المدرسة بالفرنسية قبل سحب وثيقة مزدوجة (تحفظ التصحيح لكل الوثائق). */
+@Composable
+fun FrSchoolConfirmDialog(slipClass: ClassSection, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val context = LocalContext.current
+    val frInit = remember(slipClass.id) { DoubleSlips.frNames(context, slipClass) }
+    var frSchool by remember(slipClass.id) { mutableStateOf(frInit.school) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("الوثيقة مزدوجة (عربي + فرنسي)", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("اسم المدرسة بالفرنسية (صحّحه إن كان النقل غير صحيح):", fontSize = 12.sp)
+                OutlinedTextField(value = frSchool, onValueChange = { frSchool = it }, label = { Text("École (المدرسة)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                DoubleSlips.saveSchoolFr(context, slipClass, frSchool)
+                onConfirm()
+            }) { Text("سحب الوثيقة") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+    )
+}
+
+
+/** زر تبديل اللغة: «العربية» (واجهة عربية فقط) أو «Français» (الفرنسية تحت العربية / شاشة الدخول بالفرنسية). */
+@Composable
+fun LanguageToggleChip(onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val fr = BiFr.enabled
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFF2E7D32)),
+        modifier = modifier
+    ) {
+        Row(modifier = Modifier.padding(2.dp), verticalAlignment = Alignment.CenterVertically) {
+            @Composable
+            fun seg(label: String, selected: Boolean, target: Boolean) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (selected) Color(0xFF2E7D32) else Color.Transparent,
+                    modifier = Modifier.clickable(enabled = !selected) { onChange(target) }
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) Color.White else Color(0xFF2E7D32),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
+            }
+            seg("العربية", !fr, false)
+            seg("Français", fr, true)
+        }
+    }
+}

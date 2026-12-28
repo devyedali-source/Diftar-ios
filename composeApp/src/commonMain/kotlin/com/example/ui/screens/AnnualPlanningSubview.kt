@@ -68,6 +68,18 @@ fun AnnualPlanningSubview(
     viewModel: com.example.ui.TeacherViewModel? = null,
     onUpdateLevel: ((Int) -> Unit)? = null
 ) {
+    // أسماء المواد في التخطيط السنوي تبقى كما هي (العربية عربية والفرنسية فرنسية) مهما كانت لغة التطبيق
+    androidx.compose.runtime.CompositionLocalProvider(LocalKeepSubjects provides true) {
+        AnnualPlanningSubviewImpl(activeClass, viewModel, onUpdateLevel)
+    }
+}
+
+@Composable
+private fun AnnualPlanningSubviewImpl(
+    activeClass: ClassSection,
+    viewModel: com.example.ui.TeacherViewModel? = null,
+    onUpdateLevel: ((Int) -> Unit)? = null
+) {
     val context = LocalContext.current
     val level = remember(activeClass.level, activeClass.id, activeClass.name) {
         AnnualPlanningRepository.resolveLevel(activeClass)
@@ -115,8 +127,39 @@ fun AnnualPlanningSubview(
 // DYNAMIC NAV LEVEL ENUM
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 private enum class NavLevel {
-    TERMS, WEEKS, SUBJECTS, DOMAINS, LESSONS, PREPARATION
+    TERMS, WEEKS, SUBJECTS, DOMAINS, LESSONS, PREPARATION,
+    // عرض «حسب المواد»: الفصل ← المادة ← المجال ← العناوين
+    S_SUBJECTS, S_DOMAINS, S_TITLES,
+    // عرض «حسب الكفايات»: الفصل ← المادة ← المجال ← الكفاية ← الوحدات
+    C_UNITS,
+    // لائحة العناوين المفضلة
+    FAVORITES
 }
+
+/** دروس فصل معيّن (دون بنود المحطات المولَّدة) */
+private fun termLessonsOf(context: Context, levelCode: String, term: Int): List<CanonicalLessonInstance> {
+    val weeks = OfficialAnnualPlanningRepository.getWeeksForFasl(context, levelCode, term).toSet()
+    return OfficialAnnualPlanningRepository.getAllLessonInstances(context, levelCode)
+        .filter { it.semaine in weeks && !isStationInst(it) }
+}
+
+private fun lessonMatchesSubject(l: CanonicalLessonInstance, s: CanonicalSubject): Boolean =
+    l.matiere.equals(s.nom, ignoreCase = true) || l.matiere.equals(s.code, ignoreCase = true)
+
+/** العناوين المفضلة من الفصول المفعّلة فقط، مرتبة بالمادة ثم الأسبوع (الجزء الأول لكل درس) */
+private fun favoriteLessonsOf(
+    context: Context, activeClass: ClassSection, levelCode: String, level: Int, favorites: Set<String>
+): List<CanonicalLessonInstance> {
+    if (favorites.isEmpty()) return emptyList()
+    return (1..3).filter { activeClass.isTermUnlocked(it) }
+        .flatMap { termLessonsOf(context, levelCode, it) }
+        .filter { lessonKeyOf(level, it) in favorites }
+        .distinctBy { lessonKeyOf(level, it) }
+        .sortedWith(compareBy({ it.matiere }, { it.semaine }, { it.partie }))
+}
+
+private fun lessonKeyOf(level: Int, l: CanonicalLessonInstance): String =
+    l.lesson_unit_id.ifBlank { "${level}_w${l.semaine}_${l.partie}" }
 
 private data class RestoredPlanPlace(
     val levels: List<NavLevel>,
@@ -141,21 +184,18 @@ private fun AnnualPlanningScreenContent(
     val context = LocalContext.current
 
 
-    // Screen Security Enforcer (FLAG_SECURE) to prevent screenshotting, recording, and recent app previews (Bypassed temporarily until Sep 30, 2026)
+    // Screen Security Enforcer (FLAG_SECURE) to prevent screenshotting, recording, and recent app previews
     DisposableEffect(Unit) {
         val activity = context as? android.app.Activity
-        val calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = com.example.data.security.TrustedClock.now() }
-        val isBeforeOct2026 = calendar.get(java.util.Calendar.YEAR) < 2026 || 
-            (calendar.get(java.util.Calendar.YEAR) == 2026 && calendar.get(java.util.Calendar.MONTH) < java.util.Calendar.OCTOBER)
         
         // مدير الأقسام وحده مسموح له بلقطات الشاشة وتسجيلها؛ باقي المستخدمين يبقون محميين
-        val secureEnabled = !isBeforeOct2026 && !com.example.data.security.ScreenSecurity.isCaptureAllowedForCurrentUser()
+        val secureEnabled = !com.example.data.security.ScreenSecurity.isCaptureAllowedForCurrentUser()
         if (secureEnabled) {
-            activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            com.example.data.security.ScreenSecurity.acquire(activity)
         }
         onDispose {
             if (secureEnabled) {
-                activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                com.example.data.security.ScreenSecurity.release(activity)
             }
         }
     }
@@ -211,6 +251,42 @@ private fun AnnualPlanningScreenContent(
                     }
                 }
             }
+            else if (savedLevels.contains(NavLevel.S_SUBJECTS) && t != null && activeClass.isTermUnlocked(t)) {
+                // عرض «حسب المواد»: نفس فحص التفعيل أعلاه
+                rTerm = t
+                levels.add(NavLevel.S_SUBJECTS)
+                val sCode = store.getString(context, lastPlaceKey + "subject")
+                val s = if (sCode != null) OfficialAnnualPlanningRepository.getSubjects(context, levelCode).find { it.code == sCode } else null
+                if (savedLevels.contains(NavLevel.S_DOMAINS) && s != null) {
+                    rSubject = s
+                    levels.add(NavLevel.S_DOMAINS)
+                    val d = store.getString(context, lastPlaceKey + "domain")
+                    if ((savedLevels.contains(NavLevel.S_TITLES) || savedLevels.contains(NavLevel.C_UNITS)) && d != null) {
+                        rDomain = d
+                        levels.add(if (savedLevels.contains(NavLevel.C_UNITS)) NavLevel.C_UNITS else NavLevel.S_TITLES)
+                        val lId = store.getString(context, lastPlaceKey + "lesson")
+                        val lPart = store.getInt(context, lastPlaceKey + "lesson_part") ?: 1
+                        val l = if (lId != null) termLessonsOf(context, levelCode, t)
+                            .find { it.lesson_unit_id == lId && it.partie == lPart } else null
+                        if (savedLevels.contains(NavLevel.PREPARATION) && l != null) {
+                            rLesson = l
+                            rWeek = l.semaine
+                            levels.add(NavLevel.PREPARATION)
+                        }
+                    }
+                }
+            }
+            else if (savedLevels.contains(NavLevel.FAVORITES)) {
+                levels.add(NavLevel.FAVORITES)
+                val lId = store.getString(context, lastPlaceKey + "lesson")
+                val lPart = store.getInt(context, lastPlaceKey + "lesson_part") ?: 1
+                if (savedLevels.contains(NavLevel.PREPARATION) && lId != null) {
+                    val l = (1..3).filter { activeClass.isTermUnlocked(it) }
+                        .flatMap { termLessonsOf(context, levelCode, it) }
+                        .find { it.lesson_unit_id == lId && it.partie == lPart }
+                    if (l != null) { rLesson = l; rWeek = l.semaine; levels.add(NavLevel.PREPARATION) }
+                }
+            }
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -223,6 +299,20 @@ private fun AnnualPlanningScreenContent(
     var openedExamCode by remember { mutableStateOf<String?>(null) }
     var selectedDomain by remember { mutableStateOf<String?>(restoredPlace.domain) }
     var selectedLesson by remember { mutableStateOf<CanonicalLessonInstance?>(restoredPlace.lesson) }
+    var favorites by remember(activeClass.id) { mutableStateOf(com.example.data.planning.LessonFavoritesStore.load(context, activeClass.id)) }
+    val onToggleFavorite: (String) -> Unit = { id ->
+        favorites = com.example.data.planning.LessonFavoritesStore.toggle(context, activeClass.id, id)
+    }
+    // طريقة العرض المختارة: false = حسب الأسابيع (الأصلية) ، true = حسب المواد
+    // 0 = حسب الأسابيع، 1 = حسب المواد، 2 = حسب الكفايات
+    var viewMode by remember {
+        mutableStateOf(
+            try {
+                com.example.data.state.LastPlaceStore.getInt(context, "plan_view_mode")
+                    ?: if (com.example.data.state.LastPlaceStore.getBoolean(context, "plan_view_by_subject")) 1 else 0
+            } catch (e: Exception) { 0 }
+        )
+    }
 
     // Intercept system back button to back-navigate through the hierarchy
     BackHandler(enabled = navHistory.size > 1) {
@@ -265,10 +355,26 @@ private fun AnnualPlanningScreenContent(
                 isFrench = isMatiereFrench(selectedLesson!!.matiere)
             )
         }
+        var followUp by remember(selectedLesson) { mutableStateOf<Pair<String, String>?>(null) }
+        val fu = followUp
+        if (fu != null && viewModel != null) {
+            val allStudents by viewModel.students.collectAsState()
+            val cls = remember(allStudents, activeClass.id) { allStudents.filter { it.classId == activeClass.id }.sortedBy { it.id } }
+            CompetencyAssessmentScreen(
+                viewModel = viewModel,
+                section = activeClass,
+                students = cls,
+                onClose = { followUp = null },
+                initialDisc = fu.first,
+                initialSphere = fu.second
+            )
+            return
+        }
         LessonProposalScreen(
             lesson = dummyItem,
             currentWeek = selectedWeek!!,
             classId = activeClass.id,
+            onOpenFollowUp = if (viewModel != null) ({ d, sp -> followUp = d to sp }) else null,
             onBack = { goBack() }
         )
         return
@@ -285,21 +391,29 @@ private fun AnnualPlanningScreenContent(
         com.example.data.state.LastPlaceStore.putBoolean(context, lastPlaceKey + "concours", showConcoursGuide)
     }
 
+    var concoursStart by remember { mutableStateOf<String?>(null) }
     if (showConcoursGuide) {
-        ConcoursGuideScreen(onBack = { showConcoursGuide = false })
+        ConcoursGuideScreen(onBack = { showConcoursGuide = false; concoursStart = null }, initialSection = concoursStart)
         return
     }
 
     val isUnlocked = activeClass.isTermUnlocked(2) || activeClass.isTermUnlocked(3)
     var subjectsCount by remember { mutableStateOf(0) }
     var totalExercisesCount by remember { mutableStateOf(0) }
+    var solvedTopics by remember { mutableStateOf(0) }
+    var imtiazTopics by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
-        val (sCount, eCount) = withContext(Dispatchers.IO) {
-            ConcoursRepository.getSubjects(context).size to ConcoursRepository.getTotalExercisesCount(context)
+        val counts = withContext(Dispatchers.IO) {
+            Triple(
+                ConcoursRepository.getSubjects(context).size to ConcoursRepository.getTotalExercisesCount(context),
+                concoursSolvedCount(context), concoursImtiazCount(context)
+            )
         }
-        subjectsCount = sCount
-        totalExercisesCount = eCount
+        subjectsCount = counts.first.first
+        totalExercisesCount = counts.first.second
+        solvedTopics = counts.second
+        imtiazTopics = counts.third
     }
 
     Column(
@@ -321,6 +435,67 @@ private fun AnnualPlanningScreenContent(
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                    // Dynamic Count Badge (الأعداد تُحسب ديناميكيًا من المجموعات الفعلية)
+                    val activeInstances = remember(currentLevel, selectedTerm, selectedWeek, selectedSubject, selectedDomain, levelCode, favorites) {
+                        when (currentLevel) {
+                            NavLevel.FAVORITES -> favoriteLessonsOf(context, activeClass, levelCode, level, favorites)
+            NavLevel.S_SUBJECTS -> termLessonsOf(context, levelCode, selectedTerm ?: 1)
+                            NavLevel.S_DOMAINS -> termLessonsOf(context, levelCode, selectedTerm ?: 1).filter { l -> selectedSubject?.let { lessonMatchesSubject(l, it) } ?: false }
+                            NavLevel.S_TITLES, NavLevel.C_UNITS -> termLessonsOf(context, levelCode, selectedTerm ?: 1).filter { l ->
+                                (selectedSubject?.let { lessonMatchesSubject(l, it) } ?: false) && l.domaine == selectedDomain
+                            }
+                            NavLevel.TERMS -> OfficialAnnualPlanningRepository.getAllLessonInstances(context, levelCode).filter { !isStationInst(it) }
+                            NavLevel.WEEKS -> OfficialAnnualPlanningRepository.getAllLessonInstances(context, levelCode).filter { it.fasl == selectedTerm && !isStationInst(it) }
+                            NavLevel.SUBJECTS -> OfficialAnnualPlanningRepository.getLessonInstancesForWeek(context, levelCode, selectedWeek ?: 1)
+                            NavLevel.DOMAINS -> OfficialAnnualPlanningRepository.getLessonInstancesForWeek(context, levelCode, selectedWeek ?: 1).filter { it.matiere.equals(selectedSubject?.nom, ignoreCase = true) || it.matiere.equals(selectedSubject?.code, ignoreCase = true) }
+                            NavLevel.LESSONS -> OfficialAnnualPlanningRepository.getLessonInstancesForWeek(context, levelCode, selectedWeek ?: 1).filter {
+                                (it.matiere.equals(selectedSubject?.nom, ignoreCase = true) || it.matiere.equals(selectedSubject?.code, ignoreCase = true)) &&
+                                (it.domaine.equals(selectedDomain, ignoreCase = true) || getDomainArabicLabel(context, levelCode, it.domaine).equals(selectedDomain, ignoreCase = true))
+                            }
+                            else -> emptyList()
+                        }
+                    }
+                    val stationOnly = activeInstances.isNotEmpty() && activeInstances.all { isStationInst(it) }
+                    val activeCount = activeInstances.count { !isStationInst(it) }
+                    val booksAndBoards = remember(activeInstances, levelCode) {
+                        com.example.data.planning.LessonPreparationRepository.countBooksAndBoards(context, levelCode, activeInstances.filter { !isStationInst(it) })
+                    }
+
+                    val countLabel = if (activeCount > 10) uiT("تحضيراً") else uiT("تحاضير")
+                    val stationHeader = stationOnly
+                    val stackHeader = com.example.ui.utils.BiFr.enabled || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+                    val headerChips: @Composable (Alignment.Horizontal) -> Unit = { al ->
+                    Column(horizontalAlignment = al, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                      val headerWeekIsExam = (currentLevel == NavLevel.SUBJECTS) && OfficialAnnualPlanningRepository.getWeekType(context, levelCode, selectedWeek ?: 1).let { cleanLabelExams(it) == "examen" || it == "accueil" }
+                      val headerExamProps = examProposalsCount(context, levelCode, selectedWeek ?: 1, headerWeekIsExam, openedExamCode)
+                      if (headerWeekIsExam) {
+                        CountPill(ar = "$headerExamProps " + (if (headerExamProps > 10) "مقترحاً" else "مقترحات"), fr = "$headerExamProps propositions", bg = Color(0xFFFFEBEE), fg = Color(0xFFC62828))
+                      } else if (stationHeader) {
+                        val sit = stationSituations(levelCode, activeInstances)
+                        CountPill(ar = situationsAr(sit), fr = situationsFr(sit), bg = Color(0xFFFFF3E0), fg = Color(0xFFE65100))
+                        EndedCompetenciesPill(endingCompetencies(context, levelCode, activeInstances))
+                      } else {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFE8F5E9)
+                        ) {
+                            BiText(ar = "$activeCount $countLabel", fr = frPreps(activeCount), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFF2E7D32))
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFE3F2FD)
+                        ) {
+                            BiText(ar = uiTf("محتوى كتب: {0}", booksAndBoards.first), fr = "Contenu livres : ${booksAndBoards.first}", modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFEEEEEE)
+                        ) {
+                            BiText(ar = uiTf("محتوى سبورات: {0}", booksAndBoards.second), fr = "Contenu tableaux : ${booksAndBoards.second}", modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF212121))
+                        }
+                      }
+                    }
+                    }
                 // Top Row: Back button, Section Title, and dynamic preparation counter badge
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -347,7 +522,10 @@ private fun AnnualPlanningScreenContent(
                                 )
                             }
                         }
-                        BiText(ar = uiT("التخطيط السنوي للمنهاج الرسمي"), fr = "Planification annuelle du programme officiel", modifier = Modifier.weight(1f, fill = false), fontSize = 15.sp, fontWeight = FontWeight.Black, color = BentoPrimary, maxLines = 2)
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
+                            BiText(ar = uiT("التخطيط السنوي للمنهاج الرسمي"), fr = "Planification annuelle du programme officiel", fontSize = 15.sp, fontWeight = FontWeight.Black, color = BentoPrimary, maxLines = 2)
+                            BiText(ar = "مفتشية التعليم الأساسي", fr = "Inspection de l'enseignement fondamental", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = BentoPrimaryDesc, maxLines = 1)
+                        }
                         // مؤشر دائري صغير بنسبة تنزيل صور الكتب؛ يختفي عند الاكتمال
                         val booksPercent by remember { com.example.data.BookPack.downloadProgress(context) }
                             .collectAsState(initial = null)
@@ -370,86 +548,43 @@ private fun AnnualPlanningScreenContent(
                         }
                     }
 
-                    // Dynamic Count Badge (الأعداد تُحسب ديناميكيًا من المجموعات الفعلية)
-                    val activeInstances = remember(currentLevel, selectedTerm, selectedWeek, selectedSubject, selectedDomain, levelCode) {
-                        when (currentLevel) {
-                            NavLevel.TERMS -> OfficialAnnualPlanningRepository.getAllLessonInstances(context, levelCode).filter { !isStationInst(it) }
-                            NavLevel.WEEKS -> OfficialAnnualPlanningRepository.getAllLessonInstances(context, levelCode).filter { it.fasl == selectedTerm && !isStationInst(it) }
-                            NavLevel.SUBJECTS -> OfficialAnnualPlanningRepository.getLessonInstancesForWeek(context, levelCode, selectedWeek ?: 1)
-                            NavLevel.DOMAINS -> OfficialAnnualPlanningRepository.getLessonInstancesForWeek(context, levelCode, selectedWeek ?: 1).filter { it.matiere.equals(selectedSubject?.nom, ignoreCase = true) || it.matiere.equals(selectedSubject?.code, ignoreCase = true) }
-                            NavLevel.LESSONS -> OfficialAnnualPlanningRepository.getLessonInstancesForWeek(context, levelCode, selectedWeek ?: 1).filter {
-                                (it.matiere.equals(selectedSubject?.nom, ignoreCase = true) || it.matiere.equals(selectedSubject?.code, ignoreCase = true)) &&
-                                (it.domaine.equals(selectedDomain, ignoreCase = true) || getDomainArabicLabel(context, levelCode, it.domaine).equals(selectedDomain, ignoreCase = true))
-                            }
-                            else -> emptyList()
-                        }
-                    }
-                    val stationOnly = activeInstances.isNotEmpty() && activeInstances.all { isStationInst(it) }
-                    val activeCount = activeInstances.count { !isStationInst(it) }
-                    val booksAndBoards = remember(activeInstances, levelCode) {
-                        com.example.data.planning.LessonPreparationRepository.countBooksAndBoards(context, levelCode, activeInstances.filter { !isStationInst(it) })
-                    }
-
-                    val countLabel = if (activeCount > 10) uiT("تحضيراً") else uiT("تحاضير")
-                    val stationHeader = stationOnly
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                      val headerWeekIsExam = (currentLevel == NavLevel.SUBJECTS) && OfficialAnnualPlanningRepository.getWeekType(context, levelCode, selectedWeek ?: 1).let { cleanLabelExams(it) == "examen" || it == "accueil" }
-                      val headerExamProps = examProposalsCount(context, levelCode, selectedWeek ?: 1, headerWeekIsExam, openedExamCode)
-                      if (headerWeekIsExam) {
-                        CountPill(ar = "$headerExamProps " + (if (headerExamProps > 10) "مقترحاً" else "مقترحات"), fr = "$headerExamProps propositions", bg = Color(0xFFFFEBEE), fg = Color(0xFFC62828))
-                      } else if (stationHeader) {
-                        val sit = stationSituations(levelCode, activeInstances)
-                        CountPill(ar = situationsAr(sit), fr = situationsFr(sit), bg = Color(0xFFFFF3E0), fg = Color(0xFFE65100))
-                      } else {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFE8F5E9)
-                        ) {
-                            BiText(ar = "$activeCount $countLabel", fr = frPreps(activeCount), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color(0xFF2E7D32))
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFE3F2FD)
-                        ) {
-                            BiText(ar = uiTf("محتوى كتب: {0}", booksAndBoards.first), fr = "Contenu livres : ${booksAndBoards.first}", modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFEEEEEE)
-                        ) {
-                            BiText(ar = uiTf("محتوى سبورات: {0}", booksAndBoards.second), fr = "Contenu tableaux : ${booksAndBoards.second}", modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF212121))
-                        }
-                      }
-                    }
+                    if (!stackHeader) headerChips(Alignment.End)
                 }
+                if (stackHeader) headerChips(Alignment.Start)
 
                 // Path Breadcrumbs Trail: الفصل ← الأسبوع ← المادة ← المجال
                 val breadcrumbsTrail = remember(navHistory.size, selectedTerm, selectedWeek, selectedSubject, selectedDomain) {
+                    if (navHistory.contains(NavLevel.FAVORITES)) return@remember "⭐ المفضلة"
                     val trail = mutableListOf<String>()
                     if (navHistory.size > 1 && selectedTerm != null) {
                         trail.add("الفصل ${getFaslArabicName(selectedTerm!!)}")
                     }
-                    if (navHistory.size > 2 && selectedWeek != null) {
+                    val subjMode = navHistory.contains(NavLevel.S_SUBJECTS)
+                    val off = if (subjMode) 1 else 0
+                    if (!subjMode && navHistory.size > 2 && selectedWeek != null) {
                         trail.add("الأسبوع $selectedWeek")
                     }
-                    if (navHistory.size > 3 && selectedSubject != null) {
+                    if (navHistory.size > 3 - off && selectedSubject != null) {
                         trail.add(planningSubjectLabel(selectedSubject!!.nom))
                     }
-                    if (navHistory.size > 4 && selectedDomain != null) {
+                    if (navHistory.size > 4 - off && selectedDomain != null) {
                         trail.add(getDomainArabicLabel(context, levelCode, selectedDomain!!))
                     }
                     trail.joinToString(" ← ")
                 }
 
                 val breadcrumbsFr = remember(navHistory.size, selectedTerm, selectedWeek, selectedSubject, selectedDomain) {
+                    if (navHistory.contains(NavLevel.FAVORITES)) return@remember "⭐ Favoris"
                     val trail = mutableListOf<String>()
                     if (navHistory.size > 1 && selectedTerm != null) trail.add(termFr(selectedTerm!!))
-                    if (navHistory.size > 2 && selectedWeek != null) trail.add("Semaine $selectedWeek")
-                    if (navHistory.size > 3 && selectedSubject != null) {
+                    val subjMode = navHistory.contains(NavLevel.S_SUBJECTS)
+                    val off = if (subjMode) 1 else 0
+                    if (!subjMode && navHistory.size > 2 && selectedWeek != null) trail.add("Semaine $selectedWeek")
+                    if (navHistory.size > 3 - off && selectedSubject != null) {
                         val ar = planningSubjectLabel(selectedSubject!!.nom)
-                        trail.add(BiFr.subjectFr(ar) ?: ar)
+                        trail.add(ar)
                     }
-                    if (navHistory.size > 4 && selectedDomain != null) trail.add(getDomainArabicLabel(context, levelCode, selectedDomain!!))
+                    if (navHistory.size > 4 - off && selectedDomain != null) trail.add(getDomainArabicLabel(context, levelCode, selectedDomain!!))
                     trail.joinToString(" ← ")
                 }
 
@@ -474,94 +609,88 @@ private fun AnnualPlanningScreenContent(
                                 activeClass = activeClass,
                                 levelCode = levelCode,
                                 onTermSelected = { termNum ->
+                                    // الفحص نفسه للعرضين: الفصل المقفل لا يصل إلى هنا (يُعالَج في onLockedTermSelected)
+                                    if (!activeClass.isTermUnlocked(termNum)) return@TermsListScreen
                                     selectedTerm = termNum
-                                    navHistory.add(NavLevel.WEEKS)
+                                    navHistory.add(if (viewMode != 0) NavLevel.S_SUBJECTS else NavLevel.WEEKS)
                                 },
                                 onLockedTermSelected = { termNum ->
                                     Toast.makeText(
                                         context,
-                                        "لفتح هذا الفصل، اذهب إلى صفحة النتائج واضغط على زر اختيار الفصل، ومنها يمكنك تفعيل اشتراكك.",
+                                        com.example.ui.utils.uiT("لفتح هذا الفصل، اذهب إلى صفحة النتائج واضغط على زر اختيار الفصل، ومنها يمكنك تفعيل اشتراكك."),
                                         Toast.LENGTH_LONG
                                     ).show()
                                 },
                                 footerContent = if (level == 6) {
                                     {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Card(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .widthIn(max = 500.dp)
-                                                    .clickable {
-                                                        if (isUnlocked) {
-                                                            showConcoursGuide = true
-                                                        } else {
-                                                            Toast.makeText(
-                                                                context,
-                                                                "لفتح هذه الصفحة، اذهب إلى صفحة النتائج واضغط على زر اختيار الفصل، ومنها يمكنك تفعيل اشتراكك.",
-                                                                Toast.LENGTH_LONG
-                                                            ).show()
-                                                        }
-                                                    },
-                                                shape = RoundedCornerShape(16.dp),
-                                                colors = CardDefaults.cardColors(
-                                                    containerColor = MaterialTheme.colorScheme.surface
-                                                ),
-                                                border = BorderStroke(1.5.dp, BentoPrimary.copy(alpha = 0.4f)),
-                                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                                            ) {
-                                                Row(
+                                        // ثلاثة عناوين تظهر لكل مستخدم (حتى غير المفعّل) مع رمز القفل؛ والفتح يحتاج الفصل الثاني أو الثالث
+                                        @Composable
+                                        fun concoursEntry(title: String, sub: String, target: String) {
+                                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                                Card(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .padding(16.dp),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
+                                                        .widthIn(max = 500.dp)
+                                                        .clickable {
+                                                            if (isUnlocked) {
+                                                                concoursStart = target
+                                                                showConcoursGuide = true
+                                                            } else {
+                                                                Toast.makeText(
+                                                                    context,
+                                                                    com.example.ui.utils.uiT("لفتح هذه الصفحة، اذهب إلى صفحة النتائج واضغط على زر اختيار الفصل، ومنها يمكنك تفعيل اشتراكك."),
+                                                                    Toast.LENGTH_LONG
+                                                                ).show()
+                                                            }
+                                                        },
+                                                    shape = RoundedCornerShape(16.dp),
+                                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                                    border = BorderStroke(1.5.dp, BentoPrimary.copy(alpha = 0.4f)),
+                                                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                                                 ) {
-                                                    Column(
-                                                        modifier = Modifier.weight(1f),
-                                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
                                                     ) {
-                                                        Text(
-                                                            text = uiT("دليل النجاح في مسابقة دخول سنة أولى إعدادية"),
-                                                            fontSize = 15.5.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = BentoPrimary
-                                                        )
-                                                        Text(
-                                                            text = uiTf("{0} مواد • {1} تمرين", subjectsCount, totalExercisesCount),
-                                                            fontSize = 12.5.sp,
-                                                            color = BentoPrimaryDesc,
-                                                            fontWeight = FontWeight.Medium
-                                                        )
-                                                        com.example.data.concours.ConcoursRepository.lastError?.let { err ->
-                                                            Text(
-                                                                text = err,
-                                                                fontSize = 10.sp,
-                                                                color = Color(0xFFC62828)
-                                                            )
+                                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                            Text(text = title, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = BentoPrimary)
+                                                            Text(text = sub, fontSize = 12.5.sp, color = BentoPrimaryDesc, fontWeight = FontWeight.Medium)
+                                                            if (target == "ex") {
+                                                                com.example.data.concours.ConcoursRepository.lastError?.let { err ->
+                                                                    Text(text = err, fontSize = 10.sp, color = Color(0xFFC62828))
+                                                                }
+                                                            }
                                                         }
-                                                    }
-                                                    if (!isUnlocked) {
-                                                        Surface(
-                                                            shape = CircleShape,
-                                                            color = Color(0xFFFFEBEE),
-                                                            modifier = Modifier.size(34.dp)
-                                                        ) {
-                                                            Box(contentAlignment = Alignment.Center) {
-                                                                Icon(
-                                                                    imageVector = Icons.Default.Lock,
-                                                                    contentDescription = "مقفل",
-                                                                    tint = Color(0xFFD32F2F),
-                                                                    modifier = Modifier.size(16.dp)
-                                                                )
+                                                        if (!isUnlocked) {
+                                                            Surface(shape = CircleShape, color = Color(0xFFFFEBEE), modifier = Modifier.size(34.dp)) {
+                                                                Box(contentAlignment = Alignment.Center) {
+                                                                    Icon(
+                                                                        imageVector = Icons.Default.Lock,
+                                                                        contentDescription = "مقفل",
+                                                                        tint = Color(0xFFD32F2F),
+                                                                        modifier = Modifier.size(16.dp)
+                                                                    )
+                                                                }
                                                             }
                                                         }
                                                     }
                                                 }
                                             }
+                                        }
+                                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            concoursEntry(
+                                                uiT("دليل النجاح في مسابقة دخول سنة أولى إعدادية"),
+                                                uiTf("{0} مواد • {1} تمرين", subjectsCount, totalExercisesCount), "ex"
+                                            )
+                                            concoursEntry(
+                                                uiT("مواضيع وحلول مسابقة دخول سنة أولى إعدادية"),
+                                                uiTf("{0} موضوعًا مع التصحيح • 2005 - 2026", solvedTopics), "solved"
+                                            )
+                                            concoursEntry(
+                                                uiT("مواضيع وحلول مسابقة الامتياز"),
+                                                uiTf("{0} موضوعًا • 2013 - 2022", imtiazTopics), "imtiaz"
+                                            )
                                         }
                                     }
                                 } else null
@@ -570,6 +699,11 @@ private fun AnnualPlanningScreenContent(
                     }
                 }
                 NavLevel.WEEKS -> {
+                  Column(modifier = Modifier.fillMaxSize()) {
+                    InTermViewToggle(viewMode, currentLevel) { v, target -> viewMode = v; navHistory[navHistory.lastIndex] = target
+                        try { com.example.data.state.LastPlaceStore.putInt(context, "plan_view_mode", v) } catch (e: Exception) { } }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(modifier = Modifier.weight(1f)) {
                     WeeksListScreen(
                         context = context,
                         levelCode = levelCode,
@@ -585,6 +719,8 @@ private fun AnnualPlanningScreenContent(
                             onRefreshProgress()
                         }
                     )
+                    }
+                  }
                 }
                 NavLevel.SUBJECTS -> {
                     SubjectsListScreen(
@@ -594,6 +730,8 @@ private fun AnnualPlanningScreenContent(
                         plan = plan,
                         onBack = { goBack() },
                         onExamSubjectOpened = { openedExamCode = it },
+                        activeClass = activeClass,
+                        viewModel = viewModel,
                         onSubjectSelected = { subject ->
                             selectedSubject = subject
                             navHistory.add(NavLevel.DOMAINS)
@@ -623,6 +761,8 @@ private fun AnnualPlanningScreenContent(
                         selectedDomain = selectedDomain ?: "",
                         plan = plan,
                         progressState = progressState,
+                        favorites = favorites,
+                        onToggleFavorite = onToggleFavorite,
                         onLessonSelected = { lesson ->
                             selectedLesson = lesson
                             navHistory.add(NavLevel.PREPARATION)
@@ -633,7 +773,298 @@ private fun AnnualPlanningScreenContent(
                         }
                     )
                 }
+                NavLevel.FAVORITES -> {
+                    FavoritesScreen(
+                        context = context, activeClass = activeClass, levelCode = levelCode, level = level,
+                        progressState = progressState, favorites = favorites,
+                        onToggleFavorite = onToggleFavorite,
+                        onLessonSelected = { lesson ->
+                            selectedWeek = lesson.semaine
+                            selectedLesson = lesson
+                            navHistory.add(NavLevel.PREPARATION)
+                        },
+                        onToggleLessonTaught = { lessonId ->
+                            AnnualPlanningProgressManager.toggleLessonTaught(context, activeClass.id, lessonId)
+                            onRefreshProgress()
+                        }
+                    )
+                }
+                NavLevel.S_SUBJECTS, NavLevel.S_DOMAINS, NavLevel.S_TITLES, NavLevel.C_UNITS -> {
+                    val t = selectedTerm ?: 1
+                    if (!activeClass.isTermUnlocked(t)) {
+                        // حماية إضافية: فصل غير مفعّل لا يُعرض أبدًا
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            BiText(ar = "هذا الفصل غير مفعّل.", fr = "Ce trimestre n'est pas activé.", modifier = Modifier.padding(24.dp), fontSize = 13.sp, color = BentoPrimaryDesc, center = true)
+                        }
+                    } else when (currentLevel) {
+                        NavLevel.S_SUBJECTS -> Column(modifier = Modifier.fillMaxSize()) {
+                            InTermViewToggle(viewMode, currentLevel) { v, target -> viewMode = v; navHistory[navHistory.lastIndex] = target
+                                try { com.example.data.state.LastPlaceStore.putInt(context, "plan_view_mode", v) } catch (e: Exception) { } }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Box(modifier = Modifier.weight(1f)) {
+                                SubjectModeSubjectsScreen(
+                                    context = context, levelCode = levelCode, term = t, level = level, progressState = progressState,
+                                    onSubjectSelected = { s -> selectedSubject = s; navHistory.add(NavLevel.S_DOMAINS) }
+                                )
+                            }
+                        }
+                        NavLevel.S_DOMAINS -> SubjectModeDomainsScreen(
+                            context = context, levelCode = levelCode, term = t, level = level,
+                            subject = selectedSubject!!, progressState = progressState,
+                            onDomainSelected = { d -> selectedDomain = d; navHistory.add(if (viewMode == 2) NavLevel.C_UNITS else NavLevel.S_TITLES) }
+                        )
+                        NavLevel.C_UNITS -> CompetenceModeUnitsScreen(
+                            context = context, activeClass = activeClass, levelCode = levelCode, term = t, level = level,
+                            subject = selectedSubject!!, domainCode = selectedDomain ?: "", progressState = progressState,
+                            favorites = favorites, onToggleFavorite = onToggleFavorite,
+                            onLessonSelected = { lesson ->
+                                selectedWeek = lesson.semaine
+                                selectedLesson = lesson
+                                navHistory.add(NavLevel.PREPARATION)
+                            },
+                            onToggleLessonTaught = { lessonId ->
+                                AnnualPlanningProgressManager.toggleLessonTaught(context, activeClass.id, lessonId)
+                                onRefreshProgress()
+                            }
+                        )
+                        else -> SubjectModeTitlesScreen(
+                            context = context, levelCode = levelCode, term = t, level = level,
+                            subject = selectedSubject!!, domain = selectedDomain ?: "", progressState = progressState,
+                            favorites = favorites, onToggleFavorite = onToggleFavorite,
+                            onLessonSelected = { lesson ->
+                                selectedWeek = lesson.semaine
+                                selectedLesson = lesson
+                                navHistory.add(NavLevel.PREPARATION)
+                            },
+                            onToggleLessonTaught = { lessonId ->
+                                AnnualPlanningProgressManager.toggleLessonTaught(context, activeClass.id, lessonId)
+                                onRefreshProgress()
+                            }
+                        )
+                    }
+                }
                 else -> {}
+            }
+        }
+    }
+}
+
+@Composable
+private fun InTermViewToggle(mode: Int, current: NavLevel, onPick: (Int, NavLevel) -> Unit) {
+    ViewModeToggle(mode = mode, onChange = { v ->
+        val target = if (v == 0) NavLevel.WEEKS else NavLevel.S_SUBJECTS
+        onPick(v, target)
+    })
+}
+
+@Composable
+private fun ViewModeToggle(mode: Int, onChange: (Int) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        @Composable
+        fun Seg(selected: Boolean, ar: String, fr: String, onClick: () -> Unit, modifier: Modifier) {
+            Surface(
+                modifier = modifier.clickable { onClick() },
+                shape = RoundedCornerShape(10.dp),
+                color = if (selected) BentoPrimary else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.2.dp, if (selected) BentoPrimary else BentoGrayOutline.copy(alpha = 0.6f))
+            ) {
+                Box(modifier = Modifier.padding(vertical = 9.dp, horizontal = 2.dp), contentAlignment = Alignment.Center) {
+                    BiText(ar = ar, fr = fr, fontSize = 12.sp, fontWeight = FontWeight.Black, color = if (selected) Color.White else BentoPrimary, center = true)
+                }
+            }
+        }
+        Seg(mode == 0, "حسب الأسابيع", "Par semaines", { onChange(0) }, Modifier.weight(1f))
+        Seg(mode == 1, "حسب المواد", "Par matières", { onChange(1) }, Modifier.weight(1f))
+        Seg(mode == 2, "حسب الكفايات", "Par compétences", { onChange(2) }, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun SubjectModeSubjectsScreen(
+    context: Context,
+    levelCode: String,
+    term: Int,
+    level: Int,
+    progressState: AnnualPlanningProgress,
+    onSubjectSelected: (CanonicalSubject) -> Unit
+) {
+    val lessons = remember(levelCode, term) { termLessonsOf(context, levelCode, term) }
+    val subjects = remember(levelCode, term) {
+        OfficialAnnualPlanningRepository.getSubjects(context, levelCode).filter { s -> lessons.any { lessonMatchesSubject(it, s) } }
+    }
+    if (subjects.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            BiText(ar = "لا توجد مواد مقررة في هذا الفصل.", fr = "Aucune matière prévue ce trimestre.", modifier = Modifier.padding(24.dp), fontSize = 13.sp, color = BentoPrimaryDesc, center = true)
+        }
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(subjects, key = { it.code.ifEmpty { it.nom } }) { s ->
+            val own = lessons.filter { lessonMatchesSubject(it, s) }
+            val done = own.count { progressState.taughtLessons.contains(lessonKeyOf(level, it)) }
+            val bb = remember(levelCode, term, s) { com.example.data.planning.LessonPreparationRepository.countBooksAndBoards(context, levelCode, own) }
+            ModeRowCard(
+                title = planningSubjectLabel(s.nom),
+                total = own.size,
+                done = done,
+                books = bb.first,
+                boards = bb.second,
+                onClick = { onSubjectSelected(s) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SubjectModeDomainsScreen(
+    context: Context,
+    levelCode: String,
+    term: Int,
+    level: Int,
+    subject: CanonicalSubject,
+    progressState: AnnualPlanningProgress,
+    onDomainSelected: (String) -> Unit
+) {
+    val lessons = remember(levelCode, term, subject) { termLessonsOf(context, levelCode, term).filter { lessonMatchesSubject(it, subject) } }
+    val domains = remember(lessons) { lessons.map { it.domaine }.distinct().filter { it.isNotBlank() } }
+    if (domains.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            BiText(ar = "لا توجد مجالات مقررة لهذه المادة في هذا الفصل.", fr = "Aucun domaine prévu pour cette matière ce trimestre.", modifier = Modifier.padding(24.dp), fontSize = 13.sp, color = BentoPrimaryDesc, center = true)
+        }
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(domains, key = { it }) { d ->
+            val own = lessons.filter { it.domaine == d }
+            val done = own.count { progressState.taughtLessons.contains(lessonKeyOf(level, it)) }
+            val bb = remember(levelCode, term, subject, d) { com.example.data.planning.LessonPreparationRepository.countBooksAndBoards(context, levelCode, own) }
+            ModeRowCard(
+                title = getDomainArabicLabel(context, levelCode, d),
+                total = own.size,
+                done = done,
+                books = bb.first,
+                boards = bb.second,
+                onClick = { onDomainSelected(d) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModeRowCard(title: String, total: Int, done: Int, books: Int = 0, boards: Int = 0, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.2.dp, BentoGrayOutline.copy(alpha = 0.5f))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(text = title, fontWeight = FontWeight.Black, fontSize = 14.sp, color = BentoPrimary)
+                ContentChips(books, boards, total)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Surface(shape = RoundedCornerShape(6.dp), color = if (done == total && total > 0) Color(0xFFC8E6C9) else Color(0xFFE8F5E9)) {
+                    BiText(ar = "$done / $total", fr = "$done / $total", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                }
+                Icon(imageVector = Icons.Default.ChevronLeft, contentDescription = null, tint = BentoPrimary, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubjectModeTitlesScreen(
+    context: Context,
+    levelCode: String,
+    term: Int,
+    level: Int,
+    subject: CanonicalSubject,
+    domain: String,
+    progressState: AnnualPlanningProgress,
+    favorites: Set<String> = emptySet(),
+    onToggleFavorite: (String) -> Unit = {},
+    onLessonSelected: (CanonicalLessonInstance) -> Unit,
+    onToggleLessonTaught: (String) -> Unit
+) {
+    val lessons = remember(levelCode, term, subject, domain) {
+        termLessonsOf(context, levelCode, term)
+            .filter { lessonMatchesSubject(it, subject) && it.domaine == domain }
+            .sortedWith(compareBy({ it.semaine }, { it.partie }))
+    }
+    if (lessons.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            BiText(ar = "لا توجد دروس مقررة في هذا المجال.", fr = "Aucune leçon prévue dans ce domaine.", modifier = Modifier.padding(24.dp), fontSize = 13.sp, color = BentoPrimaryDesc, center = true)
+        }
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(lessons, key = { lessonKeyOf(level, it) + "_" + it.partie }) { lesson ->
+            val lessonId = lessonKeyOf(level, lesson)
+            val isTaught = progressState.taughtLessons.contains(lessonId)
+            val title = if (lesson.nombre_parties > 1) "${lesson.titre_officiel} — الجزء ${lesson.partie} من ${lesson.nombre_parties}" else lesson.titre_officiel
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { onLessonSelected(lesson) },
+                shape = RoundedCornerShape(10.dp),
+                colors = CardDefaults.cardColors(containerColor = if (isTaught) Color(0xFFE8F5E9).copy(alpha = 0.7f) else MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                border = BorderStroke(1.2.dp, if (isTaught) Color(0xFF81C784) else BentoGrayOutline.copy(alpha = 0.3f))
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = BentoPrimary)
+                    val lf = remember(lesson, levelCode) { com.example.data.planning.LessonPreparationRepository.contentFlags(context, levelCode, lesson) }
+                    LessonContentChips(lf.first, lf.second)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFE3F2FD)) {
+                            BiText(ar = "الأسبوع ${lesson.semaine}", fr = "Semaine ${lesson.semaine}", modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FavoriteStarButton(isFav = lessonId in favorites, onClick = { onToggleFavorite(lessonId) })
+                        Surface(
+                            modifier = Modifier.clickable { onToggleLessonTaught(lessonId) },
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isTaught) Color(0xFF2E7D32) else Color.Transparent,
+                            border = BorderStroke(1.2.dp, if (isTaught) Color(0xFF2E7D32) else BentoPrimaryDesc.copy(alpha = 0.5f))
+                        ) {
+                            Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(
+                                    imageVector = if (isTaught) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                    contentDescription = null,
+                                    tint = if (isTaught) Color.White else BentoPrimaryDesc,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                BiText(ar = "تم الإنجاز", fr = "Terminé", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (isTaught) Color.White else BentoPrimaryDesc)
+                            }
+                        }
+                        }
+                    }
+                }
             }
         }
     }
@@ -815,7 +1246,11 @@ private fun WeeksListScreen(
         OfficialAnnualPlanningRepository.getWeeksForFasl(context, levelCode, selectedTerm)
     }
 
+    val weeksListState = androidx.compose.foundation.lazy.rememberLazyListState(
+        initialFirstVisibleItemIndex = weeksForTerm.indexOf(calculatedCurrentWeek).coerceAtLeast(0)
+    )
     LazyColumn(
+        state = weeksListState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -889,6 +1324,7 @@ private fun WeeksListScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             BiText(ar = uiTf("الأسبوع {0}", weekNumber), fr = "Semaine $weekNumber", fontSize = 15.sp, fontWeight = FontWeight.Black, color = BentoPrimary)
+                            if (isCurrentWeek) CurrentWeekBadge()
                         }
 
                         Surface(
@@ -905,6 +1341,7 @@ private fun WeeksListScreen(
                                 }, fr = weekBadgeFr(weekType, isCompleted), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = badgeColor)
                         }
                         ContentChips(weekContent.first, weekContent.second, weekPreps)
+                        EndedCompetenciesPill(remember(weekInstances, levelCode) { endingCompetencies(context, levelCode, weekInstances) })
                     }
 
                     Row(
@@ -961,6 +1398,8 @@ private fun SubjectsListScreen(
     plan: CanonicalAnnualPlan?,
     onBack: () -> Unit,
     onExamSubjectOpened: (String?) -> Unit = {},
+    activeClass: ClassSection? = null,
+    viewModel: com.example.ui.TeacherViewModel? = null,
     onSubjectSelected: (CanonicalSubject) -> Unit
 ) {
     DisposableEffect(Unit) { onDispose { onExamSubjectOpened(null) } }
@@ -985,7 +1424,6 @@ private fun SubjectsListScreen(
 
     if (activeSubjects.isEmpty()) {
         if (examSubjects.isNotEmpty()) {
-            DisposableEffect(Unit) { onDispose { try { com.example.data.exams.ExamsRepository.release() } catch (e: Exception) { e.printStackTrace() } } }
             val examPlaceKey = "exam_subject_" + levelCode + "_" + selectedWeek
             var openedExamSubject by remember {
                 mutableStateOf<String?>(com.example.data.state.LastPlaceStore.getString(context, examPlaceKey))
@@ -999,7 +1437,13 @@ private fun SubjectsListScreen(
                     levelCode = levelCode,
                     semaine = selectedWeek,
                     subjectCode = openedExamSubject!!,
-                    onBack = { openedExamSubject = null }
+                    onBack = { openedExamSubject = null },
+                    levelTitle = OfficialAnnualPlanningRepository.getLevelTitle(levelCode),
+                    schoolName = activeClass?.schoolName.orEmpty(),
+                    moughataa = activeClass?.moughataa.orEmpty(),
+                    wilaya = activeClass?.wilaya.orEmpty(),
+                    viewModel = viewModel,
+                    classId = activeClass?.id ?: 0L
                 )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -1099,8 +1543,9 @@ private fun SubjectsListScreen(
                                                 color = BentoPrimary
                                             )
                                             val label = if (subject.proposals.size > 10) "مقترحاً" else "مقترحات"
+                                            val nonExam = com.example.data.exams.ExamsRepository.isNonExamSubject(levelCode, selectedWeek ?: 0, subject.code)
                                             Text(
-                                                text = "${subject.proposals.size} $label",
+                                                text = if (nonExam) uiT("لا امتحان في هذه المادة") else "${subject.proposals.size} $label",
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Normal,
                                                 color = BentoPrimaryDesc
@@ -1200,6 +1645,7 @@ private fun SubjectsListScreen(
                                     color = BentoPrimary
                                 )
                                 ContentChips(subjectContent.first, subjectContent.second, prepCount)
+                                EvalDuePill(remember(subjectInstances, levelCode) { endingCompetencies(context, levelCode, subjectInstances) })
                             }
                         }
 
@@ -1318,6 +1764,7 @@ private fun DomainsListScreen(
                                     color = BentoPrimary
                                 )
                                 ContentChips(domainContent.first, domainContent.second, prepCount)
+                                EvalDuePill(remember(domainInstances, levelCode) { endingCompetencies(context, levelCode, domainInstances) })
                             }
                         }
 
@@ -1359,6 +1806,8 @@ private fun LessonsListScreen(
     selectedDomain: String,
     plan: CanonicalAnnualPlan?,
     progressState: AnnualPlanningProgress,
+    favorites: Set<String> = emptySet(),
+    onToggleFavorite: (String) -> Unit = {},
     onLessonSelected: (CanonicalLessonInstance) -> Unit,
     onToggleLessonTaught: (String) -> Unit
 ) {
@@ -1496,6 +1945,7 @@ private fun LessonsListScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            FavoriteStarButton(isFav = lessonId in favorites, onClick = { onToggleFavorite(lessonId) })
                             IconButton(
                                 onClick = { onToggleLessonTaught(lessonId) },
                                 modifier = Modifier.size(32.dp)
@@ -1537,7 +1987,7 @@ private fun getFaslArabicName(term: Int): String {
 
 private fun isMatiereFrench(matiereName: String): Boolean {
     val upper = matiereName.uppercase()
-    return upper.contains("FR") || upper.contains("FRENCH") || upper.contains("FRAN")
+    return upper.contains("FR") || upper.contains("FRENCH") || upper.contains("FRAN") || matiereName.contains("فرنس")
 }
 
 private fun cleanLabelExams(text: String): String {
@@ -1622,14 +2072,16 @@ private fun CurriculumHeaderCard(
                     trackColor = Color(0xFFEEEEEE)
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                val progItems: @Composable () -> Unit = {
                     BiText(ar = uiTf("الإنجاز: {0} من {1} أسبوعاً", completedWeeks, totalWeeks), fr = "Progression : $completedWeeks sur $totalWeeks semaines", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BentoPrimary)
                     if (currentWeek in 1..38) {
                         BiText(ar = uiTf("الأسبوع الدراسي الحالي: {0}", currentWeek), fr = "Semaine scolaire actuelle : $currentWeek", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BentoPrimaryDesc)
                     }
+                }
+                if (com.example.ui.utils.BiFr.enabled || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) {
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) { progItems() }
+                } else {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { progItems() }
                 }
             }
         }
@@ -1797,6 +2249,18 @@ private fun TermAccordionCard(
 // -----------------------------------------------------------------------------
 // COMPONENT 4: WEEKLY PLAN CARD (بطاقة الأسبوع المستقلة)
 // -----------------------------------------------------------------------------
+/** شارة «الجاري» تظهر عند الأسبوع الحالي. */
+@Composable
+private fun CurrentWeekBadge() {
+    Surface(shape = RoundedCornerShape(50), color = Color(0xFFD84315)) {
+        BiText(
+            ar = "الجاري", fr = "En cours",
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
+            fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color.White
+        )
+    }
+}
+
 @Composable
 private fun WeeklyPlanCard(
     week: Int,
@@ -1882,6 +2346,7 @@ private fun WeeklyPlanCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         BiText(ar = uiTf("الأسبوع {0}", week), fr = "Semaine $week", fontSize = 15.5.sp, fontWeight = FontWeight.Black, color = BentoPrimary)
+                        if (isCurrentWeek) CurrentWeekBadge()
                     }
 
                     // Official Label / Type Badge
@@ -2377,6 +2842,41 @@ private fun StationBadge() {
     }
 }
 
+/** هل تنتهي كفاية في هذه المحطة (أسبوع التقويم)؟ يُستعمل لإظهار إشارة «تقويم الكفاية» على المادة/المجال */
+private fun endingCompetencies(context: Context, levelCode: String, insts: List<com.example.data.planning.canonical.CanonicalLessonInstance>): Int {
+    val lvl = levelCode.firstOrNull { it.isDigit() }?.digitToIntOrNull() ?: return 0
+    return insts.count { isStationInst(it) &&
+        com.example.data.planning.CompetenceContentRepository.find(context, lvl, it.lesson_unit_id)?.isEnd == true }
+}
+
+private fun endedAr(n: Int): String = when {
+    n == 1 -> "كفاية منتهية واحدة"
+    n == 2 -> "كفايتان منتهيتان"
+    n in 3..10 -> "$n كفايات منتهية"
+    else -> "$n كفاية منتهية"
+}
+
+/** عدد الكفايات المنتهية في الأسبوع، وفيها يكون التقويم في دفتر المتابعة. */
+@Composable
+private fun EndedCompetenciesPill(n: Int) {
+    if (n <= 0) return
+    Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFFFEBEE)) {
+        BiText(
+            ar = "📝 ${endedAr(n)} (تقويم في دفتر المتابعة)",
+            fr = if (n == 1) "📝 1 compétence terminée (évaluation dans le cahier de suivi)" else "📝 $n compétences terminées (évaluation dans le cahier de suivi)",
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828)
+        )
+    }
+}
+
+@Composable
+private fun EvalDuePill(n: Int) {
+    if (n <= 0) return
+    Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFFFEBEE)) {
+        BiText(ar = "📝 تنتهي كفاية: أجرِ تقويمًا", fr = "📝 Fin de compétence : évaluer", modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+    }
+}
+
 /** عدد الوضعيات: كل بند محطة (إدماج + تقويم + علاج) وضعية واحدة */
 private fun stationSituations(levelCode: String, insts: List<com.example.data.planning.canonical.CanonicalLessonInstance>): Int =
     insts.count { isStationInst(it) }
@@ -2403,7 +2903,7 @@ private fun examProposalsCount(context: Context, levelCode: String, week: Int, e
     val st = produceState(0, levelCode, week, subjectCode) {
         value = withContext(Dispatchers.IO) {
             try {
-                if (subjectCode != null) com.example.data.exams.ExamsRepository.getSubject(context, levelCode, week, subjectCode)?.proposals?.size ?: 0
+                if (subjectCode != null) (if (com.example.data.exams.ExamsRepository.isNonExamSubject(levelCode, week, subjectCode)) 0 else com.example.data.exams.ExamsRepository.getSubject(context, levelCode, week, subjectCode)?.proposals?.size ?: 0)
                 else com.example.data.exams.ExamsRepository.getProposalsCount(context, levelCode, week)
             } catch (e: Exception) { 0 }
         }
@@ -2422,4 +2922,246 @@ private fun weekBadgeFr(type: String, completed: Boolean): String = when (type) 
     "vacances" -> "Vacances scolaires"
     "exception_calendrier" -> "Étape d'évaluation spéciale"
     else -> if (completed) "Semaine achevée" else "Leçons et enseignement"
+}
+
+
+@Composable
+private fun FavoriteStarButton(isFav: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(32.dp)) {
+        Icon(
+            imageVector = if (isFav) Icons.Default.Star else Icons.Default.StarBorder,
+            contentDescription = if (isFav) "إزالة من المفضلة" else "إضافة إلى المفضلة",
+            tint = if (isFav) Color(0xFFF9A825) else BentoPrimaryDesc.copy(alpha = 0.5f),
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
+@Composable
+private fun FavoritesScreen(
+    context: Context,
+    activeClass: ClassSection,
+    levelCode: String,
+    level: Int,
+    progressState: AnnualPlanningProgress,
+    favorites: Set<String>,
+    onToggleFavorite: (String) -> Unit,
+    onLessonSelected: (CanonicalLessonInstance) -> Unit,
+    onToggleLessonTaught: (String) -> Unit
+) {
+    // نبقي العناوين التي أُزيلت نجمتها ظاهرة حتى مغادرة الصفحة، فيمكن التراجع
+    val lessons = remember(levelCode, activeClass.id, activeClass.isTerm2Activated, activeClass.isTerm3Activated) {
+        favoriteLessonsOf(context, activeClass, levelCode, level, com.example.data.planning.LessonFavoritesStore.load(context, activeClass.id))
+    }
+    if (lessons.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            BiText(ar = "لا توجد عناوين مفضلة بعد. اضغط على النجمة ⭐ بجانب أي عنوان لإضافته.", fr = "Aucun favori pour le moment. Touchez l'étoile ⭐ à côté d'un titre pour l'ajouter.", modifier = Modifier.padding(24.dp), fontSize = 13.sp, color = BentoPrimaryDesc, center = true)
+        }
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(lessons, key = { lessonKeyOf(level, it) + "_" + it.partie }) { lesson ->
+            val lessonId = lessonKeyOf(level, lesson)
+            val isTaught = progressState.taughtLessons.contains(lessonId)
+            val term = when {
+                lesson.semaine <= 13 -> 1
+                lesson.semaine <= 26 -> 2
+                else -> 3
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { onLessonSelected(lesson) },
+                shape = RoundedCornerShape(10.dp),
+                colors = CardDefaults.cardColors(containerColor = if (isTaught) Color(0xFFE8F5E9).copy(alpha = 0.7f) else MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                border = BorderStroke(1.2.dp, if (isTaught) Color(0xFF81C784) else Color(0xFFFFB300).copy(alpha = 0.6f))
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(text = lesson.titre_officiel, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = BentoPrimary)
+                    Text(
+                        text = planningSubjectLabel(lesson.matiere) + " • " + getDomainArabicLabel(context, levelCode, lesson.domaine),
+                        fontSize = 11.5.sp, color = Color(0xFF455A64)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFE3F2FD)) {
+                            BiText(ar = "الأسبوع ${lesson.semaine} • الفصل ${getFaslArabicName(term)}", fr = "Semaine ${lesson.semaine} • ${termFr(term)}", modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FavoriteStarButton(isFav = lessonId in favorites, onClick = { onToggleFavorite(lessonId) })
+                            Surface(
+                                modifier = Modifier.clickable { onToggleLessonTaught(lessonId) },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isTaught) Color(0xFF2E7D32) else Color.Transparent,
+                                border = BorderStroke(1.2.dp, if (isTaught) Color(0xFF2E7D32) else BentoPrimaryDesc.copy(alpha = 0.5f))
+                            ) {
+                                Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(
+                                        imageVector = if (isTaught) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                        contentDescription = null,
+                                        tint = if (isTaught) Color.White else BentoPrimaryDesc,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    BiText(ar = "تم الإنجاز", fr = "Terminé", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (isTaught) Color.White else BentoPrimaryDesc)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+/** عرض «حسب الكفايات»: لكل كفاية بطاقة (رمزها ونصها وأسبوع انتهائها) تحتها وحدات الفصل المفتوح فقط */
+@Composable
+private fun CompetenceModeUnitsScreen(
+    context: Context,
+    activeClass: ClassSection,
+    levelCode: String,
+    term: Int,
+    level: Int,
+    subject: CanonicalSubject,
+    domainCode: String,
+    progressState: AnnualPlanningProgress,
+    favorites: Set<String>,
+    onToggleFavorite: (String) -> Unit,
+    onLessonSelected: (CanonicalLessonInstance) -> Unit,
+    onToggleLessonTaught: (String) -> Unit
+) {
+    val domain = remember(levelCode, subject, domainCode) { subject.domaines.find { it.code == domainCode } }
+    val termWeeks = remember(levelCode, term) { OfficialAnnualPlanningRepository.getWeeksForFasl(context, levelCode, term).toSet() }
+    val termLessons = remember(levelCode, term, subject, domainCode) {
+        termLessonsOf(context, levelCode, term).filter { lessonMatchesSubject(it, subject) && it.domaine == domainCode }
+    }
+    fun termOfWeek(w: Int) = if (w <= 13) 1 else if (w <= 26) 2 else 3
+
+    if (domain == null || domain.competences.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            BiText(ar = "لا توجد كفايات لهذا المجال.", fr = "Aucune compétence pour ce domaine.", modifier = Modifier.padding(24.dp), fontSize = 13.sp, color = BentoPrimaryDesc, center = true)
+        }
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        for (comp in domain.competences) {
+            // وحدات هذه الكفاية في الفصل الحالي فقط: الدروس + محطات الإدماج
+            val lessonUnits = termLessons.filter { it.competence == comp.code }
+            val stationUnits = comp.unites
+                .filter { u -> u.semaines.isNotEmpty() && u.semaines.first() in termWeeks && (u.type == "integration" || u.titre.contains("إدماج")) }
+                .mapNotNull { u ->
+                    OfficialAnnualPlanningRepository.getLessonInstancesForWeek(context, levelCode, u.semaines.first())
+                        .find { isStationInst(it) && it.matiere == subject.nom && it.domaine == domain.nom && it.titre_officiel == u.titre }
+                }
+            val units = (lessonUnits + stationUnits).sortedWith(compareBy({ it.semaine }, { it.partie }))
+                .distinctBy { lessonKeyOf(level, it) + "_" + it.partie }
+            if (units.isEmpty()) continue
+
+            val allWeeks = comp.unites.flatMap { it.semaines }
+            val endWeek = allWeeks.maxOrNull()
+            val termsUsed = allWeeks.map { termOfWeek(it) }.distinct().sorted()
+            val others = termsUsed.filter { it != term }
+            val done = units.count { progressState.taughtLessons.contains(lessonKeyOf(level, it)) }
+
+            item(key = "c_" + comp.code) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EAF6)),
+                    border = BorderStroke(1.2.dp, BentoPrimary.copy(alpha = 0.45f))
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val compNum = comp.code.filter { it.isDigit() }.ifEmpty { comp.code }
+                            Surface(shape = RoundedCornerShape(6.dp), color = BentoPrimary) {
+                                BiText(ar = "كفاية $compNum", fr = "Compétence $compNum", modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp), color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                            }
+                            BiText(ar = "الكفاية • $done / ${units.size}", fr = "Compétence • $done / ${units.size}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                        }
+                        run {
+                            val real = units.filter { !isStationInst(it) }
+                            val bb = remember(levelCode, comp.code, units.size) { com.example.data.planning.LessonPreparationRepository.countBooksAndBoards(context, levelCode, real) }
+                            ContentChips(bb.first, bb.second, real.size)
+                        }
+                        if (!comp.enonce.isNullOrBlank()) {
+                            Text(comp.enonce ?: "", fontSize = 12.sp, color = BentoPrimary, lineHeight = 18.sp)
+                        }
+                        if (endWeek != null) {
+                            BiText(
+                                ar = "تنتهي في الأسبوع $endWeek (${getFaslArabicName(termOfWeek(endWeek))})",
+                                fr = "Se termine en semaine $endWeek (${termFr(termOfWeek(endWeek))})",
+                                fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828)
+                            )
+                        }
+                        if (others.isNotEmpty()) {
+                            val ar = others.joinToString("، ") { t -> getFaslArabicName(t) + if (!activeClass.isTermUnlocked(t)) " 🔒" else "" }
+                            val fr = others.joinToString(", ") { t -> termFr(t) + if (!activeClass.isTermUnlocked(t)) " 🔒" else "" }
+                            BiText(ar = "تمتد أيضًا في: $ar", fr = "S'étend aussi en : $fr", fontSize = 11.sp, color = Color(0xFF5D4037))
+                        }
+                    }
+                }
+            }
+
+            items(units, key = { "u_" + comp.code + "_" + lessonKeyOf(level, it) + "_" + it.partie }) { lesson ->
+                val lessonId = lessonKeyOf(level, lesson)
+                val isStation = isStationInst(lesson)
+                val isTaught = progressState.taughtLessons.contains(lessonId)
+                val title = when {
+                    isStation -> "إدماج / تقويم / علاج"
+                    lesson.nombre_parties > 1 -> "${lesson.titre_officiel} — الجزء ${lesson.partie} من ${lesson.nombre_parties}"
+                    else -> lesson.titre_officiel
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp).clickable { onLessonSelected(lesson) },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = if (isTaught) Color(0xFFE8F5E9).copy(alpha = 0.7f) else if (isStation) Color(0xFFFFF3E0) else MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    border = BorderStroke(1.2.dp, if (isTaught) Color(0xFF81C784) else if (isStation) Color(0xFFFFB74D) else BentoGrayOutline.copy(alpha = 0.3f))
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (isStation) Color(0xFFE65100) else BentoPrimary)
+                        if (!isStation) {
+                            val lf = remember(lesson, levelCode) { com.example.data.planning.LessonPreparationRepository.contentFlags(context, levelCode, lesson) }
+                            LessonContentChips(lf.first, lf.second)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFE3F2FD)) {
+                                BiText(ar = "الأسبوع ${lesson.semaine}", fr = "Semaine ${lesson.semaine}", modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (!isStation) FavoriteStarButton(isFav = lessonId in favorites, onClick = { onToggleFavorite(lessonId) })
+                                Surface(
+                                    modifier = Modifier.clickable { onToggleLessonTaught(lessonId) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isTaught) Color(0xFF2E7D32) else Color.Transparent,
+                                    border = BorderStroke(1.2.dp, if (isTaught) Color(0xFF2E7D32) else BentoPrimaryDesc.copy(alpha = 0.5f))
+                                ) {
+                                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Icon(
+                                            imageVector = if (isTaught) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                            contentDescription = null,
+                                            tint = if (isTaught) Color.White else BentoPrimaryDesc,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        BiText(ar = "تم الإنجاز", fr = "Terminé", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (isTaught) Color.White else BentoPrimaryDesc)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

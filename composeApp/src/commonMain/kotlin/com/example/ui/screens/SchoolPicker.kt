@@ -25,9 +25,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,11 +41,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.data.SchoolDirectory
+import com.example.ui.utils.BiFr
+import com.example.ui.utils.uiTf
 import com.example.ui.theme.BentoGrayOutline
 import com.example.ui.theme.BentoLightLavender
 import com.example.ui.theme.BentoPrimary
 import com.example.ui.theme.BentoPrimaryDesc
 import com.example.ui.theme.BentoText
+
+/** ولايات إنشاء القسم: ولايات التطبيق + باماكو (فيها مدارس موريتانية). */
+val classWilayaOptions: List<String> = mauritanianWilayas + "باماكو"
 
 /** مقاطعات الولاية: من الدليل الرسمي، وإن لم يوجد فالقائمة القديمة. */
 @Composable
@@ -76,9 +81,15 @@ fun SchoolPickerField(
     val context = LocalContext.current
     val schools = remember(wilaya, moughataa) { SchoolDirectory.schools(context, wilaya, moughataa) }
     var showPicker by remember { mutableStateOf(false) }
+    // الاسم يُحفظ «العربي - الفرنسي»؛ هنا نفصله إلى خانتين (العربية + الفرنسية الاختيارية)
+    val split = remember(schoolName) { splitSchoolName(schoolName) }
+    val schoolAr = split.first
+    var schoolFr by remember { mutableStateOf(split.second) }
+    if (split.second.isNotBlank() && split.second != schoolFr) schoolFr = split.second
+    fun emit(ar: String, fr: String) = onSchoolChange(joinSchoolName(ar, fr))
     // الكتابة اليدوية: مفعّلة إن كان الاسم الحالي غير موجود في الدليل (أو لا يوجد دليل لهذه المقاطعة)
     var manual by remember(wilaya, moughataa) {
-        mutableStateOf(schools.isEmpty() || (schoolName.isNotBlank() && schoolName.trim() !in schools))
+        mutableStateOf(schools.isEmpty() || (schoolAr.isNotBlank() && schoolAr.trim() !in schools))
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -105,10 +116,10 @@ fun SchoolPickerField(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = schoolName.ifBlank { "اضغط لاختيار المدرسة (${schools.size})" },
+                        text = if (schoolAr.isBlank()) uiTf("اضغط لاختيار المدرسة ({0})", schools.size) else (if (BiFr.enabled) schoolFr.ifBlank { BiFr.school(schoolAr) } else schoolAr),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (schoolName.isBlank()) BentoPrimaryDesc else BentoText,
+                        color = if (schoolAr.isBlank()) BentoPrimaryDesc else BentoText,
                         modifier = Modifier.weight(1f)
                     )
                     Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = BentoPrimary)
@@ -119,19 +130,47 @@ fun SchoolPickerField(
             }
         } else {
             OutlinedTextField(
-                value = schoolName,
-                onValueChange = { if (it.length <= maxLength) onSchoolChange(it) },
-                label = { Text("إسم المدرسة") },
+                value = schoolAr,
+                onValueChange = { if (it.length <= maxLength) emit(it, schoolFr) },
+                label = { Text(if (BiFr.enabled) "Nom de l'école (en arabe)" else "إسم المدرسة") },
                 modifier = Modifier.fillMaxWidth().testTag("dialog_school_name_input"),
                 shape = RoundedCornerShape(12.dp),
                 singleLine = true,
                 enabled = enabled
             )
             if (schools.isNotEmpty()) {
-                TextButton(onClick = { manual = false; onSchoolChange("") }, enabled = enabled) {
+                TextButton(onClick = { manual = false; emit("", schoolFr) }, enabled = enabled) {
                     Text("اختيار من قائمة المدارس", fontSize = 12.sp)
                 }
+            } else {
+                // لا توجد قائمة لهذه المقاطعة: نُظهر السبب كي لا يبقى الأمر غامضاً
+                Text(
+                    text = "قائمة المدارس غير متوفرة لهذه المقاطعة" +
+                        (SchoolDirectory.lastError?.let { " ($it)" } ?: ""),
+                    fontSize = 10.sp,
+                    color = BentoPrimaryDesc
+                )
             }
+        }
+        // اسم المدرسة بالفرنسية (اختياري): يُستعمل في اللوائح والكشوف المزدوجة (عربي + فرنسي)
+        var showFr by remember { mutableStateOf(false) }
+        if (!showFr && schoolFr.isBlank()) {
+            TextButton(onClick = { showFr = true }, enabled = enabled, modifier = Modifier.testTag("dialog_school_name_fr_add")) {
+                Text("+ اسم المدرسة بالفرنسية (اختياري)", fontSize = 12.sp)
+            }
+        } else {
+            OutlinedTextField(
+                value = schoolFr,
+                onValueChange = { v ->
+                    val clean = v.filter { it !in '\u0600'..'\u06FF' }
+                    if (clean.length <= maxLength) { schoolFr = clean; if (schoolAr.isNotBlank()) emit(schoolAr, clean) }
+                },
+                label = { Text("اسم المدرسة بالفرنسية (اختياري)", fontSize = 11.sp) },
+                modifier = Modifier.fillMaxWidth().testTag("dialog_school_name_fr_input"),
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                enabled = enabled
+            )
         }
     }
 
@@ -139,7 +178,7 @@ fun SchoolPickerField(
         var query by remember { mutableStateOf("") }
         val filtered = remember(query, schools) {
             val q = query.trim()
-            if (q.isEmpty()) schools else schools.filter { it.contains(q) }
+            if (q.isEmpty()) schools else schools.filter { it.contains(q) || BiFr.school(it).contains(q, ignoreCase = true) }
         }
         Dialog(onDismissRequest = { showPicker = false }) {
             Card(
@@ -154,7 +193,7 @@ fun SchoolPickerField(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "مدارس $moughataa (${schools.size})",
+                            text = uiTf("مدارس {0} ({1})", BiFr.geoLabel(moughataa), schools.size),
                             fontWeight = FontWeight.Bold,
                             color = BentoText,
                             modifier = Modifier.weight(1f)
@@ -177,13 +216,13 @@ fun SchoolPickerField(
                     LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
                         items(filtered) { s ->
                             Text(
-                                text = s,
+                                text = if (BiFr.enabled) BiFr.school(s) else s,
                                 fontSize = 14.sp,
-                                fontWeight = if (s == schoolName.trim()) FontWeight.Bold else FontWeight.Normal,
-                                color = if (s == schoolName.trim()) BentoPrimary else BentoText,
+                                fontWeight = if (s == schoolAr.trim()) FontWeight.Bold else FontWeight.Normal,
+                                color = if (s == schoolAr.trim()) BentoPrimary else BentoText,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onSchoolChange(s); showPicker = false }
+                                    .clickable { emit(s, schoolFr); showPicker = false }
                                     .padding(horizontal = 8.dp, vertical = 12.dp)
                             )
                             HorizontalDivider(color = BentoGrayOutline)
@@ -194,3 +233,15 @@ fun SchoolPickerField(
         }
     }
 }
+
+private val schoolFrTail = Regex("^(.*\\S)\\s+[-–—]\\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 '’.\\-]*)$")
+
+/** «الطلحاية 1 - Talhaya 1» ← (الطلحاية 1، Talhaya 1)؛ بلا جزء فرنسي ← (الاسم، ""). */
+fun splitSchoolName(full: String): Pair<String, String> {
+    val t = full.trim()
+    val m = schoolFrTail.find(t) ?: return t to ""
+    return m.groupValues[1].trim() to m.groupValues[2].trim()
+}
+
+fun joinSchoolName(ar: String, fr: String): String =
+    if (fr.isBlank() || ar.isBlank()) ar else "${ar.trim()} - ${fr.trim()}"

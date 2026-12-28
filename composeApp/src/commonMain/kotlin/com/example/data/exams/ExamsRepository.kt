@@ -83,7 +83,18 @@ object ExamsRepository {
         return getSubjects(context, levelCode, semaine).firstOrNull { it.code.equals(subjectCode, ignoreCase = true) }
     }
 
+    /**
+     * العلوم في السنتين الأولى والثانية تُدرَّس ولا تُمتحَن (ليست في كشف الدرجات):
+     * في أسابيع الامتحانات لا تُعرض لها مقترحات امتحان (أما التقويم التشخيصي في الأسبوع 1 فيبقى).
+     */
+    fun isNonExamSubject(levelCode: String, semaine: Int, subjectCode: String): Boolean {
+        val lv = levelCode.trim().uppercase()
+        return semaine != 1 && subjectCode.equals("SCI", ignoreCase = true) && (lv == "1AP" || lv == "2AP")
+    }
+
     fun getProposalsCount(context: Context, levelCode: String, semaine: Int): Int {
-        return getSubjects(context, levelCode, semaine).sumOf { it.proposals.size }
+        return getSubjects(context, levelCode, semaine)
+            .filterNot { isNonExamSubject(levelCode, semaine, it.code) }
+            .sumOf { it.proposals.size }
     }
 }

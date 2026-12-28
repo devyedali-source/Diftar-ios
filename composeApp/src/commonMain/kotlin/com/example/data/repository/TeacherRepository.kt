@@ -12,6 +12,7 @@ import com.example.data.models.ClassSubjectCustomization
 import com.example.data.models.StudentManualTermAverage
 import com.example.data.models.AttendanceRecord
 import com.example.data.models.CompetencyEntry
+import com.example.data.models.GradeAbsence
 import com.example.data.models.LocalNotification
 import kotlinx.coroutines.flow.Flow
 
@@ -167,10 +168,20 @@ class TeacherRepository(private val teacherDao: TeacherDao) {
         manualTermAverages: List<StudentManualTermAverage>,
         localNotifications: List<LocalNotification>,
         attendance: List<AttendanceRecord> = emptyList(),
-        competencies: List<CompetencyEntry> = emptyList()
+        competencies: List<CompetencyEntry> = emptyList(),
+        absences: List<GradeAbsence> = emptyList()
     ) {
-        teacherDao.restoreDatabase(sections, students, subjects, grades, customizations, manualTermAverages, localNotifications, attendance, competencies)
+        teacherDao.restoreDatabase(sections, students, subjects, grades, customizations, manualTermAverages, localNotifications, attendance, competencies, absences)
     }
+
+    // --- Grade absences ---
+    val allAbsences: Flow<List<GradeAbsence>> = teacherDao.getAllAbsences()
+    suspend fun getAllAbsencesList() = teacherDao.getAllAbsencesList()
+    suspend fun insertAbsences(records: List<GradeAbsence>) = teacherDao.insertAbsences(records)
+    suspend fun deleteAbsence(studentId: Long, subjectId: Long, termId: Int) = teacherDao.deleteAbsence(studentId, subjectId, termId)
+    suspend fun deleteAbsencesByStudent(studentId: Long) = teacherDao.deleteAbsencesByStudent(studentId)
+    suspend fun deleteAbsencesByClass(classId: Long) = teacherDao.deleteAbsencesByClass(classId)
+    suspend fun deleteAbsencesBySubject(subjectId: Long) = teacherDao.deleteAbsencesBySubject(subjectId)
 
     // --- Competency assessment ---
     val allCompetencies: Flow<List<CompetencyEntry>> = teacherDao.getAllCompetencies()

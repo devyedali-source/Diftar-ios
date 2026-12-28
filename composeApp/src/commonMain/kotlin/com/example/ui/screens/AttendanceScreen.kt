@@ -100,7 +100,11 @@ fun AttendanceScreen(
     viewModel: TeacherViewModel,
     section: ClassSection,
     students: List<Student>,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    pullMode: String? = null,   // "ar" دفتر عربي ، "dbl" دفتر مزدوج: يسحب الدفتر مباشرة ثم يغلق
+    pullCover: Boolean = false,
+    pullSaturday: Boolean = false,
+    pullNames: String = "both"  // أسماء التلاميذ في المزدوج: "ar" ، "fr" ، "both"
 ) {
     val allAttendance by viewModel.attendance.collectAsState()
     val teachingDays by viewModel.teachingDays.collectAsState()
@@ -116,6 +120,51 @@ fun AttendanceScreen(
     var withCover by remember { mutableStateOf(false) }
     var withFrench by remember { mutableStateOf(false) }
     var coverJob by remember { mutableStateOf<((String?) -> Unit)?>(null) }
+    var frChoice by remember { mutableStateOf<((Boolean, Boolean) -> Unit)?>(null) }
+
+    if (pullMode != null) {
+        // سحب مباشر لدفتر الغياب كل الأشهر من نافذة «دفاتر المعلم» دون المرور بصفحة الغياب
+        val pctx = LocalContext.current
+        LaunchedEffect(Unit) {
+            val today = LocalDate.now()
+            val startYear = if (today.monthValue >= 7) today.year else today.year - 1
+            val pmonths = listOf(10, 11, 12, 1, 2, 3, 4, 5, 6).map { m -> m to (if (m >= 7) startYear else startYear + 1) }
+            val bi = pullMode != "ar"
+            val mode = if (pullMode == "ar") "ar" else pullNames
+            val st = if (students.isEmpty()) (1..60).map { Student(id = -it.toLong(), name = "", classId = section.id) } else students
+            val rc = if (students.isEmpty()) emptyList() else classRecords
+            val build: (String?) -> Unit = { cover ->
+                val parts = pmonths.map { (m, y) ->
+                    val first = LocalDate.of(y, m, 1)
+                    val monthDays = (1..first.lengthOfMonth()).map { first.withDayOfMonth(it) }
+                        .filter { dayKey(it) in teachingDays || (pullSaturday && dayKey(it) == "SAT") }
+                    com.example.ui.HtmlReportHelper.generateAttendanceMonthHtml(
+                        pctx, section, st, rc, monthDays, "${MONTH_NAMES[m]} $y", viewModel,
+                        viewModel.attendanceMonthKey(section.id, y, m) in closedMonthsAll, bi, mode
+                    )
+                }
+                var html = com.example.ui.HtmlReportHelper.combineHtmlPages(parts)
+                if (cover != null) html = com.example.ui.CoverDesign.insert(html, cover)
+                html = com.example.ui.BiHtml.mark(html, bi)
+                com.example.ui.HtmlReportHelper.shareHtmlAsPdf(
+                    pctx, html, "سجل_النداء_كل_الأشهر_${section.name.replace(" ", "_")}.pdf", isLandscape = true
+                )
+                onClose()
+            }
+            if (pullCover) coverJob = { c -> build(c) } else build(null)
+        }
+        coverJob?.let { job ->
+            CoverDialog(
+                viewModel = viewModel,
+                section = section,
+                bookTitle = "سجل النداء",
+                onDismiss = { coverJob = null; onClose() },
+                onResult = { c -> coverJob = null; job(c) }
+            )
+        }
+        Surface(modifier = Modifier.fillMaxSize(), color = BentoBg) {}
+        return
+    }
 
     BackHandler {
         when {
@@ -149,7 +198,7 @@ fun AttendanceScreen(
             else -> Column(Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع") }
-                    Text(uiTf("دفتر الغياب — {0}", section.name), fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
+                    Text(uiTf("دفتر الغياب — {0}", if (com.example.ui.utils.BiFr.enabled) com.example.ui.utils.BiFr.className(section.name) else section.name), fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
                 Button(
@@ -178,12 +227,12 @@ fun AttendanceScreen(
                 Spacer(Modifier.height(8.dp))
                 val allCtx = LocalContext.current
                 val runExport: (List<Student>, List<com.example.data.models.AttendanceRecord>, String) -> Unit = { st, rc, fname ->
-                    val build: (String?) -> Unit = { cover ->
+                    val build: (String?, Boolean, Boolean) -> Unit = { cover, fr, sat ->
                         // كل أشهر السنة في ملف واحد، حتى لو لم يُسجَّل أي نداء (لتُملأ يدوياً)
                         val parts = months.map { (m, y) ->
                             val first = LocalDate.of(y, m, 1)
                             val monthDays = (1..first.lengthOfMonth()).map { first.withDayOfMonth(it) }
-                                .filter { dayKey(it) in teachingDays }
+                                .filter { dayKey(it) in teachingDays || (sat && dayKey(it) == "SAT") }
                             com.example.ui.HtmlReportHelper.generateAttendanceMonthHtml(
                                 allCtx, section, st, rc, monthDays, "${MONTH_NAMES[m]} $y", viewModel,
                                 viewModel.attendanceMonthKey(section.id, y, m) in closedMonthsAll, withFrench
@@ -191,9 +240,10 @@ fun AttendanceScreen(
                         }
                         var html = com.example.ui.HtmlReportHelper.combineHtmlPages(parts)
                         if (cover != null) html = com.example.ui.CoverDesign.insert(html, cover)
+                        html = com.example.ui.BiHtml.mark(html, fr)
                         com.example.ui.HtmlReportHelper.shareHtmlAsPdf(allCtx, html, fname, isLandscape = true)
                     }
-                    if (withCover) coverJob = build else build(null)
+                    frChoice = { fr, sat -> if (withCover) coverJob = { c -> build(c, fr, sat) } else build(null, fr, sat) }
                 }
                 Row(
                     Modifier.fillMaxWidth().clickable { withCover = !withCover },
@@ -259,6 +309,9 @@ fun AttendanceScreen(
         }
     }
 
+    frChoice?.let { pick ->
+        TranslationChoiceDialog(onPick = { fr, sat -> frChoice = null; pick(fr, sat) }, onDismiss = { frChoice = null }, askSaturday = true)
+    }
     coverJob?.let { job ->
         CoverDialog(
             viewModel = viewModel,
@@ -394,12 +447,19 @@ private fun AttendanceEditor(
         Spacer(Modifier.height(4.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(students, key = { it.id }) { s ->
+                val callNo = students.sortedBy { it.id }.indexOfFirst { it.id == s.id } + 1
                 val p = state[s.id] ?: (false to false)
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White).padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(s.name, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+                    Column(Modifier.weight(1f)) {
+                        Text("$callNo - ${s.name}", maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+                        if (com.example.ui.utils.BiFr.enabled) {
+                            val frName = s.frenchName.ifBlank { com.example.ui.BiHtml.translitName(s.name) }
+                            if (frName.isNotBlank()) Text(frName, fontSize = 10.5.sp, color = BentoPrimaryDesc, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                     Box(Modifier.width(60.dp), contentAlignment = Alignment.Center) {
                         PresenceToggle(p.first) { state[s.id] = it to p.second }
                     }
@@ -472,6 +532,7 @@ private fun AttendanceMonthPage(
     onBack: () -> Unit
 ) {
     var monthFrench by remember { mutableStateOf(false) }
+    var monthFrChoice by remember { mutableStateOf(false) }
     val closedMonths by viewModel.closedAttendanceMonths.collectAsState()
     val monthClosed = viewModel.attendanceMonthKey(section.id, year, month) in closedMonths
     val first = LocalDate.of(year, month, 1)
@@ -490,15 +551,31 @@ private fun AttendanceMonthPage(
             val ctx = LocalContext.current
             Button(
                 onClick = {
-                    val label = "${MONTH_NAMES[month]} $year"
-                    val html = com.example.ui.HtmlReportHelper.generateAttendanceMonthHtml(
-                        ctx, section, students, records, days, label, viewModel, monthClosed, monthFrench
-                    )
-                    com.example.ui.HtmlReportHelper.shareHtmlAsPdf(ctx, html, "سجل_النداء_${MONTH_NAMES[month]}_$year.pdf", isLandscape = true)
+                    monthFrChoice = true
                 },
                 enabled = days.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
             ) { Text(uiT("مشاركة PDF")) }
+        }
+        if (monthFrChoice) {
+            val ctx2 = LocalContext.current
+            TranslationChoiceDialog(
+                onPick = { fr, sat ->
+                    monthFrChoice = false
+                    val label = "${MONTH_NAMES[month]} $year"
+                    val exportDays = if (sat) {
+                        (1..first.lengthOfMonth()).map { first.withDayOfMonth(it) }
+                            .filter { dayKey(it) in teachingDays || dayKey(it) == "SAT" }
+                    } else days
+                    var html = com.example.ui.HtmlReportHelper.generateAttendanceMonthHtml(
+                        ctx2, section, students, records, exportDays, label, viewModel, monthClosed, monthFrench
+                    )
+                    html = com.example.ui.BiHtml.mark(html, fr)
+                    com.example.ui.HtmlReportHelper.shareHtmlAsPdf(ctx2, html, "سجل_النداء_${MONTH_NAMES[month]}_$year.pdf", isLandscape = true)
+                },
+                onDismiss = { monthFrChoice = false },
+                askSaturday = true
+            )
         }
         if (days.isEmpty()) {
             Text(uiT("لا توجد أيام تدريس في هذا الشهر. غيّر «أيام التدريس»."), color = BentoPrimaryDesc)

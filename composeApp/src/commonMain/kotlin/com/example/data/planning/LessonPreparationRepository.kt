@@ -396,7 +396,7 @@ object LessonPreparationRepository {
      */
     private fun isMatiereFrench(matiere: String): Boolean {
         val m = matiere.trim().uppercase()
-        return m == "FRN" || m == "FR" || m == "FRANÇAIS" || m == "FRANCAIS"
+        return m == "FRN" || m == "FR" || m == "FRANÇAIS" || m == "FRANCAIS" || matiere.contains("فرنس")
     }
 
     /**
@@ -567,7 +567,7 @@ object LessonPreparationRepository {
                 "MATH" to "الرياضيات - Mathématiques",
                 "CIV" to "التربية المدنية - Education Civique",
                 "ART" to "التربية الفنية - Education Technique",
-                "FR" to "الفرنسية - Français",
+                "FR" to "Français",
                 "SOC" to "التاريخ والجغرافيا - Histoire Géographie",
                 "SCI" to "العلوم الطبيعية - Sciences Naturelles"
             )

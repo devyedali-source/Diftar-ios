@@ -37,9 +37,9 @@ object PrintDesignPreview {
 
     private fun headerBlock(seal: String, title: String) = """
         <div class="header-section">
-          <div class="header-column right">الجمهورية الإسلامية الموريتانية<br>وزارة التربية وإصلاح النظام التعليمي<br>الإدارة الجهوية للتربية: غوركل<br>مفتشية مقاطعة: لكصيبه 1<br>مدرسة: الطلحايه 1</div>
+          <div class="header-column right">الجمهورية الإسلامية الموريتانية<br>وزارة التربية وإصلاح النظام التعليمي<br>الإدارة الجهوية للتربية: غوركل<br>مفتشية مقاطعة: لكصيبه 1<br>المدرسة: الطلحايه 1</div>
           <div class="header-column center">$seal<div class="header-title-main">$title</div></div>
-          <div class="header-column left">شرف - إخاء - عدالة<br>السنة الدراسية: 2025 - 2026<br>القسم: 3AP<br>المادة: الرياضيات</div>
+          <div class="header-column left">شرف - إخاء - عدل<br>السنة الدراسية: 2025 - 2026<br>القسم: 3AP<br>المادة: الرياضيات</div>
         </div>"""
 
     fun html(context: Context, kind: Int, design: Int): String {
@@ -59,7 +59,7 @@ object PrintDesignPreview {
                 "<div class=\"info\" style=\"margin-top:auto\"><span>توقيع المعلم</span><span>توقيع المدير</span></div>" +
                 "</div></body></html>"
             else -> head + PrintDesign.certificateCss(design) + "<style>.cert{height:490px !important;padding:22px 30px !important}.cert h1{font-size:28px !important}.cert .nm{font-size:24px !important}.cert .txt{font-size:13px !important;line-height:1.8 !important}.cert .top{font-size:9px !important}.cert .sigs{bottom:16px !important;left:30px !important;right:30px !important;font-size:11px !important}</style>" +
-                "</head><body><div class=\"cert\"><div class=\"top\"><div class=\"r\">الجمهورية الإسلامية الموريتانية<br>وزارة التربية وإصلاح النظام التعليمي<br>مدرسة: الطلحايه 1</div><div class=\"c\">$seal</div><div class=\"l\">شرف - إخاء - عدالة<br>السنة الدراسية: 2025 - 2026<br>القسم: 3AP</div></div>" +
+                "</head><body><div class=\"cert\"><div class=\"top\"><div class=\"r\">الجمهورية الإسلامية الموريتانية<br>وزارة التربية وإصلاح النظام التعليمي<br>المدرسة: الطلحايه 1</div><div class=\"c\">$seal</div><div class=\"l\">شرف - إخاء - عدل<br>السنة الدراسية: 2025 - 2026<br>القسم: 3AP</div></div>" +
                 "<h1>شهادة تفوق وتكريم</h1><div class=\"give\">تمنح إدارة المدرسة هذه الشهادة إلى التلميذ:</div><div class=\"nm\">اسم التلميذ هنا</div>" +
                 "<div class=\"txt\">تقديراً لتفوّقه وجدّه واجتهاده، وحصوله على <span class=\"rk\">المرتبة الأولى</span> في القسم بمعدل سنوي قدره <span class=\"rk\">17.5 / 20</span></div>" +
                 "<div class=\"sigs\"><div>المعلم</div><div>مدير المدرسة</div></div></div></body></html>"

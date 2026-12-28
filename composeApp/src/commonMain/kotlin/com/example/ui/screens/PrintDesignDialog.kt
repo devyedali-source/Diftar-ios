@@ -3,6 +3,7 @@ package com.example.ui.screens
 import com.example.compat.*
 import kotlinx.coroutines.IO
 
+import androidx.compose.foundation.verticalScroll
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,49 +41,115 @@ private fun DesignPreview(kind: Int, design: Int, modifier: Modifier = Modifier)
 
 /** إعدادات تصميم رأسيات اللوائح وإطارات الكشوف وشهادات التفوق، مع معاينة حقيقية لكل خيار. */
 @Composable
-fun PrintDesignDialog(onDismiss: () -> Unit) {
+fun PrintDesignDialog(onDismiss: () -> Unit, schoolName: String = "") {
     val context: Context = LocalContext.current
     var header by remember { mutableStateOf(PrintDesign.header) }
     var card by remember { mutableStateOf(PrintDesign.card) }
     var cert by remember { mutableStateOf(PrintDesign.cert) }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // 0 = القائمة الرئيسية، 1 = رأسية اللوائح، 2 = الكشوف، 3 = شهادات التقدير
+    var page by remember { mutableStateOf(0) }
+    val schoolKey = remember(schoolName) { com.example.ui.DoubleSlips.arSchool(schoolName).trim() }
+    var schoolFr by remember(schoolKey) { mutableStateOf(PrintDesign.schoolFrMap[schoolKey] ?: com.example.ui.BiHtml.translitName(schoolKey)) }
+    var editSchool by remember { mutableStateOf(false) }
+    if (editSchool) {
+        var draft by remember { mutableStateOf(schoolFr) }
+        AlertDialog(
+            onDismissRequest = { editSchool = false },
+            title = { Text("اسم المدرسة بالفرنسية", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("هذا الاسم سيظهر في رأسية اللوائح والكشوف. الكتابة التلقائية قد لا تكون صحيحة؛ صحّحها إن أردت.", fontSize = 12.sp)
+                    Text("المدرسة بالعربية: $schoolKey", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = draft, onValueChange = { draft = it }, label = { Text("École") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    PrintDesign.saveSchoolFr(context, schoolKey, draft)
+                    schoolFr = draft.trim().ifBlank { com.example.ui.BiHtml.translitName(schoolKey) }
+                    editSchool = false
+                }) { Text("حفظ") }
+            },
+            dismissButton = { TextButton(onClick = { editSchool = false }) { Text("إبقاء كما هو") } }
+        )
+    }
+
+    Dialog(
+        onDismissRequest = { if (page != 0) page = 0 else onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Card(
             modifier = Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.94f),
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.background)
         ) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-                Text("تصميم اللوائح والكشوف 🎨", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(
-                    "اضغط على الشكل الذي يعجبك. التصميم يغيّر الزخرفة فقط ولا يغيّر أي معلومة. «الوضع الأصلي» هو التلقائي ويمكن الرجوع إليه في أي وقت.",
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(vertical = 6.dp)
-                )
-                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { SectionTitle("رأسية اللوائح (تُطبَّق على كل اللوائح)") }
-                    itemsIndexed(PrintDesign.headerNames) { i, n ->
-                        OptionCard(n, header == i, onPick = { header = i; PrintDesign.save(context, header = i) }) {
-                            DesignPreview(0, i)
-                        }
+                if (page == 0) {
+                    BiText(ar = "تصميم اللوائح والكشوف 🎨", fr = BiFr.of("تصميم اللوائح والكشوف 🎨"), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    BiText(
+                        ar = "اختر ما تريد تغيير تصميمه. التصميم يغيّر الزخرفة فقط ولا يغيّر أي معلومة. «الوضع الأصلي» هو التلقائي ويمكن الرجوع إليه في أي وقت.",
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(vertical = 6.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MenuCard("رأسية اللوائح", PrintDesign.headerNames[header]) { page = 1 }
+                        MenuCard("الكشوف", PrintDesign.cardNames[card]) { page = 2 }
+                        MenuCard("شهادات التقدير", PrintDesign.certNames[(cert - 1).coerceIn(0, PrintDesign.certNames.lastIndex)]) { page = 3 }
                     }
-                    item { SectionTitle("تصميم الكشوف (يُطبَّق على كل الكشوف)") }
-                    itemsIndexed(PrintDesign.cardNames) { i, n ->
-                        OptionCard(n, card == i, onPick = { card = i; PrintDesign.save(context, card = i) }) {
-                            DesignPreview(1, i)
+                } else {
+                    SectionTitle(
+                        when (page) {
+                            1 -> "رأسية اللوائح (تُطبَّق على كل اللوائح)"
+                            2 -> "تصميم الكشوف (يُطبَّق على كل الكشوف)"
+                            else -> "تصميم شهادات التقدير والتكريم"
                         }
-                    }
-                    item { SectionTitle("تصميم شهادات التفوق والتكريم") }
-                    itemsIndexed(PrintDesign.certNames) { i, n ->
-                        val idx = i + 1
-                        OptionCard(n, cert == idx, onPick = { cert = idx; PrintDesign.save(context, cert = idx) }) {
-                            DesignPreview(2, idx)
+                    )
+                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        when (page) {
+                            1 -> {
+                                itemsIndexed(PrintDesign.headerNames) { i, n ->
+                                    OptionCard(n, header == i, onPick = { header = i; PrintDesign.save(context, header = i) }) {
+                                        DesignPreview(0, i)
+                                    }
+                                }
+                            }
+                            2 -> itemsIndexed(PrintDesign.cardNames) { i, n ->
+                                OptionCard(n, card == i, onPick = { card = i; PrintDesign.save(context, card = i) }) {
+                                    DesignPreview(1, i)
+                                }
+                            }
+                            else -> itemsIndexed(PrintDesign.certNames) { i, n ->
+                                val idx = i + 1
+                                OptionCard(n, cert == idx, onPick = { cert = idx; PrintDesign.save(context, cert = idx) }) {
+                                    DesignPreview(2, idx)
+                                }
+                            }
                         }
                     }
                 }
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("تم") }
+                Row(modifier = Modifier.align(Alignment.End)) {
+                    if (page != 0) TextButton(onClick = { page = 0 }) { BiTextA(ar = "رجوع") }
+                    TextButton(onClick = onDismiss) { BiTextA(ar = "تم") }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun MenuCard(title: String, current: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
+            .clickable { onClick() }
+            .padding(16.dp)
+    ) {
+        BiText(ar = title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        BiText(ar = "الحالي: $current", fontSize = 12.sp)
     }
 }
 

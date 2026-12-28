@@ -12,6 +12,51 @@ import com.example.ui.utils.BiFr
 object BiHtml {
     private const val MARK = "bi-fr-css"
 
+    /** علامة يختارها المستخدم قبل سحب الدفتر: مع الترجمة الفرنسية أو بدونها (تُدرج داخل <head> ولا تظهر في الصفحة). */
+    const val FR_ON = "<!--BI-FR-ON-->"
+    const val FR_OFF = "<!--BI-FR-OFF-->"
+
+    fun mark(html: String, withTranslation: Boolean): String {
+        val m = if (withTranslation) FR_ON else FR_OFF
+        val clean = html.replace(FR_ON, "").replace(FR_OFF, "")
+        val i = clean.indexOf("<head>")
+        return if (i >= 0) clean.substring(0, i + 6) + m + clean.substring(i + 6) else m + clean
+    }
+
+    // فرنسية مكتوبة داخل قوالب الدفاتر نفسها؛ تُحذف حين يختار المستخدم «بدون ترجمة»
+    private val hardFrench: List<Pair<Regex, String>> = listOf(
+        Regex("<br>\\s*<span style=\"font-size:10px;font-weight:600;\">[^<]*</span>") to "",
+        Regex("<br>\\s*Nom de l'élève(?!\\s*\\()") to "",
+        Regex("\\s*/\\s*Sphère") to "",
+        Regex("(<th>الكفاية \\d)<br>CB\\d(</th>)") to "$1$2",
+        Regex("\\s*\\(CB\\d\\)") to "",
+        Regex("<br>\\s*Soutien scolaire") to "",
+        Regex("<br>\\s*Groupes") to ""
+    )
+
+    private fun stripHardFrench(html: String): String {
+        var out = html
+        for ((re, rep) in hardFrench) out = re.replace(out, rep)
+        return out
+    }
+
+    /** نموذج مصغّر يوضح للمستخدم شكل الدفتر مع الترجمة أو بدونها (يستعمل نفس محرّك الترجمة الحقيقي). */
+    fun sampleHtml(withTranslation: Boolean): String {
+        val raw = "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=420\">" +
+            "<style>body{margin:0;padding:6px;direction:rtl;background:#fff;color:#000;font-family:'Cairo','Noto Sans Arabic',Arial,sans-serif}" +
+            ".header-section{display:flex;justify-content:space-between;align-items:flex-start}" +
+            ".header-column{flex:1;font-size:10px;line-height:1.45}.header-column.right{text-align:right;font-weight:bold}" +
+            ".header-column.left{text-align:left;font-weight:bold}.header-column.center{text-align:center;flex:.7}" +
+            ".header-title-main{font-size:13px;font-weight:800;margin-top:14px}" +
+            "table{width:100%;border-collapse:collapse;font-size:10px;margin-top:6px}td,th{border:1px solid #000;padding:2px 3px;text-align:center}</style></head><body>" +
+            "<div class=\"header-section\"><div class=\"header-column right\">الجمهورية الإسلامية الموريتانية<br>وزارة التربية وإصلاح النظام التعليمي</div>" +
+            "<div class=\"header-column center\"><div class=\"header-title-main\">لائحة التلاميذ</div></div>" +
+            "<div class=\"header-column left\">شرف - إخاء - عدل<br>السنة الدراسية: 2026 - 2027</div></div>" +
+            "<table><tr><th>الرقم</th><th>اسم التلميذ<br>Nom de l'élève</th><th>المجال / Sphère<br>الأخلاق</th></tr>" +
+            "<tr><td>1</td><td>—</td><td>+</td></tr><tr><td>2</td><td>—</td><td>−</td></tr></table></body></html>"
+        return translate(mark(raw, withTranslation))
+    }
+
     private const val CSS = "<style id=\"$MARK\">" +
         ".bi-fr{display:block;direction:ltr;unicode-bidi:isolate;font-size:.64em;font-weight:normal;line-height:1.15;text-align:inherit;color:#222;}" +
         ".bi-hdr{display:block;direction:ltr;unicode-bidi:isolate;font-size:.66em;font-weight:normal;line-height:1.15;color:#222;}" +
@@ -21,11 +66,14 @@ object BiHtml {
         "</style>"
 
     private val titles: Map<String, String> = mapOf(
-        "كشف الامتحان الأول" to "Relevé du 1er examen",
-        "كشف الامتحان الثاني" to "Relevé du 2e examen",
-        "كشف الامتحان الثالث" to "Relevé du 3e examen",
+        "كشف امتحان الفصل الأول" to "Relevé de l'examen du 1er trimestre",
+        "كشف امتحان الفصل الثاني" to "Relevé de l'examen du 2e trimestre",
+        "كشف امتحان الفصل الثالث" to "Relevé de l'examen du 3e trimestre",
         "كشف درجات الفصل الأخير" to "Relevé de notes du dernier trimestre",
         "(امتحان التجاوز)" to "(Examen de passage)",
+        "امتحان التجاوز" to "Composition de passage",
+        "كشف النقاط السنوي" to "Relevé annuel des notes",
+        "كشف المعدلات الإجمالية" to "Relevé des moyennes générales",
         "لائحة التلاميذ" to "Liste des élèves",
         "الجدول الزمني الأسبوعي" to "Emploi du temps hebdomadaire",
         "سجل النداء" to "Registre d'appel",
@@ -49,8 +97,10 @@ object BiHtml {
         "النتيجة" to "Résultat",
         "الرتبة في القسم" to "Rang dans la classe",
         "الملاحظات والقرار" to "Observations et décision",
+        "القرار" to "Décision",
+        "الملاحظات" to "Observations",
         "توقيع المعلم" to "Signature de l'enseignant",
-        "توقيع الوكيل" to "Signature de l'adjoint",
+        "توقيع الوكيل" to "Signature du parent / tuteur",
         "توقيع المدير" to "Signature du directeur"
     )
 
@@ -141,7 +191,7 @@ object BiHtml {
         if (t.isEmpty()) return null
         if (t == "الجمهورية الإسلامية الموريتانية") return "République Islamique de Mauritanie"
         if (t == "وزارة التربية وإصلاح النظام التعليمي") return "Ministère de l'Éducation nationale et de la RSE"
-        if (t.startsWith("شرف - إخاء - عدالة")) return "Honneur - Fraternité - Justice"
+        if (t.startsWith("شرف - إخاء - عد")) return "Honneur - Fraternité - Justice"
         fun value(prefixes: List<String>): String? {
             for (p in prefixes) if (t.startsWith(p)) {
                 val rest = t.removePrefix(p).trimStart()
@@ -151,8 +201,12 @@ object BiHtml {
         }
         value(listOf("الإدارة الجهوية للتربية في", "الإدارة الجهوية للتربية", "الإدارة الجهوية"))?.let { return "DREN : <bdi>${place(it)}</bdi>" }
         value(listOf("مفتشية مقاطعة", "مفتشية"))?.let { return "IDEN : <bdi>${place(it)}</bdi>" }
-        // اسم المدرسة لا يُترجم في الرأسية (يبقى كما اختاره المعلم)
-        value(listOf("مدرسة"))?.let { return null }
+        // اسم المدرسة بالفرنسية: ما صحّحه المستخدم في إعدادات الرأسية، وإلا كتابة لاتينية تلقائية
+        value(listOf("المدرسة", "مدرسة"))?.let { v ->
+            val key = v.trim()
+            if (key.isEmpty()) return null
+            return "École : <bdi>${PrintDesign.schoolFrMap[key] ?: translitName(key)}</bdi>"
+        }
         value(listOf("السنة الدراسية"))?.let { return "Année scolaire : <bdi>$it</bdi>" }
         value(listOf("القسم"))?.let { return "Classe : <bdi>$it</bdi>" }
         value(listOf("المادة"))?.let { return "Matière : <bdi>${BiFr.subjectFr(it) ?: it}</bdi>" }
@@ -160,12 +214,26 @@ object BiHtml {
         return null
     }
 
+    /** يمنع رجوع السطر في وسط عبارة الرأسية: كل سطر في سطر واحد، ويصغَّر الخط قليلاً (للعمودين معاً) حتى يتّسع قبل الشعار. */
+    private const val FIT_JS = "<script>(function(){function fit(){var hs=document.querySelectorAll('.header-section,.card-header');for(var i=0;i<hs.length;i++){var cs=hs[i].querySelectorAll(':scope > .header-column.right,:scope > .header-column.left,:scope > .header-col.right,:scope > .header-col.left');if(!cs.length)continue;for(var j=0;j<cs.length;j++){cs[j].style.whiteSpace='nowrap';cs[j].style.minWidth='0';}var fs=parseFloat(getComputedStyle(cs[0]).fontSize),n=0;function over(){for(var k=0;k<cs.length;k++){if(cs[k].scrollWidth>cs[k].clientWidth+1)return true;}return false;}while(over()&&fs>5&&n<80){fs-=0.25;for(var k=0;k<cs.length;k++)cs[k].style.fontSize=fs+'px';n++;}}}if(document.readyState==='complete')fit();else window.addEventListener('load',fit);})();</script>"
+
     fun translate(html: String): String {
-        if (!BiFr.enabled) return html
+        val r = translateCore(html)
+        if (r.contains("FIT_HDR_DONE") || !r.contains("header-")) return r
+        val tag = "<!--FIT_HDR_DONE-->" + FIT_JS
+        val i = r.lastIndexOf("</body>")
+        return if (i >= 0) r.substring(0, i) + tag + r.substring(i) else r + tag
+    }
+
+    private fun translateCore(html: String): String {
         if (html.contains(MARK)) return html
         var out = html
 
         // 1) أعمدة الرأسية (يمين/يسار): تحت كل سطر عربي معروف سطر فرنسي صغير
+        val forceOff = html.contains(FR_OFF)
+        // الترجمة الفرنسية تُضاف فقط عند اختيار المستخدم صراحةً (FR_ON)؛ بدونها يبقى الكشف العربي عربياً خالصاً
+        val frOn = !forceOff && html.contains(FR_ON)
+        val showHdrFr = frOn
         out = headerColumn.replace(out) { m ->
             val lines = m.groupValues[2].split(brTag)
             val sb = StringBuilder()
@@ -181,6 +249,7 @@ object BiHtml {
                     plain = sm.groupValues[1]
                     fr = "École : <bdi>$frName</bdi>"
                 } else fr = headerLine(plain)
+                if (!showHdrFr) fr = null
                 if (fr == null) {
                     sb.append(rawLine)
                     if (i < lines.size - 1) sb.append("<br>")
@@ -193,27 +262,33 @@ object BiHtml {
         }
 
         // 2) عناوين الكشوف واللوائح في وسط الرأسية
-        for ((ar, fr) in titles) {
+        if (showHdrFr) for ((ar, fr) in titles) {
             val re = Regex("(<div class=\"header-(?:title-main|subtitle)\"[^>]*>\\s*)" + Regex.escape(ar) + "(\\s*)(</div>)")
             out = re.replace(out) { m -> m.groupValues[1] + ar + "<span class=\"bi-fr\">" + fr + "</span>" + m.groupValues[2] + m.groupValues[3] }
         }
 
+        // 2b) عناوين الكشوف السنوية (داخل <span> في وسط البطاقة)
+        if (showHdrFr) for ((ar, fr) in titles) {
+            val re = Regex("(<span[^>]*>\\s*)" + Regex.escape(ar) + "(\\s*</span>)")
+            out = re.replace(out) { m -> m.groupValues[1] + ar + "<span class=\"bi-fr\">" + fr + "</span>" + m.groupValues[2] }
+        }
+
         // 3) عبارات جداول الكشوف وتوقيعاتها (النص كاملاً داخل الخانة)
-        for ((ar, fr) in cells) {
+        if (frOn) for ((ar, fr) in cells) {
             val re = Regex("(<(?:th|td|div)[^>]*>)(\\s*)" + Regex.escape(ar) + "(\\s*)(</(?:th|td|div)>)")
             out = re.replace(out) { m -> m.groupValues[1] + m.groupValues[2] + ar + "<span class=\"bi-fr\">" + fr + "</span>" + m.groupValues[3] + m.groupValues[4] }
         }
 
         // 4) عناوين خانات بيانات التلميذ: الفرنسية بحجم صغير بعد الكلمة العربية
-        for ((ar, fr) in inlineLabels) {
+        if (frOn) for ((ar, fr) in inlineLabels) {
             out = out.replace(ar, ar.removeSuffix(":") + " <span class=\"bi-i\">" + fr + "</span> :")
         }
 
         // 5) CSS مرة واحدة
         val idx = out.indexOf("</head>")
         // مع تصاميم الرأسيات المزخرفة: مساحة أسفل أكبر حتى لا يلامس السطر الفرنسي الأخير الإطار
-        val extra = if (PrintDesign.header > 0) "<style>.header-section{padding-bottom:30px !important;}</style>" else ""
+        val extra = if (PrintDesign.header > 0 && showHdrFr) "<style>.header-section{padding-bottom:30px !important;}</style>" else ""
         out = if (idx >= 0) out.substring(0, idx) + CSS + extra + out.substring(idx) else CSS + extra + out
-        return out
+        return if (forceOff) stripHardFrench(out) else out
     }
 }

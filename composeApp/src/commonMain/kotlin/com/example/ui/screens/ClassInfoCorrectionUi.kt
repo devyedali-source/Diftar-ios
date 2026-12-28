@@ -37,7 +37,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,7 +67,7 @@ import com.example.ui.utils.uiT
 // ============================================================
 // تصحيح بيانات القسم (اسم المدرسة / الولاية / المقاطعة)
 // القواعد (والتحقق النهائي يتم على الخادم):
-//  - تصحيح مباشر مرة واحدة لكل قسم، بشرط ألا يكون القسم مدفوعاً.
+//  - تصحيح مباشر دون حد للمرات، بشرط ألا يكون القسم مفعّلاً (مدفوعاً).
 //  - غير ذلك: طلب تصحيح يوافق عليه المدير.
 // ============================================================
 
@@ -103,7 +102,7 @@ fun EditClassInfoDialog(
             title = { Text(uiT("تأكيد التصحيح"), fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    text = "ستُحفظ البيانات الجديدة فوراً، ولن يمكنك التصحيح المباشر لهذا القسم مرة أخرى (أي تصحيح لاحق يحتاج موافقة المدير).\n\n" +
+                    text = "ستُحفظ البيانات الجديدة فوراً. يمكنك تصحيحها مباشرة مرة أخرى ما دام القسم غير مفعّل، وبعد التفعيل يحتاج أي تصحيح موافقة المدير.\n\n" +
                         "المدرسة: ${schoolName.trim()}\nالولاية: $wilaya\nالمقاطعة: $moughataa",
                     style = MaterialTheme.typography.bodyMedium,
                     color = BentoText
@@ -119,7 +118,7 @@ fun EditClassInfoDialog(
                             busy = false
                             showConfirmDirect = false
                             if (ok) {
-                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_LONG).show()
                                 onDismiss()
                             } else {
                                 errorText = msg
@@ -213,7 +212,7 @@ fun EditClassInfoDialog(
                     val infoText: String
                     val infoFg: Color
                     if (currentStatus.canEditDirectly) {
-                        infoText = "يمكنك تصحيح البيانات الآن مباشرة، لكن مرة واحدة فقط لهذا القسم. تأكد من الكتابة الصحيحة قبل الحفظ."
+                        infoText = "يمكنك تصحيح بيانات هذا القسم مباشرة ما دام غير مفعّل. بعد التفعيل يحتاج أي تصحيح إلى موافقة المدير."
                         infoFg = Color(0xFF2E7D32)
                     } else if (currentStatus.lockReason == "PAID") {
                         infoText = "هذا القسم مفعّل (مدفوع)، لذلك يحتاج أي تصحيح إلى موافقة المدير. اكتب البيانات الصحيحة وسبب التصحيح ثم أرسل الطلب."
@@ -249,7 +248,7 @@ fun EditClassInfoDialog(
                             MauritaniaDropdown(
                                 label = "الولاية",
                                 selectedValue = wilaya,
-                                options = mauritanianWilayas,
+                                options = classWilayaOptions,
                                 onValueChanged = { w ->
                                     if (w != wilaya) {
                                         wilaya = w
@@ -311,7 +310,7 @@ fun EditClassInfoDialog(
                                 viewModel.submitClassInfoRequest(section.id, schoolName, wilaya, moughataa, reason) { ok, msg ->
                                     busy = false
                                     if (ok) {
-                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_LONG).show()
                                         openClassInfoWhatsApp(context, section, schoolName.trim(), wilaya, moughataa, reason.trim())
                                         onDismiss()
                                     } else {
@@ -329,7 +328,7 @@ fun EditClassInfoDialog(
                             CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                         } else {
                             Text(
-                                text = if (isDirect) "حفظ التصحيح (مرة واحدة)" else "إرسال الطلب للمدير 📨",
+                                text = if (isDirect) "حفظ التصحيح" else "إرسال الطلب للمدير 📨",
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -365,7 +364,7 @@ private fun openClassInfoWhatsApp(
     } catch (e: Exception) {
         Toast.makeText(
             context,
-            "تم حفظ الطلب، لكن تعذّر فتح الواتساب. سيراه المدير في لوحته.",
+            com.example.ui.utils.uiT("تم حفظ الطلب، لكن تعذّر فتح الواتساب. سيراه المدير في لوحته."),
             Toast.LENGTH_LONG
         ).show()
     }
@@ -405,7 +404,7 @@ fun AdminClassInfoRequestsTab(viewModel: TeacherViewModel) {
             onDismissRequest = { rejectTarget = null },
             title = { Text(uiT("رفض الطلب"), fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "سيصل المعلم إشعار بالرفض. يمكنك كتابة ملاحظة له (اختياري).",
                         style = MaterialTheme.typography.bodyMedium
@@ -428,7 +427,7 @@ fun AdminClassInfoRequestsTab(viewModel: TeacherViewModel) {
                         rejectTarget = null
                         viewModel.rejectClassInfoRequest(target, rejectNote) { _, msg ->
                             busyKey = null
-                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_LONG).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
@@ -471,7 +470,7 @@ fun AdminClassInfoRequestsTab(viewModel: TeacherViewModel) {
                 }
                 TextButton(onClick = {
                     viewModel.loadStatsData()
-                    Toast.makeText(context, "تم تحديث الطلبات 🔄", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, com.example.ui.utils.uiT("تم تحديث الطلبات 🔄"), Toast.LENGTH_SHORT).show()
                 }) {
                     Icon(Icons.Default.Refresh, contentDescription = "تحديث", modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -499,7 +498,7 @@ fun AdminClassInfoRequestsTab(viewModel: TeacherViewModel) {
                             busyKey = key
                             viewModel.approveClassInfoRequest(req) { _, msg ->
                                 busyKey = null
-                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_LONG).show()
                             }
                         },
                         onReject = {
@@ -691,7 +690,7 @@ fun ClassInfoRequestLinkView(
                         busy = true
                         viewModel.rejectClassInfoRequest(current, rejectNote) { ok, msg ->
                             busy = false
-                            if (ok) doneMessage = msg else Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            if (ok) doneMessage = msg else Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_LONG).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
@@ -756,7 +755,7 @@ fun ClassInfoRequestLinkView(
                         busy = true
                         viewModel.approveClassInfoRequest(current) { ok, msg ->
                             busy = false
-                            if (ok) doneMessage = msg else Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            if (ok) doneMessage = msg else Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_LONG).show()
                         }
                     },
                     onReject = {

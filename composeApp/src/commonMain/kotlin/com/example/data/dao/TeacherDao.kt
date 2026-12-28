@@ -15,6 +15,7 @@ import com.example.data.models.StudentManualTermAverage
 import com.example.data.models.LocalNotification
 import com.example.data.models.AttendanceRecord
 import com.example.data.models.CompetencyEntry
+import com.example.data.models.GradeAbsence
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -164,7 +165,8 @@ interface TeacherDao {
         manualTermAverages: List<StudentManualTermAverage>,
         localNotifications: List<LocalNotification>,
         attendance: List<AttendanceRecord> = emptyList(),
-        competencies: List<CompetencyEntry> = emptyList()
+        competencies: List<CompetencyEntry> = emptyList(),
+        absences: List<GradeAbsence> = emptyList()
     ) {
         deleteAllClassSections()
         deleteAllStudents()
@@ -175,6 +177,7 @@ interface TeacherDao {
         deleteAllLocalNotifications()
         deleteAllAttendance()
         deleteAllCompetencies()
+        deleteAllAbsences()
 
         insertClassSections(sections)
         insertStudents(students)
@@ -185,7 +188,33 @@ interface TeacherDao {
         insertLocalNotifications(localNotifications)
         insertAttendance(attendance)
         insertCompetencies(competencies)
+        insertAbsences(absences)
     }
+
+    // --- Grade absences ---
+    @Query("SELECT * FROM grade_absences")
+    fun getAllAbsences(): Flow<List<GradeAbsence>>
+
+    @Query("SELECT * FROM grade_absences")
+    suspend fun getAllAbsencesList(): List<GradeAbsence>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAbsences(records: List<GradeAbsence>)
+
+    @Query("DELETE FROM grade_absences WHERE studentId = :studentId AND subjectId = :subjectId AND termId = :termId")
+    suspend fun deleteAbsence(studentId: Long, subjectId: Long, termId: Int)
+
+    @Query("DELETE FROM grade_absences")
+    suspend fun deleteAllAbsences()
+
+    @Query("DELETE FROM grade_absences WHERE studentId = :studentId")
+    suspend fun deleteAbsencesByStudent(studentId: Long)
+
+    @Query("DELETE FROM grade_absences WHERE studentId IN (SELECT id FROM students WHERE classId = :classId)")
+    suspend fun deleteAbsencesByClass(classId: Long)
+
+    @Query("DELETE FROM grade_absences WHERE subjectId = :subjectId")
+    suspend fun deleteAbsencesBySubject(subjectId: Long)
 
     // --- Competency assessment ---
     @Query("SELECT * FROM competency_entries")

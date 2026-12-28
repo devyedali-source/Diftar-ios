@@ -17,10 +17,22 @@ object PrintDesign {
     private const val K_HEADER = "print_header_design_v1"
     private const val K_CARD = "print_card_design_v1"
     private const val K_CERT = "print_cert_design_v1"
+    private const val K_HDR_FR = "print_header_french_v1"
+
+    private const val K_SCHOOL_FR = "school_fr_v1_"
+
+    /** اسم المدرسة بالفرنسية كما صحّحه المستخدم، مفتاحه اسم المدرسة العربي. */
+    val schoolFrMap = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     @Volatile var header: Int = 0
     @Volatile var card: Int = 0
     @Volatile var cert: Int = 1
+    /** إظهار الترجمة الفرنسية تحت العربية في رأسية اللوائح والكشوف (الوضع الحالي = مفعّل). */
+    /** null = لم يختر المستخدم: تتبع الرأسية ترجمة التطبيق العامة (زر Traduire)؛ وإلا فاختياره الصريح هو الحاكم. */
+    @Volatile var headerFrenchPref: Boolean? = null
+    /** لم يعد في الإعدادات مفتاح لهذه الخاصية: الفرنسية تأتي من اختيار الشكل (عربي/مزدوج) عند السحب. */
+    val headerFrench: Boolean
+        get() = false
 
     val headerNames = listOf(
         "الوضع الأصلي (التلقائي)",
@@ -53,6 +65,28 @@ object PrintDesign {
             header = p.getInt(K_HEADER, 0).coerceIn(0, headerNames.lastIndex)
             card = p.getInt(K_CARD, 0).coerceIn(0, cardNames.lastIndex)
             cert = p.getInt(K_CERT, 1).coerceIn(1, certNames.size)
+            headerFrenchPref = if (p.contains(K_HDR_FR)) p.getBoolean(K_HDR_FR, false) else null
+            p.all.forEach { (k, v) -> if (k.startsWith(K_SCHOOL_FR) && v is String && v.isNotBlank()) schoolFrMap[k.removePrefix(K_SCHOOL_FR)] = v }
+        } catch (_: Exception) {
+        }
+    }
+
+    fun saveSchoolFr(context: Context, arName: String, fr: String) {
+        val key = arName.trim()
+        if (key.isEmpty()) return
+        if (fr.isBlank()) schoolFrMap.remove(key) else schoolFrMap[key] = fr.trim()
+        try {
+            val e = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            if (fr.isBlank()) e.remove(K_SCHOOL_FR + key) else e.putString(K_SCHOOL_FR + key, fr.trim())
+            e.apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun saveHeaderFrench(context: Context, on: Boolean) {
+        headerFrenchPref = on
+        try {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(K_HDR_FR, on).apply()
         } catch (_: Exception) {
         }
     }
@@ -132,15 +166,20 @@ object PrintDesign {
     }
 
     // ---------- رأسيات اللوائح (تُطبَّق على .header-section) ----------
+    /** ضمان الوضوح في الطباعة بالأبيض والأسود: الزخرفة لا تمرّ أبداً خلف الجداول، وللحروف هالة بيضاء رقيقة. */
+    private const val CLARITY_LIST = ":where(.header-section) :where(div,span,b,bdi){text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;}"
+    private const val CLARITY_CARD = ":where(.report-card-container,.averages-card,.three-term-card) :where(td,th){background-color:#fff;}" +
+        ":where(.report-card-container,.averages-card,.three-term-card) :where(div,span,b,bdi,td,th){text-shadow:0 0 2px #fff,0 0 3px #fff;}"
+
     fun listCss(design: Int = header): String {
         if (design <= 0 || design >= PrintDesignArt.LIST.size) return ""
-        return "<style>${PrintDesignArt.LIST[design]}</style>"
+        return "<style>${PrintDesignArt.LIST[design]}$CLARITY_LIST</style>"
     }
 
     // ---------- إطارات الكشوف (تُطبَّق على بطاقات الكشوف) ----------
     fun cardCss(design: Int = card): String {
         if (design <= 0 || design >= PrintDesignArt.CARD.size) return ""
-        return "<style>${PrintDesignArt.CARD[design]}</style>"
+        return "<style>${PrintDesignArt.CARD[design]}$CLARITY_CARD</style>"
     }
 
     // ---------- شهادات التفوق ----------
@@ -156,6 +195,15 @@ object PrintDesign {
             ".cert .nm{font-size:30px;font-weight:900;margin:4px auto 8px;display:inline-block;padding:2px 28px;border-bottom:1.5px solid #000;}" +
             ".cert .txt{font-size:16px;line-height:2;max-width:200mm;margin:0 auto;}" +
             ".cert .rk{font-weight:900;font-size:20px;}" +
+            ".cert{display:flex;flex-direction:column;}" +
+            ".cert .mid{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding-bottom:24mm;}" +
+            ".cert .mid h1{font-size:40px;margin:0 0 2px;}" +
+            ".cert .mid .nm{font-size:34px;margin:6px auto 12px;padding:4px 36px;}" +
+            ".cert .mid .nm small{display:block;font-size:19px;font-weight:700;direction:ltr;unicode-bidi:isolate;margin-top:2px;}" +
+            ".cert .mid .txt{line-height:2.1;max-width:240mm;}" +
+            ".cert .orn{display:flex;align-items:center;justify-content:center;gap:10px;margin:12px auto;width:150mm;color:#8a6d1f;font-size:14px;}" +
+            ".cert .orn:before,.cert .orn:after{content:'';flex:1;height:1px;background:currentColor;opacity:.6;}" +
+            ".cert .mid .frt{direction:ltr;font-size:14px;line-height:1.8;max-width:210mm;margin:0 auto;}" +
             ".cert .sigs{position:absolute;left:16mm;right:16mm;bottom:12mm;display:flex;justify-content:space-between;font-size:13px;font-weight:bold;}" +
             ".cert .sigs div{min-width:55mm;text-align:center;}" +
             ".cert img{max-height:58px;}"

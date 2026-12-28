@@ -180,7 +180,8 @@ enum class DayOfWeekAr(val code: String, val arabicName: String, val frenchName:
     MARDI("TUE", "الثلاثاء", "Mardi"),
     MERCREDI("WED", "الأربعاء", "Mercredi"),
     JEUDI("THU", "الخميس", "Jeudi"),
-    VENDREDI("FRI", "الجمعة", "Vendredi")
+    VENDREDI("FRI", "الجمعة", "Vendredi"),
+    SAMEDI("SAT", "السبت", "Samedi") // اختياري: لا يظهر إلا إن فعّله المعلم في جدوله الشخصي
 }
 
 data class OfficialTimetableSlot(

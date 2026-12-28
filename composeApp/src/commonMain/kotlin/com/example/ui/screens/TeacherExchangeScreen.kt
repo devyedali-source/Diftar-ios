@@ -69,10 +69,11 @@ fun sendExchangeActivationWhatsApp(
     userId: String,
     userEmail: String,
     wilaya: String = "",
-    moughataa: String = ""
+    moughataa: String = "",
+    onState: (sending: Boolean, error: String?, done: Boolean) -> Unit = { _, _, _ -> }
 ) {
     if (postId.isBlank()) {
-        Toast.makeText(context, "لم يكتمل نشر الإعلان بعد. انتظر لحظات ثم أعد المحاولة.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, com.example.ui.utils.uiT("لم يكتمل نشر الإعلان بعد. انتظر لحظات ثم أعد المحاولة."), Toast.LENGTH_LONG).show()
         return
     }
     try {
@@ -85,8 +86,6 @@ fun sendExchangeActivationWhatsApp(
             "status" to "pending",
             "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
         )
-        db.collection("exchange_activation_requests").document(requestId).set(requestDoc)
-
         val adminPhone = "22237786585"
         val whoLine = buildString {
             append("أنا معلم")
@@ -102,11 +101,24 @@ $whoLine
 رابط طلب التفعيل:
 https://diftar-almoaalim.web.app/exchange-approve/$requestId
         """.trimIndent()
-        val encoded = java.net.URLEncoder.encode(fullMessage, "UTF-8")
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$adminPhone&text=$encoded"))
-        context.startActivity(intent)
+        com.example.ui.utils.ActivationRequestSender.send(
+            context = context,
+            docRef = db.collection("exchange_activation_requests").document(requestId),
+            data = requestDoc,
+            onSending = { if (it) Toast.makeText(context, com.example.ui.utils.uiT("جاري إرسال الطلب..."), Toast.LENGTH_SHORT).show(); onState(it, null, false) },
+            onSuccess = {
+                onState(false, null, true)
+                try {
+                    val encoded = java.net.URLEncoder.encode(fullMessage, "UTF-8")
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$adminPhone&text=$encoded")))
+                } catch (e: Exception) {
+                    Toast.makeText(context, com.example.ui.utils.uiT("تم إرسال الطلب، لكن تعذر فتح تطبيق الواتساب تلقائياً"), Toast.LENGTH_SHORT).show()
+                }
+            },
+            onFail = { msg -> Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_LONG).show(); onState(false, msg, false) }
+        )
     } catch (e: Exception) {
-        Toast.makeText(context, "تعذر فتح تطبيق الواتساب تلقائياً", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, com.example.ui.utils.uiT("تعذر إرسال الطلب، أعد المحاولة"), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -120,11 +132,14 @@ fun PostActivationDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    var sending by remember { mutableStateOf(false) }
+    var sendError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             Button(
+                enabled = !sending,
                 onClick = {
                     sendExchangeActivationWhatsApp(
                         context = context,
@@ -132,9 +147,14 @@ fun PostActivationDialog(
                         userId = userId,
                         userEmail = userEmail,
                         wilaya = wilaya,
-                        moughataa = moughataa
+                        moughataa = moughataa,
+                        onState = { s, e, done ->
+                            sending = s
+                            if (s) sendError = null
+                            if (e != null) sendError = e
+                            if (done) onDismiss()
+                        }
                     )
-                    onDismiss()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
                 shape = RoundedCornerShape(12.dp)
@@ -167,7 +187,7 @@ fun PostActivationDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1)),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFB300)),
@@ -189,11 +209,8 @@ fun PostActivationDialog(
                     }
                 }
 
-                Text(
-                    text = uiTf("اضغط على الزر أدناه لإرسال طلب تفعيل الإعلان رقم (#{0}) مباشرة عبر واتساب الإدارة:", postId),
-                    fontSize = 13.sp,
-                    color = Color.DarkGray
-                )
+                BiText(ar = uiTf("اضغط على الزر أدناه لإرسال طلب تفعيل الإعلان رقم (#{0}) مباشرة عبر واتساب الإدارة:", postId), fr = BiFr.f("اضغط على الزر أدناه لإرسال طلب تفعيل الإعلان رقم (#{0}) مباشرة عبر واتساب الإدارة:", postId), fontSize = 13.sp, color = Color.DarkGray)
+                com.example.ui.utils.ActivationSendStatus(sending = sending, error = sendError)
             }
         },
         shape = RoundedCornerShape(20.dp),
@@ -223,7 +240,7 @@ fun TeacherExchangeScreen(
                 viewModel.syncPendingExchangePosts()
                 Toast.makeText(
                     context,
-                    "لم يصل إعلانك إلى الخادم بعد. تأكد من اتصالك بالإنترنت وأعد المحاولة بعد لحظات.",
+                    com.example.ui.utils.uiT("لم يصل إعلانك إلى الخادم بعد. تأكد من اتصالك بالإنترنت وأعد المحاولة بعد لحظات."),
                     Toast.LENGTH_LONG
                 ).show()
                 pendingActivationPostId = null
@@ -288,15 +305,16 @@ fun TeacherExchangeScreen(
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (isSelected) Color.White else Color.Transparent)
                                     .clickable { selectedTab = index }
-                                    .padding(vertical = 8.dp),
+                                    .padding(horizontal = 2.dp, vertical = 8.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = label,
-                                    fontSize = 11.sp,
+                                    fontSize = if (com.example.ui.utils.BiFr.enabled) 9.sp else 11.sp,
                                     fontWeight = if (isSelected) FontWeight.Black else FontWeight.Bold,
                                     color = if (isSelected) BentoPrimary else Color.White,
-                                    maxLines = 1
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    maxLines = 2
                                 )
                             }
                         }
@@ -318,7 +336,7 @@ fun TeacherExchangeScreen(
                         if (isOffline) {
                             Toast.makeText(
                                 context,
-                                "هذا الاعلان لم يتم نشره بعد للعامة بسبب عدم توفر الانترنت سيتم نشره فور توفر الاتصال بالإنترنت",
+                                com.example.ui.utils.uiT("هذا الاعلان لم يتم نشره بعد للعامة بسبب عدم توفر الانترنت سيتم نشره فور توفر الاتصال بالإنترنت"),
                                 Toast.LENGTH_LONG
                             ).show()
                         }
@@ -528,7 +546,7 @@ fun AllOffersSubview(
                             onExpandedChange = { expandedWilaya = !expandedWilaya }
                         ) {
                             OutlinedTextField(
-                                value = selectedWilayaFilter,
+                                value = uiT(selectedWilayaFilter),
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text(uiT("الولاية الحالية أو المرغوبة"), fontSize = 11.sp) },
@@ -570,7 +588,7 @@ fun AllOffersSubview(
                                 onExpandedChange = { expandedMoughataa = !expandedMoughataa }
                             ) {
                                 OutlinedTextField(
-                                    value = selectedMoughataaFilter,
+                                    value = uiT(selectedMoughataaFilter),
                                     onValueChange = {},
                                     readOnly = true,
                                     label = { Text(uiTf("المقاطعة المحددة (داخل {0})", selectedWilayaFilter), fontSize = 11.sp) },
@@ -945,7 +963,7 @@ fun TargetWilayaOffersSubview(
                             onExpandedChange = { expandedTargetWilayaDropdown = !expandedTargetWilayaDropdown }
                         ) {
                             OutlinedTextField(
-                                value = "📍 $selectedTargetWilaya",
+                                value = "📍 ${uiT(selectedTargetWilaya)}",
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text(uiT("الولاية المطلوبة")) },
@@ -985,7 +1003,7 @@ fun TargetWilayaOffersSubview(
                                 onExpandedChange = { expandedTargetMoughataaDropdown = !expandedTargetMoughataaDropdown }
                             ) {
                                 OutlinedTextField(
-                                    value = "🏛️ $selectedTargetMoughataa",
+                                    value = "🏛️ ${uiT(selectedTargetMoughataa)}",
                                     onValueChange = {},
                                     readOnly = true,
                                     label = { Text(uiT("المقاطعة المستهدفة")) },
@@ -1224,7 +1242,7 @@ fun ExchangeOfferCard(
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$fullPhone?text=$prefilledMessage"))
                     context.startActivity(intent)
                 } catch (e: Exception) {
-                    Toast.makeText(context, "تعذر فتح تطبيق الواتساب", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, com.example.ui.utils.uiT("تعذر فتح تطبيق الواتساب"), Toast.LENGTH_SHORT).show()
                 }
             }
         )
@@ -1299,7 +1317,7 @@ fun ExchangeOfferCard(
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
                             shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(32.dp)
+                            modifier = Modifier.heightIn(min = 32.dp)
                         ) {
                             Text(uiT("تفعيل 💬"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
@@ -1945,7 +1963,7 @@ fun ContactTeacherDialog(
                         userWorkPlace.isBlank() ||
                         userSchoolName.isBlank()
                     ) {
-                        Toast.makeText(context, "يرجى تعبئة جميع بيانات التواصل الموضحة أولاً", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, com.example.ui.utils.uiT("يرجى تعبئة جميع بيانات التواصل الموضحة أولاً"), Toast.LENGTH_SHORT).show()
                         return@Button
                     }
 
@@ -2177,7 +2195,7 @@ fun CreateExchangePostForm(
                             onExpandedChange = { expandedSpec = !expandedSpec }
                         ) {
                             OutlinedTextField(
-                                value = specialty,
+                                value = uiT(specialty),
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text(uiT("اختر التخصص")) },
@@ -2278,7 +2296,7 @@ fun CreateExchangePostForm(
                                     onExpandedChange = { expandedW = !expandedW }
                                 ) {
                                     OutlinedTextField(
-                                        value = currentWilaya,
+                                        value = uiT(currentWilaya),
                                         onValueChange = {},
                                         readOnly = true,
                                         label = { Text(uiT("الولاية")) },
@@ -2312,7 +2330,7 @@ fun CreateExchangePostForm(
                                     onExpandedChange = { expandedM = !expandedM }
                                 ) {
                                     OutlinedTextField(
-                                        value = currentMoughataa,
+                                        value = uiT(currentMoughataa),
                                         onValueChange = {},
                                         readOnly = true,
                                         label = { Text(uiT("المقاطعة")) },
@@ -2570,7 +2588,7 @@ fun CreateExchangePostForm(
                     Button(
                         onClick = {
                             if (whatsappPhone.isBlank()) {
-                                Toast.makeText(context, "الرجاء كتابة رقم الواتساب للتواصل!", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, com.example.ui.utils.uiT("الرجاء كتابة رقم الواتساب للتواصل!"), Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
 
@@ -2579,14 +2597,14 @@ fun CreateExchangePostForm(
 
                             if (isInterMoughataaMode) {
                                 if (selectedTargetMoughataasInWilaya.isEmpty()) {
-                                    Toast.makeText(context, "الرجاء اختيار مقاطعة واحدة على الأقل تود التحويل إليها داخل الولاية!", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("الرجاء اختيار مقاطعة واحدة على الأقل تود التحويل إليها داخل الولاية!"), Toast.LENGTH_SHORT).show()
                                     return@Button
                                 }
                                 formattedTargets = currentWilaya
                                 formattedMoughataas = selectedTargetMoughataasInWilaya.joinToString(", ")
                             } else {
                                 if (selectedTargetWilayas.isEmpty()) {
-                                    Toast.makeText(context, "الرجاء اختيار ولاية واحدة على الأقل تود التحويل إليها!", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, com.example.ui.utils.uiT("الرجاء اختيار ولاية واحدة على الأقل تود التحويل إليها!"), Toast.LENGTH_SHORT).show()
                                     return@Button
                                 }
                                 formattedTargets = selectedTargetWilayas.joinToString(", ")
@@ -2626,7 +2644,7 @@ fun CreateExchangePostForm(
                                     },
                                     onFailure = { msg ->
                                         isSubmitting = false
-                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_LONG).show()
                                     }
                                 )
                             } else {
@@ -2638,7 +2656,7 @@ fun CreateExchangePostForm(
                                     },
                                     onFailure = { msg ->
                                         isSubmitting = false
-                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_LONG).show()
                                     }
                                 )
                             }
@@ -2673,8 +2691,8 @@ fun CreateExchangePostForm(
             onDismissRequest = { showTargetMoughataaDialogForWilaya = null },
             title = { Text(uiTf("اختر مقاطعات ولاية {0} 📍", wilaya), fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(uiT("يمكنك تحديد كافة المقاطعات (الكل) أو تخصيص مقاطعات معينة:"), fontSize = 12.sp, color = BentoPrimaryDesc)
+                Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BiText(ar = uiT("يمكنك تحديد كافة المقاطعات (الكل) أو تخصيص مقاطعات معينة:"), fr = BiFr.of("يمكنك تحديد كافة المقاطعات (الكل) أو تخصيص مقاطعات معينة:"), fontSize = 12.sp, color = BentoPrimaryDesc)
                     
                     // All Option
                     Row(
@@ -2758,11 +2776,11 @@ fun MyExchangePostsSubview(
                 if (isOffline) {
                     Toast.makeText(
                         context,
-                        "هذا الاعلان لم يتم نشره بعد للعامة بسبب عدم توفر الانترنت سيتم نشره فور توفر الاتصال بالإنترنت",
+                        com.example.ui.utils.uiT("هذا الاعلان لم يتم نشره بعد للعامة بسبب عدم توفر الانترنت سيتم نشره فور توفر الاتصال بالإنترنت"),
                         Toast.LENGTH_LONG
                     ).show()
                 } else {
-                    Toast.makeText(context, "تم تعديل الإعلان بنجاح!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, com.example.ui.utils.uiT("تم تعديل الإعلان بنجاح!"), Toast.LENGTH_SHORT).show()
                 }
             }
         )
@@ -2781,8 +2799,8 @@ fun MyExchangePostsSubview(
                         deletingPostId = null
                         viewModel.deleteExchangePost(
                             postId = id,
-                            onSuccess = { Toast.makeText(context, "تم حذف الإعلان بنجاح", Toast.LENGTH_SHORT).show() },
-                            onFailure = { msg -> Toast.makeText(context, msg, Toast.LENGTH_LONG).show() }
+                            onSuccess = { Toast.makeText(context, com.example.ui.utils.uiT("تم حذف الإعلان بنجاح"), Toast.LENGTH_SHORT).show() },
+                            onFailure = { msg -> Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_LONG).show() }
                         )
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))

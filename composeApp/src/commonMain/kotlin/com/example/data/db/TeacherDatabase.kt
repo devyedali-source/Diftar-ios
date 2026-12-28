@@ -15,6 +15,7 @@ import com.example.data.models.Subject
 import com.example.data.models.TeacherExchangePost
 import com.example.data.models.AttendanceRecord
 import com.example.data.models.CompetencyEntry
+import com.example.data.models.GradeAbsence
 import java.util.concurrent.ConcurrentHashMap
 
 // نفس جداول نسخة أندرويد ونفس رقم الإصدار (18)
@@ -29,14 +30,17 @@ import java.util.concurrent.ConcurrentHashMap
         StudentManualTermAverage::class,
         LocalNotification::class,
         AttendanceRecord::class,
-        CompetencyEntry::class
+        CompetencyEntry::class,
+        GradeAbsence::class,
+        com.example.data.tahrirat.TahriratDocument::class
     ],
-    version = 20,
+    version = 24,
     exportSchema = false
 )
 @ConstructedBy(TeacherDatabaseConstructor::class)
 abstract class TeacherDatabase : RoomDatabase() {
     abstract fun teacherDao(): TeacherDao
+    abstract fun tahriratDao(): com.example.data.tahrirat.TahriratDao
 
     /** بديل clearAllTables (غير متوفر في Room على الآيفون) */
     fun clearAllTables() {
@@ -50,6 +54,9 @@ abstract class TeacherDatabase : RoomDatabase() {
             dao.deleteAllClassSections()
             dao.deleteAllLocalNotifications()
             dao.deleteAllSyncedExchangePosts()
+            dao.deleteAllAttendance()
+            dao.deleteAllCompetencies()
+            dao.deleteAllAbsences()
         }
     }
 
