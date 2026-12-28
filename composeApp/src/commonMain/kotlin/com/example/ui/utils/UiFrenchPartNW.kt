@@ -128,4 +128,6 @@ internal fun frPartNW(m: MutableMap<String, String>) {
     m["جارٍ تنزيل المواضيع من المتجر… يلزم اتصال بالإنترنت، وتظهر هنا تلقائيًا عند اكتمال التنزيل."] = "Téléchargement des sujets depuis la boutique… Une connexion Internet est nécessaire ; ils apparaîtront ici automatiquement à la fin du téléchargement."
     m["الإنترنت ضعيف... سيظهر الطلب تلقائيًا فور وصول الشبكة ⏳"] = "Internet est faible... la demande s'affichera automatiquement dès que le réseau arrivera ⏳"
     m["جاري تحميل الطلب... (يظهر تلقائيًا عند وصول الشبكة)"] = "Chargement de la demande... (elle s'affichera automatiquement dès que le réseau arrivera)"
+    m["إيقاف المحاولة التلقائية"] = "Arrêter les tentatives automatiques"
+    m["جاري التفعيل…"] = "Activation en cours…"
 }

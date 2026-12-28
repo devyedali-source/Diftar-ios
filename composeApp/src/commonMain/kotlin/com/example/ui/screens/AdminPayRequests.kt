@@ -190,11 +190,13 @@ internal fun PayRequestCard(req: PaymentRequest, viewModel: TeacherViewModel, co
     var message by remember(req.id) { mutableStateOf<String?>(null) }
     var confirmApprove by remember(req.id) { mutableStateOf(false) }
     var confirmReject by remember(req.id) { mutableStateOf(false) }
-    // الإنترنت الضعيف: إن طالت العملية، تُحرَّر الأزرار؛ الكتابات المعلّقة تكتمل عند توفر الشبكة وإعادة الضغط آمنة (يُفعَّل غير المفعّل فقط)
+    // التفعيل يعيد المحاولة تلقائيًا إلى أن يصل الخادم؛ الزر «إيقاف» يوقفها يدويًا
+    LaunchedEffect(req.id) { if (viewModel.isApproving(req.id)) working = true }
+    // الرفض وحده: إن طال انتظار الخادم تُحرَّر الأزرار
     LaunchedEffect(working) {
-        if (working) {
+        if (working && !viewModel.isApproving(req.id)) {
             kotlinx.coroutines.delay(45000)
-            if (working) { working = false; message = "الإنترنت ضعيف: لم يصلني تأكيد الخادم بعد. قد يكتمل التفعيل عند توفر الشبكة. اضغط «تفعيل» مرة أخرى للمتابعة (آمن، لا يكرّر ما فُعّل)." }
+            if (working && !viewModel.isApproving(req.id)) { working = false; message = "الإنترنت ضعيف: لم يصلني تأكيد الخادم بعد. حاول مرة أخرى." }
         }
     }
     val date = remember(req.createdAt) { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(Date(req.createdAt)) }
@@ -263,7 +265,10 @@ internal fun PayRequestCard(req: PaymentRequest, viewModel: TeacherViewModel, co
                 } else Text("لا توجد صورة", fontSize = 12.sp, color = Color.Gray)
             }
 
-            if (message != null) Text(message!!, fontSize = 12.sp, color = Color(0xFFB71C1C))
+            if (message != null) Text(message!!, fontSize = 12.sp, color = if (working) Color(0xFFE65100) else Color(0xFFB71C1C))
+            if (working) OutlinedButton(onClick = { viewModel.cancelApproveRetry(req.id) }, modifier = Modifier.fillMaxWidth()) {
+                Text("إيقاف المحاولة التلقائية")
+            }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
@@ -290,7 +295,7 @@ internal fun PayRequestCard(req: PaymentRequest, viewModel: TeacherViewModel, co
                 TextButton(onClick = {
                     confirmApprove = false
                     working = true; message = null
-                    viewModel.approvePayRequest(req) { ok, msg ->
+                    viewModel.approvePayRequestReliable(req, onProgress = { message = it }) { ok, msg ->
                         working = false
                         message = if (ok) null else msg
                         Toast.makeText(context, com.example.ui.utils.uiT(msg), Toast.LENGTH_LONG).show()

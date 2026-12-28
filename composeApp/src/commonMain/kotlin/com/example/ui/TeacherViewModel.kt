@@ -5862,6 +5862,73 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** يقرأ من الخادم نفسه (لا من الذاكرة) أن كل فصل في الطلب مفعّل عند صاحبه. */
+    private fun verifyActivationOnServer(req: PaymentRequest, cb: (Boolean, String) -> Unit) {
+        val items = req.items.toMutableList()
+        fun next() {
+            val item = items.removeFirstOrNull() ?: run { cb(true, ""); return }
+            FirebaseFirestore.getInstance().collection("teachers").document(req.userId)
+                .collection("classes").document(item.classId.toString())
+                .get(com.google.firebase.firestore.Source.SERVER)
+                .addOnSuccessListener { c ->
+                    val missing = termsOfItem(item.plan, item.termId).filter { t -> c.getBoolean("isTerm${t}Activated") != true }
+                    if (missing.isEmpty()) next() else cb(false, "${item.className}: الفصل ${missing.joinToString("، ")} لم يُفعَّل بعد")
+                }
+                .addOnFailureListener { e -> cb(false, e.message ?: "") }
+        }
+        next()
+    }
+
+    private val approveLoops = HashMap<String, Boolean>() // رقم الطلب ← هل أوقفه المدير
+
+    fun isApproving(id: String) = approveLoops.containsKey(id)
+
+    /** يوقف إعادة المحاولة التلقائية (لا يُفقد شيء: إعادة «تفعيل» تكمل ما بقي). */
+    fun cancelApproveRetry(id: String) { if (approveLoops.containsKey(id)) approveLoops[id] = true }
+
+    /**
+     * تفعيل موثوق: يعيد المحاولة تلقائيًا (كل بضع ثوانٍ) إلى أن يصل التفعيل فعلًا إلى الخادم ويُتحقَّق منه،
+     * مهما كان الإنترنت ضعيفًا. كل خطوة آمنة التكرار (يُفعَّل غير المفعّل فقط). لا يُكتب «مكتمل» إلا بعد التحقق من الخادم.
+     * لا نتيجة «نجاح» إلا بتأكيد الخادم، ولا «فشل» إلا لسبب دائم (طلب مشبوه/معالج/موقوف يدويًا).
+     */
+    fun approvePayRequestReliable(req: PaymentRequest, onProgress: (String) -> Unit, onResult: (Boolean, String) -> Unit) {
+        if (approveLoops.containsKey(req.id)) return
+        approveLoops[req.id] = false
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        var attempt = 0
+        val maxAttempts = 80
+        fun end(ok: Boolean, msg: String) { approveLoops.remove(req.id); onResult(ok, msg) }
+        fun isTransient(m: String) = listOf("تعذّر", "تعذر", "اتصال", "الإنترنت", "offline", "UNAVAILABLE", "timeout", "مهلة").any { m.contains(it, ignoreCase = true) }
+        fun tryOnce() {
+            if (approveLoops[req.id] == true) {
+                end(false, "أوقفتَ المحاولة. لم يُفقد شيء: اضغط «تفعيل» لإكمال ما بقي."); return
+            }
+            attempt++
+            var settled = false
+            fun retryLater(why: String) {
+                if (approveLoops[req.id] == true) { end(false, "أوقفتَ المحاولة. لم يُفقد شيء: اضغط «تفعيل» لإكمال ما بقي."); return }
+                if (attempt >= maxAttempts) { end(false, "لم يصل التفعيل بعد بسبب ضعف الإنترنت. لم يُفقد شيء؛ اضغط «تفعيل» لاحقًا ليكمل."); return }
+                onProgress("الإنترنت ضعيف… أعيد المحاولة تلقائيًا (المحاولة $attempt) ⏳")
+                handler.postDelayed({ tryOnce() }, 6000)
+            }
+            val timeout: () -> Unit = { if (!settled) { settled = true; retryLater("مهلة") } }
+            handler.postDelayed(timeout, 40000)
+            onProgress(if (attempt == 1) "جاري التفعيل…" else "جاري التفعيل… (المحاولة $attempt)")
+            approvePayRequest(req) { ok, msg ->
+                if (settled) return@approvePayRequest   // وصل رد بعد انتهاء المهلة: المحاولة التالية ستتحقق من الحالة
+                settled = true
+                when {
+                    ok -> end(true, msg)
+                    // أُكمل الطلب فعلًا في محاولة سابقة (ردّ الخادم تأخر): نجاح
+                    msg.contains("الحالة: completed") -> end(true, "تم التفعيل ✅ (الخادم يؤكد أن الطلب مكتمل)")
+                    isTransient(msg) -> retryLater(msg)
+                    else -> end(false, msg)
+                }
+            }
+        }
+        tryOnce()
+    }
+
     private fun doApprovePayRequest(req: PaymentRequest, onResult: (Boolean, String) -> Unit) {
         if (req.kind == "course") {
             finishPayRequest(req, "completed", onResult, "تم تفعيل الدورة ✅")
@@ -5874,7 +5941,11 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
             val item = remaining.removeFirstOrNull()
             if (item == null) {
                 val extra = if (alreadyActive > 0) " (منها $alreadyActive فصل كان مفعّلًا فبقي كما هو)" else ""
-                finishPayRequest(req, "completed", onResult, "تم تفعيل $activatedNow فصل جديد ✅$extra")
+                // لا نكتب «مكتمل» قبل أن نقرأ من الخادم نفسه أن كل الفصول صارت مفعّلة عند المستخدم
+                verifyActivationOnServer(req) { okAll, why ->
+                    if (okAll) finishPayRequest(req, "completed", onResult, "تم تفعيل $activatedNow فصل جديد ✅$extra (وتأكّدتُ من الخادم)")
+                    else onResult(false, "تعذّر التحقق من التفعيل على الخادم: $why")
+                }
                 return
             }
             val ko: (String) -> Unit = { m -> onResult(false, "تعذّر تفعيل ${item.className}: $m") }
