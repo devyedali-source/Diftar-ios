@@ -1,0 +1,886 @@
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:7:34 Unresolved reference 'setContent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:8:26 Unresolved reference 'enableEdgeToEdge'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:9:17 Unresolved reference 'biometric'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:10:17 Unresolved reference 'biometric'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:31:17 Unresolved reference 'fragment'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:37:22 Unresolved reference 'FragmentActivity'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:42:5 'onCreate' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:43:9 Unresolved reference 'FragmentActivity'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:43:15 Unresolved reference 'onCreate'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:46:53 Argument type mismatch: actual type is 'MainActivity', but 'Context' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:47:41 Argument type mismatch: actual type is 'MainActivity', but 'Context' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:49:22 Unresolved reference 'applicationContext'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:50:9 Unresolved reference 'Thread'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:51:74 Cannot access 'val IO: CoroutineDispatcher': it is internal in 'kotlinx.coroutines.Dispatchers'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:57:44 Unresolved reference 'appcheck'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:60:37 Unresolved reference 'appcheck'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:64:37 Unresolved reference 'appcheck'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:67:9 Unresolved reference 'enableEdgeToEdge'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:68:28 Unresolved reference 'intent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:72:57 Argument type mismatch: actual type is 'MainActivity', but 'Context' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:79:9 Unresolved reference 'setContent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:81:73 @Composable invocations can only happen from the context of a @Composable function
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:82:56 Unresolved reference 'LocalConfiguration'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:84:80 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:87:13 @Composable invocations can only happen from the context of a @Composable function
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:89:216 @Composable invocations can only happen from the context of a @Composable function
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:103:36 Unresolved reference 'finish'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:113:20 Unresolved reference 'BiometricManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:113:72 Unresolved reference 'BiometricManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:114:13 Unresolved reference 'BiometricManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:114:66 Unresolved reference 'BiometricManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:118:33 Unresolved reference 'BiometricPrompt'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:119:13 'onAuthenticationSucceeded' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:119:60 Unresolved reference 'BiometricPrompt'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:120:13 'onAuthenticationError' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:122:20 Unresolved reference 'BiometricPrompt'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:128:13 Unresolved reference 'BiometricPrompt'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:128:65 Argument type mismatch: actual type is 'MainActivity', but 'Context' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:134:5 'onDestroy' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:136:9 Unresolved reference 'FragmentActivity'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:136:15 Unresolved reference 'onDestroy'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:140:23 Unresolved reference 'BiometricManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:141:13 Unresolved reference 'BiometricManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:141:65 Unresolved reference 'BiometricManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:143:24 Unresolved reference 'BiometricManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:149:54 Argument type mismatch: actual type is 'MainActivity', but 'Context' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:150:33 Unresolved reference 'BiometricPrompt'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:151:13 'onAuthenticationSucceeded' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:151:60 Unresolved reference 'BiometricPrompt'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:152:17 Unresolved reference 'BiometricPrompt.AuthenticationCallback'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:152:23 Unresolved reference 'onAuthenticationSucceeded'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:157:13 'onAuthenticationError' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:158:17 Unresolved reference 'BiometricPrompt.AuthenticationCallback'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:158:23 Unresolved reference 'onAuthenticationError'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:163:13 'onAuthenticationFailed' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:164:17 Unresolved reference 'BiometricPrompt.AuthenticationCallback'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:164:23 Unresolved reference 'onAuthenticationFailed'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:170:31 Unresolved reference 'BiometricPrompt'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:173:26 Unresolved reference 'BiometricPrompt'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:177:17 Unresolved reference 'BiometricManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:177:69 Unresolved reference 'BiometricManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:189:5 'onResume' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:190:9 Unresolved reference 'FragmentActivity'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:190:15 Unresolved reference 'onResume'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:191:59 Argument type mismatch: actual type is 'MainActivity', but 'Context' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:195:5 'onActivityResult' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:196:9 Unresolved reference 'FragmentActivity'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:196:15 Unresolved reference 'onActivityResult'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:198:31 Unresolved reference 'RESULT_OK'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:204:5 'onNewIntent' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:205:9 Unresolved reference 'FragmentActivity'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:205:15 Unresolved reference 'onNewIntent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/MainActivity.kt:206:9 Unresolved reference 'setIntent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/backup/BackupData.kt:41:24 Serializer has not been found for type 'GradeAbsence'. To use context serializer as fallback, explicitly annotate type or property with @Contextual
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursPack.kt:4:27 Unresolved reference 'play'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursPack.kt:18:9 Unresolved reference 'AssetPackManagerFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursPack.kt:20:15 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursPack.kt:20:15 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursPack.kt:20:19 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursPack.kt:21:26 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'File?'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursPack.kt:29:28 Unresolved reference 'isFile'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursPack.kt:36:59 Unresolved reference 'Charsets'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursPack.kt:36:59 Too many arguments for 'fun toString(): String'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursPack.kt:41:15 Unresolved reference 'AssetPackManagerFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursSolvedRepository.kt:4:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursSolvedRepository.kt:5:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursSolvedRepository.kt:19:6 Unresolved reference 'Volatile'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursSolvedRepository.kt:23:9 Unresolved reference 'synchronized'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursSolvedRepository.kt:24:26 'return' is prohibited here.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursSolvedRepository.kt:50:13 'return' is prohibited here.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursSolvedRepository.kt:52:5 Missing return statement.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursSolvedRepository.kt:70:62 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursSolvedRepository.kt:71:52 Unresolved reference 'format'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursSolvedRepository.kt:71:80 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursTranslatedRepository.kt:4:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursTranslatedRepository.kt:5:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursTranslatedRepository.kt:20:6 Unresolved reference 'Volatile'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursTranslatedRepository.kt:24:9 Unresolved reference 'synchronized'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursTranslatedRepository.kt:25:26 'return' is prohibited here.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursTranslatedRepository.kt:38:13 'return' is prohibited here.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursTranslatedRepository.kt:40:5 Missing return statement.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursTranslatedRepository.kt:51:66 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/concours/ConcoursTranslatedRepository.kt:52:58 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/planning/CompetenceContentRepository.kt:22:6 Unresolved reference 'Volatile'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/planning/CompetenceContentRepository.kt:30:53 Unresolved reference 'Charsets'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/planning/CompetenceContentRepository.kt:35:40 Unresolved reference 'Charsets'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/tahrirat/QuranText.kt:10:6 Unresolved reference 'Volatile'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/tahrirat/QuranText.kt:11:6 Unresolved reference 'Volatile'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/tahrirat/QuranText.kt:13:76 Unresolved reference 'synchronized'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/tahrirat/QuranText.kt:16:65 Unresolved reference 'Charsets'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/tahrirat/QuranText.kt:27:62 Unresolved reference 'synchronized'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/data/tahrirat/QuranText.kt:28:70 Unresolved reference 'Charsets'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/BiHtml.kt:208:68 Unresolved reference 'translitName'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/DoubleSlips.kt:13:6 Unresolved reference 'Volatile'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/DoubleSlips.kt:19:6 Unresolved reference 'Volatile'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/DoubleSlips.kt:22:6 Unresolved reference 'Volatile'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/DoubleSlips.kt:41:23 Unresolved reference 'translitName'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/DoubleSlips.kt:44:73 Unresolved reference 'translitName'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/HtmlReportHelper.kt:2731:36 Unresolved reference 'ListIcons'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/HtmlReportHelper.kt:2848:36 Unresolved reference 'ListIcons'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/TeacherViewModel.kt:3774:45 Unresolved reference 'translitName'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/TeacherViewModel.kt:3774:117 Unresolved reference 'translitName'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/TeacherViewModel.kt:3848:41 Unresolved reference 'translitName'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/TeacherViewModel.kt:3848:113 Unresolved reference 'translitName'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/TeacherViewModel.kt:5264:148 Unresolved reference 'Double'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/TeacherViewModel.kt:5318:127 Unresolved reference 'Double'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/components/OfficialStampComponent.kt:38:37 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/components/OfficialStampComponent.kt:1115:39 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/components/OfficialStampComponent.kt:1118:50 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/components/OfficialStampComponent.kt:1143:22 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:4:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:5:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:25:37 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:74:60 Unresolved reference 'wallet_bankily'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:75:56 Unresolved reference 'wallet_sedad'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:76:58 Unresolved reference 'wallet_masrvi'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:77:61 Unresolved reference 'wallet_bimbank'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:78:56 Unresolved reference 'wallet_click'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:109:22 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:109:46 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:109:52 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:109:54 Unresolved reference 'inJustDecodeBounds'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:110:33 Unresolved reference 'openInputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:110:55 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:110:55 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:110:59 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:110:61 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:112:36 Unresolved reference 'outWidth'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:112:53 Unresolved reference 'outHeight'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:113:24 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:114:20 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:114:44 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:114:50 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:114:52 Unresolved reference 'inSampleSize'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:115:43 Unresolved reference 'openInputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:115:65 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:115:65 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:115:69 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:115:71 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:115:116 Inapplicable candidate(s): fun <K> ELVIS_CALL(x: K?, y: K): K
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:116:38 Function invocation 'width(...)' expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:116:49 Function invocation 'height(...)' expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:117:35 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:117:71 Function invocation 'width(...)' expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:117:77 Unresolved reference 'times' for operator '*'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:117:100 Function invocation 'height(...)' expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:117:107 Unresolved reference 'times' for operator '*'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:121:31 Unresolved reference 'ByteArrayOutputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:122:17 Unresolved reference 'compress'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:122:26 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:231:25 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:231:51 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:231:60 Null cannot be a value of a non-null type 'uninferred T (of fun <T> mutableStateOf)'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:236:18 Cannot infer type for type parameter 'I'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:236:18 Cannot infer type for type parameter 'O'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:236:76 Unresolved reference 'GetContent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:236:92 Cannot infer type for type parameter 'O'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:240:85 Argument type mismatch: actual type is 'Any', but 'Uri' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:247:36 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:249:25 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:439:35 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:439:35 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:439:35 Unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:439:39 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:441:41 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:466:48 Unresolved reference 'System'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:488:97 Unresolved reference 'System'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:502:55 Unresolved reference 'System'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:520:44 Unresolved reference 'System'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:545:85 Unresolved reference 'System'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:571:56 Unresolved reference 'System'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:585:44 Unresolved reference 'System'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ActivationPaymentForm.kt:618:82 Unresolved reference 'System'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:4:20 Unresolved reference 'NotificationChannel'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:5:20 Unresolved reference 'NotificationManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:6:20 Unresolved reference 'PendingIntent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:9:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:25:37 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:34:22 Unresolved reference 'app'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:47:6 Unresolved reference 'Volatile'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:59:80 Unresolved reference 'NotificationManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:61:20 Unresolved reference 'createNotificationChannel'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:62:21 Unresolved reference 'NotificationChannel'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:62:70 Unresolved reference 'NotificationManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:65:49 Unresolved reference 'getLaunchIntentForPackage'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:66:22 Unresolved reference 'PendingIntent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:67:65 Unresolved reference 'PendingIntent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:67:102 Unresolved reference 'PendingIntent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:69:21 Unresolved reference 'NotificationCompat'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:70:39 Unresolved reference 'R'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:73:30 Unresolved reference 'NotificationCompat'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:74:30 Unresolved reference 'NotificationCompat'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:78:16 Unresolved reference 'notify'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:259:89 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPayRequests.kt:263:31 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:7:19 Unresolved reference 'PowerManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:9:17 Unresolved reference 'work'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:10:17 Unresolved reference 'work'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:11:17 Unresolved reference 'work'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:12:17 Unresolved reference 'work'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:13:17 Unresolved reference 'work'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:14:17 Unresolved reference 'work'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:15:17 Unresolved reference 'work'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:27:45 Unresolved reference 'WorkerParameters'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:27:65 Unresolved reference 'CoroutineWorker'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:29:5 'doWork' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:29:36 One type argument expected for class Result<out T> : Serializable.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:31:59 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:31:66 No value passed for parameter 'value'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:47:25 Unresolved reference 'applicationContext'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:48:51 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:48:66 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:56:46 Unresolved reference 'applicationContext'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:59:60 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:60:20 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:60:27 No value passed for parameter 'value'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:62:20 Unresolved reference 'retry'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:73:23 Unresolved reference 'PeriodicWorkRequestBuilder'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:74:33 Unresolved reference 'Constraints'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:74:78 Unresolved reference 'NetworkType'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:76:13 Unresolved reference 'WorkManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:77:55 Unresolved reference 'ExistingPeriodicWorkPolicy'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:82:15 Unresolved reference 'WorkManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:99:55 Unresolved reference 'POWER_SERVICE'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:99:73 Unresolved reference 'PowerManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:100:20 Unresolved reference 'isIgnoringBatteryOptimizations'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:104:37 Unresolved reference 'ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AdminPollWorker.kt:105:18 Unresolved reference 'setData'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/AttendanceScreen.kt:459:87 Unresolved reference 'translitName'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:47:18 Cannot infer type for type parameter 'I'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:47:18 Cannot infer type for type parameter 'O'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:47:76 Unresolved reference 'OpenDocument'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:47:94 Cannot infer type for type parameter 'O'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:51:26 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:51:50 Cannot access 'val IO: CoroutineDispatcher': it is internal in 'kotlinx.coroutines.Dispatchers'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:53:25 Unresolved reference 'tom_roush'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:54:45 Unresolved reference 'openInputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:54:67 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:54:67 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:54:73 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:55:29 Unresolved reference 'tom_roush'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:55:77 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:55:77 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:55:83 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:56:44 Unresolved reference 'tom_roush'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:62:21 Null cannot be a value of a non-null type 'uninferred K (of fun <K> TRY_CALL)'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:66:42 Unresolved reference 'students'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ClassListImport.kt:73:26 Assignment type mismatch: actual type is 'Any', but 'ClassListPayload.Imported?' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/CompetenceTestPdf.kt:4:16 Unresolved reference 'text'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/CompetenceTestPdf.kt:14:34 Unresolved reference 'TextUtils'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:47:37 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:273:13 Property delegate must have a 'getValue(Nothing?, KProperty0<*>)' method. None of the following functions is applicable:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:273:37 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:273:55 Null cannot be a value of a non-null type 'uninferred T (of fun <T> produceState)'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:273:73 Argument type mismatch: actual type is 'SuspendFunction1<ProduceStateScope<uninferred T (of fun <T> produceState)>, Unit>', but 'SuspendFunction1<ProduceStateScope<uninferred T (of fun <T> produceState)>, Unit>' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:274:17 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:274:29 Argument type mismatch: actual type is 'CoroutineDispatcher', but 'CoroutineContext' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:274:41 Cannot access 'val IO: CoroutineDispatcher': it is internal in 'kotlinx.coroutines.Dispatchers'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:274:45 Argument type mismatch: actual type is 'SuspendFunction1<CoroutineScope, uninferred T (of fun <T> withContext)>', but 'SuspendFunction1<CoroutineScope, uninferred T (of fun <T> withContext)>' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:281:24 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:291:13 Property delegate must have a 'getValue(Nothing?, KProperty0<*>)' method. None of the following functions is applicable:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:291:37 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:291:55 Null cannot be a value of a non-null type 'uninferred T (of fun <T> produceState)'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:291:73 Argument type mismatch: actual type is 'SuspendFunction1<ProduceStateScope<uninferred T (of fun <T> produceState)>, Unit>', but 'SuspendFunction1<ProduceStateScope<uninferred T (of fun <T> produceState)>, Unit>' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:292:17 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:292:29 Argument type mismatch: actual type is 'CoroutineDispatcher', but 'CoroutineContext' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:292:41 Cannot access 'val IO: CoroutineDispatcher': it is internal in 'kotlinx.coroutines.Dispatchers'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:292:45 Argument type mismatch: actual type is 'SuspendFunction1<CoroutineScope, uninferred T (of fun <T> withContext)>', but 'SuspendFunction1<CoroutineScope, uninferred T (of fun <T> withContext)>' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:295:51 Unresolved reference 'LocalView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:298:63 Unresolved reference 'DialogWindowProvider'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:298:86 Unresolved reference 'window'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:305:14 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:305:14 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:305:14 Unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:305:20 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursSolvedScreen.kt:307:28 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:45:37 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:234:13 Property delegate must have a 'getValue(Nothing?, KProperty0<*>)' method. None of the following functions is applicable:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:234:37 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:234:55 Null cannot be a value of a non-null type 'uninferred T (of fun <T> produceState)'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:234:73 Argument type mismatch: actual type is 'SuspendFunction1<ProduceStateScope<uninferred T (of fun <T> produceState)>, Unit>', but 'SuspendFunction1<ProduceStateScope<uninferred T (of fun <T> produceState)>, Unit>' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:235:17 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:235:29 Argument type mismatch: actual type is 'CoroutineDispatcher', but 'CoroutineContext' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:235:41 Cannot access 'val IO: CoroutineDispatcher': it is internal in 'kotlinx.coroutines.Dispatchers'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:235:45 Argument type mismatch: actual type is 'SuspendFunction1<CoroutineScope, uninferred T (of fun <T> withContext)>', but 'SuspendFunction1<CoroutineScope, uninferred T (of fun <T> withContext)>' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:239:27 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:245:13 Property delegate must have a 'getValue(Nothing?, KProperty0<*>)' method. None of the following functions is applicable:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:245:37 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:245:55 Null cannot be a value of a non-null type 'uninferred T (of fun <T> produceState)'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:245:73 Argument type mismatch: actual type is 'SuspendFunction1<ProduceStateScope<uninferred T (of fun <T> produceState)>, Unit>', but 'SuspendFunction1<ProduceStateScope<uninferred T (of fun <T> produceState)>, Unit>' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:246:17 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:246:29 Argument type mismatch: actual type is 'CoroutineDispatcher', but 'CoroutineContext' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:246:41 Cannot access 'val IO: CoroutineDispatcher': it is internal in 'kotlinx.coroutines.Dispatchers'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:246:45 Argument type mismatch: actual type is 'SuspendFunction1<CoroutineScope, uninferred T (of fun <T> withContext)>', but 'SuspendFunction1<CoroutineScope, uninferred T (of fun <T> withContext)>' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:249:51 Unresolved reference 'LocalView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:252:63 Unresolved reference 'DialogWindowProvider'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:252:86 Unresolved reference 'window'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:259:14 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:259:14 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:259:14 Unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:259:20 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ConcoursTranslatedScreen.kt:261:28 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/CourseScreen.kt:1502:17 Unresolved reference 'BiText'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/CourseScreen.kt:1502:105 Unresolved reference 'BiFr'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/CourseScreen.kt:1550:17 Unresolved reference 'BiTextA'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/CourseScreen.kt:1550:114 Unresolved reference 'BiFr'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ExamProposalsScreen.kt:759:42 Unresolved reference 'text'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/FrenchRegisterScreen.kt:103:20 Unresolved reference 'getIdentifier'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/FrenchRegisterScreen.kt:104:49 Unresolved reference 'getDimensionPixelSize'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ImportStudentsDialog.kt:41:23 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ImportStudentsDialog.kt:41:76 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ImportStudentsDialog.kt:66:18 Cannot infer type for type parameter 'I'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ImportStudentsDialog.kt:66:76 Unresolved reference 'OpenDocument'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ImportStudentsDialog.kt:72:52 Cannot access 'val IO: CoroutineDispatcher': it is internal in 'kotlinx.coroutines.Dispatchers'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/ImportStudentsDialog.kt:84:50 Unresolved reference 'localizedMessage'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/MyRequests.kt:79:27 Argument type mismatch: actual type is 'String?', but 'String' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/PrintDesignDialog.kt:53:118 Unresolved reference 'translitName'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/PrintDesignDialog.kt:70:77 Unresolved reference 'translitName'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/PrintDesignDialog.kt:89:21 Unresolved reference 'BiText'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/PrintDesignDialog.kt:89:66 Unresolved reference 'BiFr'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/PrintDesignDialog.kt:90:21 Unresolved reference 'BiText'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/PrintDesignDialog.kt:132:73 Unresolved reference 'BiTextA'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/PrintDesignDialog.kt:133:55 Unresolved reference 'BiTextA'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/PrintDesignDialog.kt:151:9 Unresolved reference 'BiText'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/PrintDesignDialog.kt:152:9 Unresolved reference 'BiText'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/SchoolLegislationScreen.kt:54:59 Unresolved reference 'BiFr'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/SchoolLegislationScreen.kt:456:49 Unresolved reference 'legFr'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/SchoolLegislationScreen.kt:457:41 Unresolved reference 'BiFr'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/SchoolLegislationScreen.kt:459:55 Unresolved reference 'legFr'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/SchoolLegislationScreen.kt:459:82 Unresolved reference 'legFr'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/SchoolLegislationScreen.kt:460:52 Unresolved reference 'legFr'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/SchoolLegislationScreen.kt:581:30 Unresolved reference 'BiFr'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/SchoolLegislationScreen.kt:581:44 Unresolved reference 'legFr'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/SchoolLegislationScreen.kt:584:28 Argument type mismatch: actual type is 'Any', but 'String' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/SchoolLegislationScreen.kt:607:28 Argument type mismatch: actual type is 'Any', but 'String' was expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:6:37 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:1231:51 Unresolved reference 'manualDriveSync'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:1231:83 Cannot infer type for value parameter 'msg'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:7361:77 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:7361:91 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:7361:134 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11045:33 Unresolved reference 'html'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11048:74 Unresolved reference 'html'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11052:23 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11072:21 Unresolved reference 'executeReportShareInner'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11133:85 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11133:99 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11133:142 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11749:5 Syntax error: Expecting a top level declaration.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11749:8 Syntax error: Expecting a top level declaration.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11749:9 Syntax error: Expecting a top level declaration.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11749:33 Syntax error: Expecting a top level declaration.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11749:35 Syntax error: Expecting a top level declaration.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11749:35 Functions which invoke @Composable functions must be marked with the @Composable annotation
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11749:35 Function declaration must have a name.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11750:9 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11750:9 @Composable invocations can only happen from the context of a @Composable function
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11752:21 Unresolved reference 'classSections'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11753:24 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11753:29 Unresolved reference 'name'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11754:30 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11755:17 Unresolved reference 'viewModel'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11755:55 Unresolved reference 'id'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11756:17 Unresolved reference 'viewModel'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11757:17 Unresolved reference 'showClassSelectionDialog'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11759:27 Unresolved reference 'showClassSelectionDialog'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11764:5 Syntax error: Expecting a top level declaration.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11764:8 Syntax error: Expecting a top level declaration.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11764:9 Syntax error: Expecting a top level declaration.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11764:35 Syntax error: Expecting a top level declaration.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11764:37 Syntax error: Expecting a top level declaration.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11764:37 Functions which invoke @Composable functions must be marked with the @Composable annotation
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11764:37 Function declaration must have a name.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11765:9 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11765:9 @Composable invocations can only happen from the context of a @Composable function
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11767:21 Unresolved reference 'classStudents'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11768:24 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11768:29 Unresolved reference 'classStudents'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11768:67 Unresolved reference 'name'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11769:30 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11770:17 Unresolved reference 'viewModel'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11770:44 Unresolved reference 'id'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11771:17 Unresolved reference 'showStudentSelectionDialog'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11773:27 Unresolved reference 'showStudentSelectionDialog'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:11776:1 Syntax error: Expecting a top level declaration.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:13238:45 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:13239:53 Unresolved reference 'TreeMap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:13251:128 None of the following candidates is applicable:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:13258:29 Cannot infer type for type parameter 'A'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:13277:57 Unresolved reference 'second'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:13280:55 Function invocation 'first()' expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:13282:65 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:13292:131 Unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:14267:87 Unresolved reference 'ic_tiktok'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:15326:73 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:15326:87 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherAppScreen.kt:15326:130 Unresolved reference 'asImageBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherExchangeScreen.kt:212:17 Unresolved reference 'BiText'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherExchangeScreen.kt:212:134 Unresolved reference 'BiFr'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherExchangeScreen.kt:2695:21 Unresolved reference 'BiText'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TeacherExchangeScreen.kt:2695:104 Unresolved reference 'BiFr'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:3:16 Unresolved reference 'annotation'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:4:16 Unresolved reference 'webkit'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:19:40 Unresolved reference 'AndroidView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:24:2 Unresolved reference 'SuppressLint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:30:9 Unresolved reference 'AndroidView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:32:25 Cannot infer type for value parameter 'ctx'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:33:17 Unresolved reference 'WebView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:33:30 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:33:36 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:34:21 Unresolved reference 'setBackgroundColor'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:34:48 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:35:21 Unresolved reference 'isVerticalScrollBarEnabled'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:36:21 Unresolved reference 'isHorizontalScrollBarEnabled'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:37:21 Unresolved reference 'settings'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:38:21 Unresolved reference 'settings'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:39:21 Unresolved reference 'settings'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:40:21 Unresolved reference 'setOnTouchListener'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:40:42 Cannot infer type for implicit value parameter 'it'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:40:45 Cannot infer type for implicit value parameter 'it'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:41:21 Unresolved reference 'loadDataWithBaseURL'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/TranslationChoiceDialog.kt:44:24 Unresolved reference 'it'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:4:20 Unresolved reference 'NotificationChannel'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:5:20 Unresolved reference 'NotificationManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:6:20 Unresolved reference 'PendingIntent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:10:22 Unresolved reference 'app'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:12:17 Unresolved reference 'work'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:13:17 Unresolved reference 'work'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:14:17 Unresolved reference 'work'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:15:17 Unresolved reference 'work'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:16:17 Unresolved reference 'work'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:17:17 Unresolved reference 'work'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:18:17 Unresolved reference 'work'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:31:50 Unresolved reference 'WorkerParameters'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:31:70 Unresolved reference 'CoroutineWorker'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:32:5 'doWork' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:32:36 One type argument expected for class Result<out T> : Serializable.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:33:80 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:33:87 No value passed for parameter 'value'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:34:19 Unresolved reference 'applicationContext'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:35:19 Unresolved reference 'System'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:36:129 'operator' modifier is required on 'fun <T> Comparable<T>.compareTo(other: T): Int'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:37:80 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:37:87 No value passed for parameter 'value'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:52:20 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:52:27 No value passed for parameter 'value'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:54:20 Unresolved reference 'retry'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:63:76 Unresolved reference 'NotificationManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:64:49 Unresolved reference 'createNotificationChannel'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:64:75 Unresolved reference 'NotificationChannel'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:64:131 Unresolved reference 'NotificationManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:65:45 Unresolved reference 'getLaunchIntentForPackage'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:66:22 Unresolved reference 'PendingIntent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:66:92 Unresolved reference 'PendingIntent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:66:129 Unresolved reference 'PendingIntent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:68:16 Unresolved reference 'notify'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:68:29 Unresolved reference 'NotificationCompat'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:69:39 Unresolved reference 'R'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:72:27 Unresolved reference 'NotificationCompat'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:73:30 Unresolved reference 'NotificationCompat'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:74:30 Unresolved reference 'NotificationCompat'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:84:23 Unresolved reference 'PeriodicWorkRequestBuilder'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:85:33 Unresolved reference 'Constraints'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:85:78 Unresolved reference 'NetworkType'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:87:13 Unresolved reference 'WorkManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:87:83 Unresolved reference 'ExistingPeriodicWorkPolicy'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserActivationWorker.kt:91:15 Unresolved reference 'WorkManager'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:42:77 Unresolved reference 'guide_k_settings'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:46:66 Unresolved reference 'guide_k_stamp'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:50:59 Unresolved reference 'guide_k_design'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:54:102 Unresolved reference 'guide_k_term'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:58:88 Unresolved reference 'guide_k_types'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:68:118 Unresolved reference 'guide_s_login'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:72:126 Unresolved reference 'guide_s_login'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:77:102 Unresolved reference 'guide_s_card'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:85:92 Unresolved reference 'guide_h_years'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:86:93 Unresolved reference 'guide_h_classes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:87:153 Unresolved reference 'guide_d_home'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:90:93 Unresolved reference 'guide_h_classes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:91:109 Unresolved reference 'guide_h_create'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:95:139 Unresolved reference 'guide_h_classes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:96:350 Unresolved reference 'guide_h_docs'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:103:155 Unresolved reference 'guide_reg'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:108:154 Unresolved reference 'guide_reg'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:112:65 Unresolved reference 'guide_pull'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:120:132 Unresolved reference 'guide_p_res'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:125:71 Unresolved reference 'guide_p_res'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:135:106 Unresolved reference 'guide_p_terms'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:139:117 Unresolved reference 'guide_p_week'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:144:94 Unresolved reference 'guide_p_prog'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:151:123 Unresolved reference 'guide_p_tt'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:155:98 Unresolved reference 'guide_p_tt'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:163:74 Unresolved reference 'guide_menu'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:164:66 Unresolved reference 'guide_d_home'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:165:83 Unresolved reference 'guide_classes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:168:65 Unresolved reference 'guide_bar'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:169:176 Unresolved reference 'guide_reg'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:172:108 Unresolved reference 'guide_pull'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:176:159 Unresolved reference 'guide_bar'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:187:83 Unresolved reference 'guide_menu'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:188:99 Unresolved reference 'guide_d_course'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:194:131 Unresolved reference 'guide_d_exch'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:197:59 Unresolved reference 'guide_menu'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/screens/UserGuideDialog.kt:198:63 Unresolved reference 'guide_d_guide'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:4:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:5:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:6:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:7:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:8:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:9:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:11:22 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:12:16 Unresolved reference 'ByteArrayOutputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:51:29 Cannot access 'constructor<K, V>(keysArray: Array<K>, valuesArray: Array<V>?, presenceArray: IntArray, hashArray: IntArray, maxProbeDistance: Int, length: Int): HashMap<K, V>': it is private in 'kotlin.collections.HashMap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:51:42 Unresolved reference 'Typeface'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:52:25 Cannot access 'constructor<K, V>(keysArray: Array<K>, valuesArray: Array<V>?, presenceArray: IntArray, hashArray: IntArray, maxProbeDistance: Int, length: Int): HashMap<K, V>': it is private in 'kotlin.collections.HashMap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:52:41 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:54:56 Unresolved reference 'Typeface'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:54:68 Unresolved reference 'synchronized'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:56:19 Unresolved reference 'Typeface'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:61:77 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:65:9 Unresolved reference 'synchronized'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:65:43 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:65:43 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:65:43 Unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:65:47 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:65:49 'return' is prohibited here.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:67:48 Unresolved reference 'Typeface'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:68:19 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:68:81 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:69:17 Unresolved reference 'Canvas'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:72:18 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:72:24 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:72:49 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:72:75 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:72:81 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:73:13 Function invocation 'typeface(...)' expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:73:13 Variable expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:73:28 Unresolved reference 'textSize'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:73:48 Unresolved reference 'color'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:74:13 Unresolved reference 'style'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:74:21 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:74:50 Unresolved reference 'strokeWidth'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:74:72 Unresolved reference 'textAlign'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:74:84 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:77:21 Unresolved reference 'measureText'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:78:27 Unresolved reference 'textSize'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:84:19 Unresolved reference 'Path'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:84:50 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:84:56 Unresolved reference 'PathParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:86:22 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:86:28 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:86:51 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:86:57 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:87:17 Unresolved reference 'color'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:87:30 Unresolved reference 'style'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:87:38 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:87:58 Unresolved reference 'strokeWidth'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:88:17 Unresolved reference 'strokeCap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:88:29 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:88:46 Unresolved reference 'strokeJoin'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:88:59 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:92:9 Unresolved reference 'synchronized'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:92:31 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:99:19 Unresolved reference 'ByteArrayOutputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:100:13 Unresolved reference 'compress'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/signature/SignatureStyles.kt:100:22 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:3:16 Unresolved reference 'annotation'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:5:16 Unresolved reference 'webkit'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:6:16 Unresolved reference 'webkit'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:9:40 Unresolved reference 'AndroidView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:112:2 Unresolved reference 'SuppressLint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:115:5 Unresolved reference 'AndroidView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:115:50 Cannot infer type for value parameter 'ctx'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:116:9 Unresolved reference 'WebView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:116:22 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:116:28 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:116:41 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:117:19 Cannot infer type for value parameter 'w'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:118:15 Unresolved reference 'tag'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:119:15 Unresolved reference 'tag'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:120:15 Unresolved reference 'loadDataWithBaseURL'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:126:2 Unresolved reference 'SuppressLint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:127:19 Unresolved reference 'WebView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:128:7 Unresolved reference 'settings'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:129:7 Unresolved reference 'settings'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:130:7 Unresolved reference 'settings'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:131:7 Unresolved reference 'settings'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:132:7 Unresolved reference 'settings'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:133:7 Unresolved reference 'settings'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:134:7 Unresolved reference 'settings'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:135:7 Unresolved reference 'webViewClient'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:135:23 Unresolved reference 'WebViewClient'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:136:7 Unresolved reference 'setBackgroundColor'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/DocSheet.kt:136:34 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:3:16 Unresolved reference 'annotation'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:6:16 Unresolved reference 'print'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:7:16 Unresolved reference 'print'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:8:16 Unresolved reference 'webkit'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:9:16 Unresolved reference 'webkit'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:10:16 Unresolved reference 'webkit'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:23:6 Unresolved reference 'SuppressLint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:26:19 Unresolved reference 'WebView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:31:18 Unresolved reference 'JavascriptInterface'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:33:33 Unresolved reference 'WebViewClient'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:35:38 Unresolved reference 'View'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:35:87 Unresolved reference 'View'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:36:30 Unresolved reference 'View'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:36:79 Unresolved reference 'View'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:40:53 Unresolved reference 'System'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:41:25 Unresolved reference 'PrintAttributes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:42:31 Unresolved reference 'PrintAttributes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:43:32 Unresolved reference 'PrintAttributes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:44:32 Unresolved reference 'PrintAttributes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:45:31 Unresolved reference 'PrintAttributes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:48:13 Unresolved reference 'DocPdfWriter'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/HtmlPdf.kt:48:102 Unresolved reference 'it'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:3:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:4:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:5:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:10:16 Unresolved reference 'webkit'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:11:16 Unresolved reference 'webkit'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:40:40 Unresolved reference 'AndroidView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:52:17 Unresolved reference 'JSONTokener'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:53:16 Unresolved reference 'ByteArrayOutputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:136:34 Cannot access 'val IO: CoroutineDispatcher': it is internal in 'kotlinx.coroutines.Dispatchers'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:153:46 Cannot access 'val IO: CoroutineDispatcher': it is internal in 'kotlinx.coroutines.Dispatchers'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:196:107 Unresolved reference 'System'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:315:6 Unresolved reference 'JavascriptInterface'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:316:6 Unresolved reference 'JavascriptInterface'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:317:6 Unresolved reference 'JavascriptInterface'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:318:6 Unresolved reference 'JavascriptInterface'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:324:51 Unresolved reference 'JSONTokener'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:362:16 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:362:42 Unresolved reference 'WebView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:362:52 Null cannot be a value of a non-null type 'uninferred T (of fun <T> mutableStateOf)'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:383:33 Unresolved reference 'evaluateJavascript'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:386:11 Unresolved reference 'evaluateJavascript'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:386:69 Cannot infer type for value parameter 'v'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:388:101 Unresolved reference 'System'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:391:51 Unresolved reference 'loadDataWithBaseURL'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:400:21 Cannot infer type for type parameter 'I'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:400:79 Unresolved reference 'GetContent'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:402:47 Cannot access 'val IO: CoroutineDispatcher': it is internal in 'kotlinx.coroutines.Dispatchers'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:529:9 Unresolved reference 'AndroidView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:529:80 Cannot infer type for value parameter 'ctx'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:530:13 Unresolved reference 'WebView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:530:26 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:530:32 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:531:28 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:532:17 Unresolved reference 'addJavascriptInterface'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:533:17 Unresolved reference 'loadDataWithBaseURL'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:534:23 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:536:26 Cannot infer type for value parameter 'w'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:536:60 Unresolved reference 'destroy'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:545:26 Unresolved reference 'WebView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:546:10 Unresolved reference 'evaluateJavascript'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:546:55 Cannot infer type for value parameter 'v'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:705:5 Unresolved reference 'AndroidView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:705:50 Cannot infer type for value parameter 'ctx'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:706:9 Unresolved reference 'WebView'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:706:22 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:706:28 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:706:30 Unresolved reference 'settings'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:706:65 Unresolved reference 'settings'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:706:99 Unresolved reference 'setBackgroundColor'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:706:126 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:707:19 Cannot infer type for value parameter 'w'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:708:15 Unresolved reference 'tag'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:708:32 Unresolved reference 'tag'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:708:46 Unresolved reference 'loadDataWithBaseURL'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:835:41 Unresolved reference 'openInputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:835:63 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:835:63 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:835:67 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:835:72 Unresolved reference 'readBytes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:835:86 Inapplicable candidate(s): fun <K> ELVIS_CALL(x: K?, y: K): K
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:836:18 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:836:42 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:836:48 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:836:50 Unresolved reference 'inJustDecodeBounds'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:837:5 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:837:51 Function invocation 'size(...)' expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:839:25 Unresolved reference 'outWidth'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:839:42 Unresolved reference 'outHeight'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:839:53 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:840:15 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:840:61 Function invocation 'size(...)' expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:840:67 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:840:91 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:840:97 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:840:99 Unresolved reference 'inSampleSize'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:843:23 Unresolved reference 'media'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:843:49 Unresolved reference 'inputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:844:21 Unresolved reference 'media'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:844:66 Unresolved reference 'media'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:845:21 Unresolved reference 'media'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:846:21 Unresolved reference 'media'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:847:21 Unresolved reference 'media'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:853:17 Unresolved reference 'Matrix'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:853:26 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:853:32 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:853:34 Unresolved reference 'postScale'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:853:59 Unresolved reference 'postRotate'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:854:15 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:857:15 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:857:58 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:858:13 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:858:34 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:858:40 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:858:42 Unresolved reference 'drawColor'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:858:60 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:858:83 Unresolved reference 'drawBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:859:15 Unresolved reference 'ByteArrayOutputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:860:18 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ActivationRequestSender.kt:9:29 Unresolved reference 'atomic'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ActivationRequestSender.kt:27:64 Unresolved reference 'javaClass'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ActivationRequestSender.kt:61:20 Unresolved reference 'AtomicBoolean'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ActivationRequestSender.kt:63:23 Unresolved reference 'Runnable'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ActivationRequestSender.kt:75:29 Unresolved reference 'removeCallbacks'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ActivationRequestSender.kt:104:25 Unresolved reference 'removeCallbacks'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/BilingualUi.kt:558:38 Unresolved reference 'translitName'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/BilingualUi.kt:568:38 Unresolved reference 'translitName'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:57:33 None of the following candidates is applicable:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:57:45 Unresolved reference 'Charsets'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:77:24 None of the following candidates is applicable:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:79:17 Unresolved reference 'Charsets'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:82:25 Unresolved reference 'getJSONArray'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:103:32 Unresolved reference 'optString'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:104:27 Unresolved reference 'optInt'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:105:33 Unresolved reference 'optString'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:106:28 Unresolved reference 'optString'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:107:31 Unresolved reference 'optString'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:108:34 Unresolved reference 'optString'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/CleaningGroups.kt:16:21 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/GenderUtil.kt:10:23 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/GenderUtil.kt:10:76 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/HymnsPdf.kt:36:83 Unresolved reference 'format'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:5:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:6:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:7:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:8:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:9:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:36:27 Unresolved reference 'PdfDocument'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:37:21 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:60:28 Unresolved reference 'PdfDocument'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:79:32 Unresolved reference 'Rect'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:81:74 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:88:35 Unresolved reference 'Rect'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:90:80 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:181:29 Unresolved reference 'Rect'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:189:37 Unresolved reference 'format'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:217:27 Unresolved reference 'Rect'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:219:71 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:245:27 Unresolved reference 'PdfDocument'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:246:21 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:252:24 Unresolved reference 'PdfDocument'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:273:25 Unresolved reference 'Rect'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:275:67 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:281:25 Unresolved reference 'Rect'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:283:72 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:340:23 Unresolved reference 'Color'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:361:31 Unresolved reference 'Color'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:389:24 Unresolved reference 'format'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:410:23 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:419:23 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:433:37 Unresolved reference 'format'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:482:19 Unresolved reference 'Rect'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:484:64 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:491:64 Unresolved reference 'PdfDocument'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:500:25 Unresolved reference 'writeTo'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:503:25 Unresolved reference 'close'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:523:72 Unresolved reference 'localizedMessage'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:5:12 Unresolved reference 'tom_roush'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:6:12 Unresolved reference 'tom_roush'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:7:12 Unresolved reference 'tom_roush'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:8:12 Unresolved reference 'tom_roush'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:9:18 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:33:35 Unresolved reference 'PDFTextStripper'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:35:9 'processTextPosition' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:35:48 Unresolved reference 'TextPosition'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:36:26 Unresolved reference 'unicode'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:38:27 Unresolved reference 'xDirAdj'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:39:30 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:39:54 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:39:91 Unresolved reference 'widthDirAdj'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:39:109 Unresolved reference 'yDirAdj'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:41:9 'writeString' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:41:76 Unresolved reference 'TextPosition'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:49:22 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:54:29 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:54:60 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:67:9 Unresolved reference 'PDFBoxResourceLoader'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:70:33 Unresolved reference 'openInputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:70:55 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:70:55 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:70:61 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:71:23 Unresolved reference 'PDDocument'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:77:32 Unresolved reference 'PDFTextStripper'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:104:24 Unresolved reference 'startPage'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:105:24 Unresolved reference 'endPage'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:106:24 Unresolved reference 'getText'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:131:39 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:192:41 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:207:43 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:232:40 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:5:21 Unresolved reference 'Xml'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:6:12 Unresolved reference 'xmlpull'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:8:13 Unresolved reference 'math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:9:18 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:10:22 Unresolved reference 'ZipInputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:20:45 Unresolved reference 'openInputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:20:67 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:20:67 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:20:71 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:20:76 Unresolved reference 'readBytes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:21:13 Inapplicable candidate(s): fun <K> ELVIS_CALL(x: K?, y: K): K
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:22:19 Unresolved reference 'size'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:24:13 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:24:46 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:24:79 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:26:13 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:26:46 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:28:14 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:28:53 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:37:18 Unresolved reference 'jxl'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:45:56 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:45:65 Unresolved reference 'contents'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:60:9 Unresolved reference 'ZipInputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:60:53 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:60:53 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:60:59 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:61:25 Unresolved reference 'nextEntry'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:63:27 Unresolved reference 'name'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:65:38 Unresolved reference 'readBytes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:67:25 Unresolved reference 'nextEntry'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:78:17 Unresolved reference 'Xml'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:84:22 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:86:17 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:90:17 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:91:17 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:111:17 Unresolved reference 'Xml'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:120:22 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:122:17 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:132:17 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:133:17 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:166:22 Unresolved reference 'BigDecimal'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:174:20 None of the following candidates is applicable:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:174:34 Unresolved reference 'Charsets'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:175:40 None of the following candidates is applicable:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:175:54 Unresolved reference 'charset'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:208:9 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:208:33 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:11:22 Unresolved reference 'ZipEntry'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:12:22 Unresolved reference 'ZipOutputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:88:26 Unresolved reference 'ByteArrayOutputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:89:9 Unresolved reference 'ZipOutputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:89:29 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:89:29 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:89:35 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:91:19 Unresolved reference 'putNextEntry'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:91:32 Unresolved reference 'ZipEntry'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:91:48 Unresolved reference 'write'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:91:56 None of the following candidates is applicable:
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:91:68 Unresolved reference 'Charsets'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:91:88 Unresolved reference 'closeEntry'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:111:65 Unresolved reference 'localizedMessage'.

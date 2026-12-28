@@ -1,0 +1,464 @@
+835:63 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:835:63 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:835:67 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:835:72 Unresolved reference 'readBytes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:835:86 Inapplicable candidate(s): fun <K> ELVIS_CALL(x: K?, y: K): K
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:836:18 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:836:42 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:836:48 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:836:50 Unresolved reference 'inJustDecodeBounds'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:837:5 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:837:51 Function invocation 'size(...)' expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:839:25 Unresolved reference 'outWidth'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:839:42 Unresolved reference 'outHeight'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:839:53 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:840:15 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:840:61 Function invocation 'size(...)' expected.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:840:67 Unresolved reference 'BitmapFactory'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:840:91 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:840:97 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:840:99 Unresolved reference 'inSampleSize'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:843:23 Unresolved reference 'media'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:843:49 Unresolved reference 'inputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:844:21 Unresolved reference 'media'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:844:66 Unresolved reference 'media'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:845:21 Unresolved reference 'media'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:846:21 Unresolved reference 'media'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:847:21 Unresolved reference 'media'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:853:17 Unresolved reference 'Matrix'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:853:26 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:853:32 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:853:34 Unresolved reference 'postScale'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:853:59 Unresolved reference 'postRotate'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:854:15 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:857:15 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:857:58 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:858:13 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:858:34 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:858:40 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:858:42 Unresolved reference 'drawColor'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:858:60 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:858:83 Unresolved reference 'drawBitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:859:15 Unresolved reference 'ByteArrayOutputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/tahrirat/TahriratScreen.kt:860:18 Unresolved reference 'Bitmap'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ActivationRequestSender.kt:9:29 Unresolved reference 'atomic'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ActivationRequestSender.kt:27:64 Unresolved reference 'javaClass'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ActivationRequestSender.kt:61:20 Unresolved reference 'AtomicBoolean'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ActivationRequestSender.kt:63:23 Unresolved reference 'Runnable'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ActivationRequestSender.kt:75:29 Unresolved reference 'removeCallbacks'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ActivationRequestSender.kt:104:25 Unresolved reference 'removeCallbacks'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/BilingualUi.kt:558:38 Unresolved reference 'translitName'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/BilingualUi.kt:568:38 Unresolved reference 'translitName'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:57:33 None of the following candidates is applicable:
+fun Array<out Byte>.toByteArray(): ByteArray
+fun Collection<Byte>.toByteArray(): ByteArray
+fun UByteArray.toByteArray(): ByteArray
+fun ImmutableBlob.toByteArray(startIndex: Int = ..., endIndex: Int = ...): ByteArray
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:57:45 Unresolved reference 'Charsets'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:77:24 None of the following candidates is applicable:
+constructor(): String
+fun String(chars: CharArray): String
+fun String(chars: CharArray, offset: Int, length: Int): String
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:79:17 Unresolved reference 'Charsets'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:82:25 Unresolved reference 'getJSONArray'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:103:32 Unresolved reference 'optString'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:104:27 Unresolved reference 'optInt'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:105:33 Unresolved reference 'optString'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:106:28 Unresolved reference 'optString'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:107:31 Unresolved reference 'optString'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/ClassListPayload.kt:108:34 Unresolved reference 'optString'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/CleaningGroups.kt:16:21 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/GenderUtil.kt:10:23 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/GenderUtil.kt:10:76 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/HymnsPdf.kt:36:83 Unresolved reference 'format'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:5:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:6:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:7:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:8:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:9:16 Unresolved reference 'graphics'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:36:27 Unresolved reference 'PdfDocument'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:37:21 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:60:28 Unresolved reference 'PdfDocument'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:79:32 Unresolved reference 'Rect'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:81:74 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:88:35 Unresolved reference 'Rect'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:90:80 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:181:29 Unresolved reference 'Rect'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:189:37 Unresolved reference 'format'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:217:27 Unresolved reference 'Rect'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:219:71 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:245:27 Unresolved reference 'PdfDocument'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:246:21 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:252:24 Unresolved reference 'PdfDocument'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:273:25 Unresolved reference 'Rect'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:275:67 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:281:25 Unresolved reference 'Rect'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:283:72 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:340:23 Unresolved reference 'Color'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:361:31 Unresolved reference 'Color'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:389:24 Unresolved reference 'format'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:410:23 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:419:23 Unresolved reference 'Paint'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:433:37 Unresolved reference 'format'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:482:19 Unresolved reference 'Rect'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:484:64 Unresolved reference 'div' for operator '/'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:491:64 Unresolved reference 'PdfDocument'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:500:25 Unresolved reference 'writeTo'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:503:25 Unresolved reference 'close'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/PdfGenerator.kt:523:72 Unresolved reference 'localizedMessage'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:5:12 Unresolved reference 'tom_roush'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:6:12 Unresolved reference 'tom_roush'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:7:12 Unresolved reference 'tom_roush'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:8:12 Unresolved reference 'tom_roush'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:9:18 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:33:35 Unresolved reference 'PDFTextStripper'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:35:9 'processTextPosition' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:35:48 Unresolved reference 'TextPosition'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:36:26 Unresolved reference 'unicode'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:38:27 Unresolved reference 'xDirAdj'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:39:30 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:39:54 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:39:91 Unresolved reference 'widthDirAdj'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:39:109 Unresolved reference 'yDirAdj'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:41:9 'writeString' overrides nothing.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:41:76 Unresolved reference 'TextPosition'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:49:22 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:54:29 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:54:60 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:67:9 Unresolved reference 'PDFBoxResourceLoader'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:70:33 Unresolved reference 'openInputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:70:55 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:70:55 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:70:61 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:71:23 Unresolved reference 'PDDocument'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:77:32 Unresolved reference 'PDFTextStripper'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:104:24 Unresolved reference 'startPage'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:105:24 Unresolved reference 'endPage'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:106:24 Unresolved reference 'getText'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:131:39 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:192:41 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:207:43 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentPdfImporter.kt:232:40 Unresolved reference 'Math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:5:21 Unresolved reference 'Xml'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:6:12 Unresolved reference 'xmlpull'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:8:13 Unresolved reference 'math'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:9:18 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:10:22 Unresolved reference 'ZipInputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:20:45 Unresolved reference 'openInputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:20:67 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:20:67 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:20:71 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:20:76 Unresolved reference 'readBytes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:21:13 Inapplicable candidate(s): fun <K> ELVIS_CALL(x: K?, y: K): K
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:22:19 Unresolved reference 'size'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:24:13 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:24:46 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:24:79 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:26:13 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:26:46 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:28:14 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:28:53 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:37:18 Unresolved reference 'jxl'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:45:56 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:45:65 Unresolved reference 'contents'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:60:9 Unresolved reference 'ZipInputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:60:53 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:60:53 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:60:59 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:61:25 Unresolved reference 'nextEntry'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:63:27 Unresolved reference 'name'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:65:38 Unresolved reference 'readBytes'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:67:25 Unresolved reference 'nextEntry'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:78:17 Unresolved reference 'Xml'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:84:22 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:86:17 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:90:17 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:91:17 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:111:17 Unresolved reference 'Xml'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:120:22 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:122:17 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:132:17 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:133:17 Unresolved reference 'XmlPullParser'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:166:22 Unresolved reference 'BigDecimal'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:174:20 None of the following candidates is applicable:
+constructor(): String
+fun String(chars: CharArray): String
+fun String(chars: CharArray, offset: Int, length: Int): String
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:174:34 Unresolved reference 'Charsets'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:175:40 None of the following candidates is applicable:
+constructor(): String
+fun String(chars: CharArray): String
+fun String(chars: CharArray, offset: Int, length: Int): String
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:175:54 Unresolved reference 'charset'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:208:9 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentSheetImporter.kt:208:33 Unresolved reference 'Normalizer'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:11:22 Unresolved reference 'ZipEntry'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:12:22 Unresolved reference 'ZipOutputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:88:26 Unresolved reference 'ByteArrayOutputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:89:9 Unresolved reference 'ZipOutputStream'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:89:29 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:89:29 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:89:35 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:91:19 Unresolved reference 'putNextEntry'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:91:32 Unresolved reference 'ZipEntry'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:91:48 Unresolved reference 'write'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:91:56 None of the following candidates is applicable:
+fun Array<out Byte>.toByteArray(): ByteArray
+fun Collection<Byte>.toByteArray(): ByteArray
+fun UByteArray.toByteArray(): ByteArray
+fun ImmutableBlob.toByteArray(startIndex: Int = ..., endIndex: Int = ...): ByteArray
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:91:68 Unresolved reference 'Charsets'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:91:88 Unresolved reference 'closeEntry'.
+e: file:///Users/runner/work/Diftar-ios/Diftar-ios/composeApp/src/commonMain/kotlin/com/example/ui/utils/StudentXlsxExport.kt:111:65 Unresolved reference 'localizedMessage'.
+
+> Task :composeApp:compileKotlinIosSimulatorArm64 FAILED
+gradle/actions: Writing build results to /Users/runner/work/_temp/.gradle-actions/build-results/__run_2-1798466467702.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':composeApp:compileKotlinIosSimulatorArm64'.
+> Compilation finished with errors
+
+* Try:
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+* Exception is:
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':composeApp:compileKotlinIosSimulatorArm64'.
+	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.lambda$executeIfValid$1(ExecuteActionsTaskExecuter.java:130)
+	at org.gradle.internal.Try$Failure.ifSuccessfulOrElse(Try.java:293)
+	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:128)
+	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.execute(ExecuteActionsTaskExecuter.java:116)
+	at org.gradle.api.internal.tasks.execution.ProblemsTaskPathTrackingTaskExecuter.execute(ProblemsTaskPathTrackingTaskExecuter.java:41)
+	at org.gradle.api.internal.tasks.execution.FinalizePropertiesTaskExecuter.execute(FinalizePropertiesTaskExecuter.java:46)
+	at org.gradle.api.internal.tasks.execution.ResolveTaskExecutionModeExecuter.execute(ResolveTaskExecutionModeExecuter.java:51)
+	at org.gradle.api.internal.tasks.execution.SkipTaskWithNoActionsExecuter.execute(SkipTaskWithNoActionsExecuter.java:57)
+	at org.gradle.api.internal.tasks.execution.SkipOnlyIfTaskExecuter.execute(SkipOnlyIfTaskExecuter.java:74)
+	at org.gradle.api.internal.tasks.execution.CatchExceptionTaskExecuter.execute(CatchExceptionTaskExecuter.java:36)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.executeTask(EventFiringTaskExecuter.java:77)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:55)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:52)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter.execute(EventFiringTaskExecuter.java:52)
+	at org.gradle.execution.plan.LocalTaskNodeExecutor.execute(LocalTaskNodeExecutor.java:42)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:331)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:318)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.lambda$execute$0(DefaultTaskExecutionGraph.java:314)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:314)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
+	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:459)
+	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:376)
+	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:111)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
+	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
+	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:313)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
+	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
+	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:46)
+	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:304)
+	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:263)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:127)
+	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
+	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:198)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:198)
+	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
+Caused by: org.jetbrains.kotlin.backend.konan.KonanCompilationException: Compilation finished with errors
+	at org.jetbrains.kotlin.cli.bc.K2Native$Companion.mainNoExitWithRenderer$lambda$0(K2Native.kt:222)
+	at org.jetbrains.kotlin.util.UtilKt.profileIf(Util.kt:22)
+	at org.jetbrains.kotlin.util.UtilKt.profile(Util.kt:16)
+	at org.jetbrains.kotlin.cli.bc.K2Native$Companion.mainNoExitWithRenderer(K2Native.kt:220)
+	at org.jetbrains.kotlin.cli.bc.K2NativeKt.mainNoExitWithGradleRenderer(K2Native.kt:238)
+	at org.jetbrains.kotlin.cli.utilities.MainKt$daemonMain$1.invoke(main.kt:47)
+	at org.jetbrains.kotlin.cli.utilities.MainKt$daemonMain$1.invoke(main.kt:47)
+	at org.jetbrains.kotlin.cli.utilities.MainKt.mainImpl(main.kt:20)
+	at org.jetbrains.kotlin.cli.utilities.MainKt.inProcessMain(main.kt:53)
+	at org.jetbrains.kotlin.cli.utilities.MainKt.daemonMain(main.kt:47)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at org.jetbrains.kotlin.internal.compilerRunner.native.KotlinNativeToolRunner.runInProcess(KotlinNativeToolRunner.kt:178)
+	at org.jetbrains.kotlin.internal.compilerRunner.native.KotlinNativeToolRunner.runTool(KotlinNativeToolRunner.kt:68)
+	at org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile$compile$1.invoke(KotlinNativeTasks.kt:599)
+	at org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile$compile$1.invoke(KotlinNativeTasks.kt:583)
+	at org.jetbrains.kotlin.compilerRunner.ReportUtilsKt.addBuildMetricsForTaskAction(reportUtils.kt:260)
+	at org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile.compile(KotlinNativeTasks.kt:583)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at org.gradle.internal.reflect.JavaMethod.invoke(JavaMethod.java:125)
+	at org.gradle.api.internal.project.taskfactory.StandardTaskAction.doExecute(StandardTaskAction.java:58)
+	at org.gradle.api.internal.project.taskfactory.StandardTaskAction.execute(StandardTaskAction.java:51)
+	at org.gradle.api.internal.project.taskfactory.StandardTaskAction.execute(StandardTaskAction.java:29)
+	at org.gradle.api.internal.tasks.execution.TaskExecution$3.run(TaskExecution.java:244)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:30)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:27)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.run(DefaultBuildOperationRunner.java:48)
+	at org.gradle.api.internal.tasks.execution.TaskExecution.executeAction(TaskExecution.java:229)
+	at org.gradle.api.internal.tasks.execution.TaskExecution.executeActions(TaskExecution.java:212)
+	at org.gradle.api.internal.tasks.execution.TaskExecution.executeWithPreviousOutputFiles(TaskExecution.java:195)
+	at org.gradle.api.internal.tasks.execution.TaskExecution.execute(TaskExecution.java:162)
+	at org.gradle.internal.execution.steps.ExecuteStep.executeInternal(ExecuteStep.java:105)
+	at org.gradle.internal.execution.steps.ExecuteStep.access$000(ExecuteStep.java:44)
+	at org.gradle.internal.execution.steps.ExecuteStep$1.call(ExecuteStep.java:59)
+	at org.gradle.internal.execution.steps.ExecuteStep$1.call(ExecuteStep.java:56)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+	at org.gradle.internal.execution.steps.ExecuteStep.execute(ExecuteStep.java:56)
+	at org.gradle.internal.execution.steps.ExecuteStep.execute(ExecuteStep.java:44)
+	at org.gradle.internal.execution.steps.CancelExecutionStep.execute(CancelExecutionStep.java:42)
+	at org.gradle.internal.execution.steps.TimeoutStep.executeWithoutTimeout(TimeoutStep.java:75)
+	at org.gradle.internal.execution.steps.TimeoutStep.execute(TimeoutStep.java:55)
+	at org.gradle.internal.execution.steps.PreCreateOutputParentsStep.execute(PreCreateOutputParentsStep.java:50)
+	at org.gradle.internal.execution.steps.PreCreateOutputParentsStep.execute(PreCreateOutputParentsStep.java:28)
+	at org.gradle.internal.execution.steps.RemovePreviousOutputsStep.execute(RemovePreviousOutputsStep.java:67)
+	at org.gradle.internal.execution.steps.RemovePreviousOutputsStep.execute(RemovePreviousOutputsStep.java:37)
+	at org.gradle.internal.execution.steps.BroadcastChangingOutputsStep.execute(BroadcastChangingOutputsStep.java:61)
+	at org.gradle.internal.execution.steps.BroadcastChangingOutputsStep.execute(BroadcastChangingOutputsStep.java:26)
+	at org.gradle.internal.execution.steps.CaptureOutputsAfterExecutionStep.execute(CaptureOutputsAfterExecutionStep.java:69)
+	at org.gradle.internal.execution.steps.CaptureOutputsAfterExecutionStep.execute(CaptureOutputsAfterExecutionStep.java:46)
+	at org.gradle.internal.execution.steps.ResolveInputChangesStep.execute(ResolveInputChangesStep.java:40)
+	at org.gradle.internal.execution.steps.ResolveInputChangesStep.execute(ResolveInputChangesStep.java:29)
+	at org.gradle.internal.execution.steps.BuildCacheStep.executeWithoutCache(BuildCacheStep.java:189)
+	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$execute$1(BuildCacheStep.java:75)
+	at org.gradle.internal.Either$Right.fold(Either.java:175)
+	at org.gradle.internal.execution.caching.CachingState.fold(CachingState.java:62)
+	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:73)
+	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:48)
+	at org.gradle.internal.execution.steps.StoreExecutionStateStep.execute(StoreExecutionStateStep.java:46)
+	at org.gradle.internal.execution.steps.StoreExecutionStateStep.execute(StoreExecutionStateStep.java:35)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.executeBecause(SkipUpToDateStep.java:75)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.lambda$execute$2(SkipUpToDateStep.java:53)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:53)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:35)
+	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:37)
+	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:27)
+	at org.gradle.internal.execution.steps.ResolveIncrementalCachingStateStep.executeDelegate(ResolveIncrementalCachingStateStep.java:49)
+	at org.gradle.internal.execution.steps.ResolveIncrementalCachingStateStep.executeDelegate(ResolveIncrementalCachingStateStep.java:27)
+	at org.gradle.internal.execution.steps.AbstractResolveCachingStateStep.execute(AbstractResolveCachingStateStep.java:71)
+	at org.gradle.internal.execution.steps.AbstractResolveCachingStateStep.execute(AbstractResolveCachingStateStep.java:39)
+	at org.gradle.internal.execution.steps.ResolveChangesStep.execute(ResolveChangesStep.java:65)
+	at org.gradle.internal.execution.steps.ResolveChangesStep.execute(ResolveChangesStep.java:36)
+	at org.gradle.internal.execution.steps.ValidateStep.execute(ValidateStep.java:107)
+	at org.gradle.internal.execution.steps.ValidateStep.execute(ValidateStep.java:56)
+	at org.gradle.internal.execution.steps.AbstractCaptureStateBeforeExecutionStep.execute(AbstractCaptureStateBeforeExecutionStep.java:64)
+	at org.gradle.internal.execution.steps.AbstractCaptureStateBeforeExecutionStep.execute(AbstractCaptureStateBeforeExecutionStep.java:43)
+	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.executeWithNonEmptySources(AbstractSkipEmptyWorkStep.java:125)
+	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.execute(AbstractSkipEmptyWorkStep.java:61)
+	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.execute(AbstractSkipEmptyWorkStep.java:36)
+	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsStartedStep.execute(MarkSnapshottingInputsStartedStep.java:38)
+	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.execute(LoadPreviousExecutionStateStep.java:36)
+	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.execute(LoadPreviousExecutionStateStep.java:23)
+	at org.gradle.internal.execution.steps.HandleStaleOutputsStep.execute(HandleStaleOutputsStep.java:75)
+	at org.gradle.internal.execution.steps.HandleStaleOutputsStep.execute(HandleStaleOutputsStep.java:41)
+	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.lambda$execute$0(AssignMutableWorkspaceStep.java:35)
+	at org.gradle.api.internal.tasks.execution.TaskExecution$4.withWorkspace(TaskExecution.java:289)
+	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.execute(AssignMutableWorkspaceStep.java:31)
+	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.execute(AssignMutableWorkspaceStep.java:22)
+	at org.gradle.internal.execution.steps.ChoosePipelineStep.execute(ChoosePipelineStep.java:40)
+	at org.gradle.internal.execution.steps.ChoosePipelineStep.execute(ChoosePipelineStep.java:23)
+	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.lambda$execute$2(ExecuteWorkBuildOperationFiringStep.java:67)
+	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.execute(ExecuteWorkBuildOperationFiringStep.java:67)
+	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.execute(ExecuteWorkBuildOperationFiringStep.java:39)
+	at org.gradle.internal.execution.steps.IdentityCacheStep.execute(IdentityCacheStep.java:46)
+	at org.gradle.internal.execution.steps.IdentityCacheStep.execute(IdentityCacheStep.java:34)
+	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:48)
+	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:35)
+	at org.gradle.internal.execution.impl.DefaultExecutionEngine$1.execute(DefaultExecutionEngine.java:64)
+	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:127)
+	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.execute(ExecuteActionsTaskExecuter.java:116)
+	at org.gradle.api.internal.tasks.execution.ProblemsTaskPathTrackingTaskExecuter.execute(ProblemsTaskPathTrackingTaskExecuter.java:41)
+	at org.gradle.api.internal.tasks.execution.FinalizePropertiesTaskExecuter.execute(FinalizePropertiesTaskExecuter.java:46)
+	at org.gradle.api.internal.tasks.execution.ResolveTaskExecutionModeExecuter.execute(ResolveTaskExecutionModeExecuter.java:51)
+	at org.gradle.api.internal.tasks.execution.SkipTaskWithNoActionsExecuter.execute(SkipTaskWithNoActionsExecuter.java:57)
+	at org.gradle.api.internal.tasks.execution.SkipOnlyIfTaskExecuter.execute(SkipOnlyIfTaskExecuter.java:74)
+	at org.gradle.api.internal.tasks.execution.CatchExceptionTaskExecuter.execute(CatchExceptionTaskExecuter.java:36)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.executeTask(EventFiringTaskExecuter.java:77)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:55)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter$1.call(EventFiringTaskExecuter.java:52)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+	at org.gradle.api.internal.tasks.execution.EventFiringTaskExecuter.execute(EventFiringTaskExecuter.java:52)
+	at org.gradle.execution.plan.LocalTaskNodeExecutor.execute(LocalTaskNodeExecutor.java:42)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:331)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$InvokeNodeExecutorsAction.execute(DefaultTaskExecutionGraph.java:318)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.lambda$execute$0(DefaultTaskExecutionGraph.java:314)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:314)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
+	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:459)
+	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:376)
+	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:111)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
+	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
+	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:313)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
+	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
+	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:46)
+	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:304)
+	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:263)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:127)
+	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
+	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:198)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:198)
+	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
+
+
+BUILD FAILED in 3m 31s
+9 actionable tasks: 9 executed
