@@ -1,5 +1,7 @@
 package com.example.data.concours
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
 import android.content.Context
 import com.google.android.play.core.assetpacks.AssetPackManagerFactory
 import java.io.File

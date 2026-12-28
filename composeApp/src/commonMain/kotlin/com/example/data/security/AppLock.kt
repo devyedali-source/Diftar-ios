@@ -1,5 +1,7 @@
 package com.example.data.security
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
 import android.content.Context
 
 /** حماية شاشة التطبيق (بصمة / رمز قفل الهاتف): مطفأة افتراضيًا، ويفعّلها المستخدم من الشاشة الرئيسية. */

@@ -2,7 +2,6 @@ package com.example.data.security
 
 import com.example.compat.*
 import kotlinx.coroutines.IO
-
 import com.google.firebase.auth.FirebaseAuth
 
 /**

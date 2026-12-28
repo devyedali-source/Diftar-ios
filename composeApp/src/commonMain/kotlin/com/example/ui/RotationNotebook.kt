@@ -1,5 +1,8 @@
 package com.example.ui
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /**
  * دفتر الدوران (بأيدي التلاميذ): كل صفحة تحمل اسم التلميذ والتاريخ ودرسان،
  * لكل درس عنوان وملخص وتمارين مصححة، ثم خانة «إلخ». دفتر عربي أو فرنسي.

@@ -743,7 +743,6 @@ object UiFrench {
         "في الكشوف واللوائح" to "Dans les relevés et les listes",
         "يظهر «غ|م» و«غ|غ|م» في الخانات، ويُشرح معناهما أسفل الجدول قبل التوقيعات." to "« A|J » et « A|NJ » apparaissent dans les cases, et leur sens est expliqué sous le tableau, avant les signatures.",
 
-
         "لوائح المجموعات" to "Listes des groupes",
         "🎤 المنشدين 📥" to "🎤 Chorale de la classe 📥",
         "🎯 الكفاية: {0}" to "🎯 Compétence : {0}",

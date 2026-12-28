@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمات فرنسية إضافية للواجهات (الجزء ARS). */
 internal fun frPartARS(m: MutableMap<String, String>) {
     m["لا يوجد اتصال بالإنترنت. لم يُرسل الطلب، أعد المحاولة عند توفر الشبكة."] = "Pas de connexion internet. La demande n'a pas été envoyée, réessayez quand le réseau sera disponible."

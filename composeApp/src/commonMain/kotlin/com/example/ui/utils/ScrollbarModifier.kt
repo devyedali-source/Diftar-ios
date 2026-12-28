@@ -1,5 +1,7 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
 import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent

@@ -2,7 +2,6 @@ package com.example.ui
 
 import com.example.compat.*
 import kotlinx.coroutines.IO
-
 import com.example.ui.utils.BiFr
 
 /**
@@ -125,7 +124,6 @@ object BiHtml {
         else -> "Trimestre : " + v.trim()
     }
 
-
     // ---- نقل اسم المدرسة بالحروف اللاتينية (تقريبي، لأن العربية تُكتب بلا حركات) ----
     private val cons: Map<Char, String> = mapOf(
         'ب' to "b", 'ت' to "t", 'ث' to "th", 'ج' to "dj", 'ح' to "h", 'خ' to "kh", 'د' to "d", 'ذ' to "dh",
@@ -178,6 +176,8 @@ object BiHtml {
     }
 
     /** يُحوّل كل كلمة عربية في اسم المدرسة إلى حروف لاتينية، ويُبقي الأرقام والحروف اللاتينية كما هي. */
+    fun translitName(name: String): String = translit(name)
+
     private fun translit(name: String): String =
         name.trim().split(Regex("\\s+")).joinToString(" ") { translitWord(it) }
 

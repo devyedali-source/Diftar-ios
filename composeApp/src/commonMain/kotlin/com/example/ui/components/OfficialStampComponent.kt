@@ -2,7 +2,6 @@ package com.example.ui.components
 
 import com.example.compat.*
 import kotlinx.coroutines.IO
-
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -1071,7 +1070,6 @@ fun OfficialStampSettingsSection(
         }
     }
 }
-
 
 /** اختيار توقيع خطي (21 توقيعًا عربيًا) للاسم المكتوب؛ يظهر أسفل الطابع في اللوائح والدفاتر. */
 @Composable

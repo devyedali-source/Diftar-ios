@@ -6,7 +6,6 @@ import com.example.ui.utils.uiT
 import com.example.ui.utils.BiText
 import com.example.ui.utils.BiFr
 import com.example.ui.utils.uiTf
-
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -182,7 +181,6 @@ private fun AnnualPlanningScreenContent(
     viewModel: com.example.ui.TeacherViewModel? = null
 ) {
     val context = LocalContext.current
-
 
     // Screen Security Enforcer (FLAG_SECURE) to prevent screenshotting, recording, and recent app previews
     DisposableEffect(Unit) {
@@ -2783,7 +2781,6 @@ private data class QuadColor(
     val badgeColor: Color
 )
 
-
 /** شارتان صغيرتان: كم درسًا له كتاب وكم درسًا له سبورة (من إجمالي الدروس). */
 @Composable
 internal fun ContentChips(books: Int, boards: Int, total: Int) {
@@ -2823,13 +2820,11 @@ internal fun LessonContentChips(hasBook: Boolean, hasBoard: Boolean) {
     }
 }
 
-
 /** اسم المادة في التخطيط السنوي: الفرنسية تُكتب Français وليس بالعربية */
 private fun planningSubjectLabel(matiere: String): String {
     val ar = com.example.data.planning.canonical.OfficialAnnualPlanningRepository.mapMatiereToArabic(matiere)
     return if (ar == "اللغة الفرنسية") "Français" else ar
 }
-
 
 /** بند محطة الإدماج/التقويم/العلاج المُولَّد (ليس تحضير درس) */
 private fun isStationInst(i: com.example.data.planning.canonical.CanonicalLessonInstance): Boolean =
@@ -2924,7 +2919,6 @@ private fun weekBadgeFr(type: String, completed: Boolean): String = when (type) 
     else -> if (completed) "Semaine achevée" else "Leçons et enseignement"
 }
 
-
 @Composable
 private fun FavoriteStarButton(isFav: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(32.dp)) {
@@ -3018,7 +3012,6 @@ private fun FavoritesScreen(
         }
     }
 }
-
 
 /** عرض «حسب الكفايات»: لكل كفاية بطاقة (رمزها ونصها وأسبوع انتهائها) تحتها وحدات الفصل المفتوح فقط */
 @Composable

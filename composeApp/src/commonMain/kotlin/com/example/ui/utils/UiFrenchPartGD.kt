@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمات فرنسية إضافية للواجهات (الجزء GD). */
 internal fun frPartGD(m: MutableMap<String, String>) {
     m["لم يتم تسجيل الدخول بحساب Google. يرجى تسجيل الدخول أولاً."] = "Vous n'êtes pas connecté avec un compte Google. Veuillez d'abord vous connecter."

@@ -6,7 +6,6 @@ import androidx.compose.foundation.verticalScroll
 import com.example.ui.utils.verticalScrollbar
 import com.example.ui.utils.uiT
 import com.example.ui.utils.uiTf
-
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -1392,7 +1391,6 @@ private fun TimetableSlotCard(
         }
     }
 }
-
 
 /**
  * يجمع حصص الفرنسية في اليوم [day]: كل حصة فرنسية خارجه تبدّل مكانها بحصة غير فرنسية فيه

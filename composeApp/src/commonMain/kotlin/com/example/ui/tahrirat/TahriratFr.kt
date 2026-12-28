@@ -1,5 +1,8 @@
 package com.example.ui.tahrirat
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمة نصوص «تحريراتي» إلى الفرنسية (تُضاف إلى UiFrench.map). */
 object TahriratFr {
     val map: Map<String, String> by lazy {

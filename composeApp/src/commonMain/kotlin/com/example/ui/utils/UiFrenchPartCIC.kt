@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمات فرنسية إضافية للواجهات (الجزء CIC). */
 internal fun frPartCIC(m: MutableMap<String, String>) {
     m["ستُحفظ البيانات الجديدة فوراً. يمكنك تصحيحها مباشرة مرة أخرى ما دام القسم غير مفعّل، وبعد التفعيل يحتاج أي تصحيح موافقة المدير."] = "Les nouvelles données seront enregistrées immédiatement. Vous pouvez les corriger directement à nouveau tant que la classe n'est pas activée ; après l'activation, toute correction nécessite l'accord du directeur.\n\n"

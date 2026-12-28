@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
 import android.annotation.SuppressLint
 import android.webkit.WebView
 import androidx.compose.foundation.border

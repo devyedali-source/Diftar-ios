@@ -1,5 +1,7 @@
 package com.example.data.tahrirat
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Entity

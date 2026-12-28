@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمات فرنسية إضافية للواجهات (الجزء VM). */
 internal fun frPartVM(m: MutableMap<String, String>) {
     m["جاري العمل..."] = "Traitement en cours..."

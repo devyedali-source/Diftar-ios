@@ -1,5 +1,7 @@
 package com.example.data.concours
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory

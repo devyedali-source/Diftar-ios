@@ -5,7 +5,6 @@ import com.example.compat.*
 import kotlinx.coroutines.IO
 import com.example.ui.utils.uiT
 import com.example.ui.utils.uiTf
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,7 +67,6 @@ import com.example.data.planning.LessonProposalRepository
 import com.example.data.planning.OfficialPlanningHierarchyAdapter
 import com.example.data.planning.PedagogicalStationData
 import com.example.data.planning.RemediationProposal
-
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1842,7 +1840,6 @@ private fun RemediationProposalCard(
     }
 }
 
-
 /** عنوان قسم صفحات الكتاب (يظهر بعد ورقة التحضير). */
 @Composable
 private fun BookPagesHeader(bp: com.example.data.planning.LessonBookPages, isFrench: Boolean, isGuide: Boolean = false) {
@@ -1943,7 +1940,6 @@ private fun BookPageImage(book: String, page: Int) {
     }
 }
 
-
 /**
  * تقريب الشاشة: قرص بإصبعين للتكبير والتصغير (من 1× إلى 3×)، سحب بإصبع واحد للتنقل جانبيًا
  * عند التكبير، والنقر مرتين للتكبير أو للعودة إلى الحجم العادي. التمرير الطولي يبقى كما هو.
@@ -2023,7 +2019,6 @@ internal fun ZoomableSheet(content: @Composable () -> Unit) {
         }
     }
 }
-
 
 /** عرض صفحات الكتاب المرتبطة بالتحضير في شاشة مستقلة، مع التقريب بإصبعين. */
 @Composable

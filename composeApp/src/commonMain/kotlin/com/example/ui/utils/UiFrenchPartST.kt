@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمات فرنسية إضافية (الجزء ST): رسائل النظام والقفل والاستيراد. */
 internal fun frPartST(m: MutableMap<String, String>) {
     m["تمت استعادة بياناتك من Google Drive آخر مزامنة: {0}"] = "Vos données ont été restaurées depuis Google Drive ✅\nDernière synchronisation : {0}"

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -344,7 +346,6 @@ private fun ZoomablePage(code: String, page: Int, onClose: () -> Unit) {
         }
     }
 }
-
 
 /** سطر من حل الفرنسية المكتوب: «# » عنوان، «* » ملاحظة، «- » بند، وإلا فقرة؛ كله من اليسار إلى اليمين. */
 @Composable

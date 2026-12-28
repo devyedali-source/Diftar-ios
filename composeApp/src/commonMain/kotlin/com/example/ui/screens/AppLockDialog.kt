@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*

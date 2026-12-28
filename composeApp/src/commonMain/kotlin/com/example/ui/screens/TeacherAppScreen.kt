@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import com.example.compat.*
 import kotlinx.coroutines.IO
-
 import androidx.compose.ui.graphics.asImageBitmap
 import com.example.ui.DoubleSlips
 import com.example.ui.utils.verticalScrollbar
@@ -11,7 +10,6 @@ import com.example.ui.utils.uiTf
 import com.example.ui.utils.BiText
 import com.example.ui.utils.BiTextA
 import com.example.ui.utils.BiFr
-
 import com.example.ui.utils.AppLocalization
 import com.example.ui.TeacherInfo
 import com.example.ui.components.OfficialStampSettingsSection
@@ -156,8 +154,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.*
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -188,7 +184,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.example.R
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -238,7 +233,6 @@ fun getLevelArabicName(level: Int, lang: String = "ar"): String {
         else -> "السنة $level"
     }
 }
-
 
 @Composable
 fun CustomTopAppBar(
@@ -352,7 +346,6 @@ fun MauritaniaSeal(modifier: Modifier = Modifier) {
     }
 }
 
-
 private fun isNetworkAvailable(context: android.content.Context): Boolean {
     return try {
         val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
@@ -371,7 +364,6 @@ private fun isNetworkAvailable(context: android.content.Context): Boolean {
         true
     }
 }
-
 
 @Composable
 fun TeacherAppScreen(
@@ -605,7 +597,6 @@ fun UnifiedSyncProgressDialog(
         }
     }
 }
-
 
 @Composable
 fun InnerTeacherAppScreenContent(
@@ -1009,7 +1000,6 @@ fun InnerTeacherAppScreenContent(
                                 color = BentoPrimaryDesc,
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
                             )
-
 
                             Spacer(modifier = Modifier.height(6.dp))
 
@@ -2343,7 +2333,6 @@ fun InnerTeacherAppScreenContent(
 
 // AnnualPlanningSubview is now implemented in AnnualPlanningSubview.kt
 
-
 @Composable
 private fun PullListButton(label: String, onDismiss: () -> Unit, onClick: () -> Unit) {
     Button(
@@ -2357,7 +2346,6 @@ private fun PullListButton(label: String, onDismiss: () -> Unit, onClick: () -> 
         Text(uiT(label), fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
-
 
 @Composable
 fun ClassStudentsSubview(
@@ -4005,8 +3993,6 @@ private fun DetailItem(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     }
 }
 
-
-
 /** نافذة دفتر غياب المعلمين (من وثائق المدير). */
 @Composable
 fun TeachersRegisterDialog(section: ClassSection, viewModel: TeacherViewModel, onDismiss: () -> Unit) {
@@ -5557,7 +5543,6 @@ fun AcademicYearSelectorDropdown(
         }
     }
 }
-
 
 @Composable
 fun AbsenceCellDisplay(kind: Int, onClick: () -> Unit) {
@@ -7131,7 +7116,6 @@ OutlinedTextField(
                             }
                         }
                     }
-
 
                 }
             }
@@ -8753,7 +8737,6 @@ fun SubjectsTab(
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
 
-
         val sharedPrefs = remember(context) { context.getSharedPreferences("teacher_settings_prefs", android.content.Context.MODE_PRIVATE) }
         var subjectName by remember { mutableStateOf("") }
         var selectedLevel by remember { mutableStateOf(sharedPrefs.getInt("last_subject_level", 1)) }
@@ -8853,7 +8836,6 @@ fun SubjectsTab(
                 }
             }
 
-
             if (adminTab == 2) {
                 item {
                     AdminStatsTabContent(viewModel = viewModel)
@@ -8872,21 +8854,10 @@ fun SubjectsTab(
                 }
             }
 
-
-
-
-
-
             item {
                 AppFooter()
             }
         }
-
-
-
-
-
-
 
         Unit
     }
@@ -10164,14 +10135,6 @@ fun EnhancedReportsTab(
                                 }
                             }
 
-
-
-
-
-
-
-
-
                             // Toggle: هل تريد الدرجات من 10؟
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
@@ -10204,7 +10167,6 @@ fun EnhancedReportsTab(
                                     )
                                 }
                             }
-
 
                             // Segmented row for term-specific remarks configuration
                             Row(
@@ -10556,7 +10518,6 @@ Row(
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-
         var expandedReportTermDropdown by remember { mutableStateOf(false) }
             val isReportTerm4Active = activeClass?.isTerm4Activated == true
             val isReportTerm3Active = activeClass?.isTerm3Activated == true
@@ -10738,7 +10699,6 @@ Row(
                             }
                         }
                     }
-
 
                 }
             }
@@ -12616,7 +12576,6 @@ fun TeacherLoginSignupScreen(viewModel: TeacherViewModel) {
 }
 }
 
-
 @Composable
 fun AdminStatsTabContent(viewModel: TeacherViewModel) {
     val allClasses by viewModel.allClassesForStats.collectAsState()
@@ -12725,7 +12684,6 @@ fun AdminStatsTabContent(viewModel: TeacherViewModel) {
                     )
                 }
             }
-
 
             if ((isLoadingStats || isLoadingCounts) && allClasses.isEmpty()) {
                 Box(
@@ -14720,7 +14678,6 @@ fun SingleRequestActivationView(
     }
 }
 
-
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationsListScreen(
@@ -15269,8 +15226,6 @@ fun ExchangeRequestApprovalView(
     }
 }
 
-
-
 /** يحسب السن تلقائياً من تاريخ الميلاد المكتوب (yyyy/mm/dd أو dd/mm/yyyy بفاصل / أو - أو .). يعيد null إن تعذّرت القراءة. */
 /** السن بالسنوات من تاريخ الميلاد المكتوب، أو null إن تعذّرت القراءة. */
 internal fun studentAgeYears(birth: String?): Int? {
@@ -15304,7 +15259,6 @@ internal fun studentAgeText(birth: String?): String? {
     }
     return unit
 }
-
 
 /** نافذة اختيار شكل (عربي / مزدوج) مع صورة توضيحية لكل شكل. تضبط DoubleSlips.enabled ثم تنفّذ السحب. */
 @Composable
@@ -15363,7 +15317,6 @@ fun SlipTypePickerDialog(
     )
 }
 
-
 /** نافذة تأكيد اسم المدرسة بالفرنسية قبل سحب وثيقة مزدوجة (تحفظ التصحيح لكل الوثائق). */
 @Composable
 fun FrSchoolConfirmDialog(slipClass: ClassSection, onDismiss: () -> Unit, onConfirm: () -> Unit) {
@@ -15388,7 +15341,6 @@ fun FrSchoolConfirmDialog(slipClass: ClassSection, onDismiss: () -> Unit, onConf
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
 }
-
 
 /** زر تبديل اللغة: «العربية» (واجهة عربية فقط) أو «Français» (الفرنسية تحت العربية / شاشة الدخول بالفرنسية). */
 @Composable

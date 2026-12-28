@@ -4,7 +4,6 @@ import com.example.compat.*
 import kotlinx.coroutines.IO
 import com.example.ui.utils.uiT
 import com.example.ui.utils.uiTf
-
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -1120,7 +1119,6 @@ fun TargetWilayaOffersSubview(
                             }
                         }
                     }
-
 
                 }
             }

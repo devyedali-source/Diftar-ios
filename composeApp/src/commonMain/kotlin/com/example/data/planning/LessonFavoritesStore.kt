@@ -1,5 +1,7 @@
 package com.example.data.planning
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
 import android.content.Context
 
 /** العناوين المفضلة للمعلم: محلية على هذا الجهاز، لكل قسم. */

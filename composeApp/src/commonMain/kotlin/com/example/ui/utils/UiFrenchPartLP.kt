@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمات فرنسية إضافية للواجهات (الجزء LP). */
 internal fun frPartLP(m: MutableMap<String, String>) {
     m["المجال العام"] = "Domaine général"

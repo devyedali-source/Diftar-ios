@@ -1,5 +1,7 @@
 package com.example.data.models
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
 import androidx.room.Entity
 import androidx.room.Index
 

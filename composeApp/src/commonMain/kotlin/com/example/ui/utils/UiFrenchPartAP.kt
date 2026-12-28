@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمات فرنسية إضافية للواجهات (الجزء AP). */
 internal fun frPartAP(m: MutableMap<String, String>) {
     m["الرجوع"] = "Retour"

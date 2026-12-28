@@ -2,7 +2,6 @@ package com.example.ui.utils
 
 import com.example.compat.*
 import kotlinx.coroutines.IO
-
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Text
@@ -408,7 +407,6 @@ object BiFr {
         "قواعد النحو والصرف" to "Grammaire arabe"
     )
 
-
     /** أسماء الولايات والمقاطعات بالفرنسية (حسب القائمة الرسمية). */
     private val geo: Map<String, String> = mapOf(
         "الحوض الشرقي" to "Hodh Ech Chargui", "الحوض الغربي" to "Hodh El Gharbi", "لعصابه" to "Assaba",
@@ -638,7 +636,6 @@ fun BiText(
         )
     }
 }
-
 
 /** مثل BiText لكن يرث حجم الخط من السياق إن لم يُحدَّد (للتحويل التلقائي للأزرار والنصوص). */
 @Composable

@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** صفحة أناشيد ومحفوظات السنة الدراسية: نصوص فقط بتصميم خاص، بلا غلاف ولا رأسية. */
 object HymnsPdf {
     // (اللون الأساسي، اللون الفاتح للصفوف)

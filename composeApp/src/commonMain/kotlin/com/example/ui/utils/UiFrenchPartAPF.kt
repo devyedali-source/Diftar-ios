@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمات فرنسية إضافية للواجهات (الجزء APF). */
 internal fun frPartAPF(m: MutableMap<String, String>) {
     m["بنكيلي"] = "Bankily"

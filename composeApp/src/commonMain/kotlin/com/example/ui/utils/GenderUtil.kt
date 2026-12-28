@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /**
  * مرجع واحد لجنس التلميذ في كل التطبيق (العدّ والأيقونات والكشوف).
  * قد تصل قيمة الجنس بصيغ مختلفة (أنثى، انثى، بنت، F، Fille...) من لوائح مستوردة أو نسخ قديمة،

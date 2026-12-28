@@ -2,7 +2,6 @@ package com.example.ui
 
 import com.example.compat.*
 import kotlinx.coroutines.IO
-
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -2038,7 +2037,6 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-
     fun triggerUnifiedSync(context: SyncContext = SyncContext.GENERAL) {
         if (!isNetworkAvailable() && context == SyncContext.LOGOUT) {
             return
@@ -2168,7 +2166,6 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
                     e.printStackTrace()
                 }
 
-
                 val currentClasses = _classSections.value
                 val currentSubjects = _subjects.value
                 val currentCustomizations = _customizations.value
@@ -2202,7 +2199,6 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-
     fun retryInitialSync() {
         val user = _currentUser.value ?: return
         if (!isNetworkAvailable()) {
@@ -2228,7 +2224,6 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-
     // --- Core Database Flows ---
     val classSections: StateFlow<List<ClassSection>> = _classSections.asStateFlow()
 
@@ -2239,7 +2234,6 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
     val grades: StateFlow<List<Grade>> = _grades.asStateFlow()
 
     val customizations: StateFlow<List<ClassSubjectCustomization>> = _customizations.asStateFlow()
-
 
     fun updateOutOfTen(value: Boolean) {
         _isOutOfTen.value = value
@@ -6828,8 +6822,6 @@ data class ClassSectionForStats(
         return paid
     }
 }
-
-
 
 data class PaymentRequestItem(
     val classId: Long,

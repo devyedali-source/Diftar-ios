@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمات فرنسية إضافية للواجهات (الجزء TAS). */
 internal fun frPartTAS(m: MutableMap<String, String>) {
     m["السنة الأولى"] = "1re année"

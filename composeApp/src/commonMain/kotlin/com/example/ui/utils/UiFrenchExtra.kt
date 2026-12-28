@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمات فرنسية إضافية لعبارات الواجهة (المفتاح = النص العربي كما يظهر؛ {0} {1} للمتغيرات). */
 object UiFrenchExtra {
     val map: Map<String, String> by lazy {

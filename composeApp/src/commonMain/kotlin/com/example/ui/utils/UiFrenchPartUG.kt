@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمات فرنسية إضافية للواجهات (الجزء UG). */
 internal fun frPartUG(m: MutableMap<String, String>) {
     m["ماذا يفعل زر الإعدادات؟"] = "⚙️ Que fait le bouton Paramètres ?"

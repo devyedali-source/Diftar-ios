@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمات فرنسية إضافية للواجهات (الجزء B2). */
 internal fun frPartB2(m: MutableMap<String, String>) {
     m["عند تفعيل هذه الحماية تظهر الشاشة الخضراء الموضحة أعلاه كلما فتحت التطبيق، ولا يفتح إلا ببصمتك أو وجهك أو رمز قفل هاتفك."] = "Lorsque cette protection est activée, l'écran vert montré ci-dessus apparaît à chaque ouverture de l'application, et elle ne s'ouvre qu'avec votre empreinte, votre visage ou le code de verrouillage de votre téléphone."

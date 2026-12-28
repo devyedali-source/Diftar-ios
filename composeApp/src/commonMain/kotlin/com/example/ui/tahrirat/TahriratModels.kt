@@ -1,5 +1,7 @@
 package com.example.ui.tahrirat
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
 import com.example.data.tahrirat.DocType
 
 /** نوع المادة الدراسية في الابتدائي: يحدد أدوات الكتابة التي تُعرض للمعلم وهياكل الأوراق الجاهزة. */

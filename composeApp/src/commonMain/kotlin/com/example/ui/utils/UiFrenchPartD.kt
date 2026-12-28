@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمات فرنسية إضافية (الجزء D). */
 internal fun frPartD(m: MutableMap<String, String>) {
     m["اسم الطالب,المعدل العام,الرتبة في الصف"] = "Nom de l'élève,Moyenne générale,Rang dans la classe"

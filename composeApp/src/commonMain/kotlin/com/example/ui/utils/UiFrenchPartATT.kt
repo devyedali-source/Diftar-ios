@@ -1,5 +1,8 @@
 package com.example.ui.utils
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
+
 /** ترجمات فرنسية إضافية للواجهات (الجزء ATT). */
 internal fun frPartATT(m: MutableMap<String, String>) {
     m["الاثنين"] = "Lundi"

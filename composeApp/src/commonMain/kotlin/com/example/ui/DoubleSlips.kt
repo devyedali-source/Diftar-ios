@@ -1,5 +1,7 @@
 package com.example.ui
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
 import android.content.Context
 import com.example.data.models.ClassSection
 import com.example.ui.utils.BiFr

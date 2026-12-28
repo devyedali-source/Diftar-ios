@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import kotlinx.coroutines.IO
+import com.example.compat.*
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
