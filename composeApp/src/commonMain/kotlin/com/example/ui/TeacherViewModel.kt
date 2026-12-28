@@ -5665,6 +5665,22 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
             .addOnFailureListener { e -> cb(null, null, e.message ?: "تعذّر الاتصال") }
     }
 
+    /**
+     * استماع لحظي للطلب بدل جلب واحد: يعرض فورًا ما في ذاكرة الهاتف (إن وُجد)، وإن كان الإنترنت ضعيفًا
+     * يبقى منتظرًا ويكتمل وحده عند وصول الشبكة، بلا رسالة «offline». لا يكتب شيئًا في الخادم.
+     * cb(طلب، حالة، خطأ، منالذاكرة)؛ «غير موجود» لا يُعلَن إلا من الخادم نفسه.
+     */
+    fun listenPayRequestById(id: String, cb: (PaymentRequest?, String?, String?, Boolean) -> Unit): ListenerRegistration {
+        return FirebaseFirestore.getInstance().collection("activation_requests").document(id)
+            .addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { d, err ->
+                if (err != null) { cb(null, null, err.message ?: "تعذّر الاتصال", false); return@addSnapshotListener }
+                if (d == null) return@addSnapshotListener
+                val fromCache = d.metadata.isFromCache
+                if (!d.exists()) { cb(null, null, null, fromCache); return@addSnapshotListener }
+                cb(parsePayRequest(d, "class"), d.getString("status"), null, fromCache)
+            }
+    }
+
     private var classPayList: List<PaymentRequest> = emptyList()
     private var coursePayList: List<PaymentRequest> = emptyList()
     private var coursePayListener: ListenerRegistration? = null

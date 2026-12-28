@@ -147,19 +147,16 @@ fun AdminBulkRequestView(requestId: String, viewModel: TeacherViewModel, onClose
     var finished by remember(requestId) { mutableStateOf(false) }
     var attempt by remember(requestId) { mutableStateOf(0) }
 
-    // جلب مباشر للطلب مع إعادة محاولة تلقائية كل 8 ثوانٍ إذا كان الإنترنت ضعيفًا
-    LaunchedEffect(requestId, attempt) {
+    // استماع لحظي: يفتح فورًا من ذاكرة الهاتف إن وُجد الطلب، ويكتمل وحده حين تصل الشبكة (بلا انتظار ولا رسالة خطأ)
+    androidx.compose.runtime.DisposableEffect(requestId, attempt) {
         loading = true
-        var done = false
-        while (!done && !finished) {
-            val gotIt = kotlinx.coroutines.CompletableDeferred<Boolean>()
-            viewModel.fetchPayRequestById(requestId) { r, st, err ->
-                if (err == null) { req = r; status = st; loadError = null; notFound = (r == null && st == null); gotIt.complete(true) }
-                else { loadError = err; gotIt.complete(false) }
-            }
-            val ok = kotlinx.coroutines.withTimeoutOrNull(15000) { gotIt.await() } ?: false
-            if (ok) { done = true; loading = false } else { loading = false; kotlinx.coroutines.delay(8000); loading = true }
+        val reg = viewModel.listenPayRequestById(requestId) { r, st, err, fromCache ->
+            if (err != null) { loadError = err; return@listenPayRequestById }
+            loadError = null
+            if (r != null) { req = r; status = st; notFound = false; loading = false }
+            else if (!fromCache) { req = null; status = null; notFound = true; loading = false }
         }
+        onDispose { reg.remove() }
     }
 
     Column(
@@ -177,8 +174,7 @@ fun AdminBulkRequestView(requestId: String, viewModel: TeacherViewModel, onClose
             )
             notFound -> Text("هذا الطلب غير موجود على الخادم (حُذف أو انتهت مهلته).", fontWeight = FontWeight.Bold, color = Color(0xFFB71C1C))
             else -> {
-                Text(if (loadError != null) "الإنترنت ضعيف... أعيد المحاولة تلقائيًا ⏳" else "جاري تحميل الطلب...", color = Color.Gray, fontWeight = FontWeight.Bold)
-                if (loadError != null) Text(loadError!!, fontSize = 11.sp, color = Color.Gray)
+                Text(if (loadError != null) "الإنترنت ضعيف... سيظهر الطلب تلقائيًا فور وصول الشبكة ⏳" else "جاري تحميل الطلب... (يظهر تلقائيًا عند وصول الشبكة)", color = Color.Gray, fontWeight = FontWeight.Bold)
                 OutlinedButton(onClick = { attempt++ }, modifier = Modifier.fillMaxWidth()) { Text("إعادة المحاولة الآن") }
             }
         }
