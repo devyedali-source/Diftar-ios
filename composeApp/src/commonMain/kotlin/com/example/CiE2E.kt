@@ -22,6 +22,7 @@ object CiE2E {
     fun maybeRun(vm: TeacherViewModel) {
         if (started || !PlatformApi.ciFlag("DAFTAR_CI_E2E")) return
         started = true
+        if (PlatformApi.ciFlag("DAFTAR_CI_FR")) vm.setAppLanguage("fr")
         CoroutineScope(Dispatchers.Main).launch {
             try {
                 delay(4000)
