@@ -2,6 +2,9 @@ name: UI sizes (iPhone simulators)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ sync-android-dec ]
+    paths: [ ".github/workflows/ui-sizes.yml" ]
 
 permissions:
   contents: write
