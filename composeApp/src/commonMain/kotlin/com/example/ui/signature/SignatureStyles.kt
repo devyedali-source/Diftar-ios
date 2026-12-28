@@ -1,33 +1,42 @@
 package com.example.ui.signature
 
-import kotlinx.coroutines.IO
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
 import com.example.compat.*
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.Typeface
-import android.util.Base64
-import androidx.core.graphics.PathParser
-import java.io.ByteArrayOutputStream
 
 /**
  * توقيعات عربية: اسم المعلم بخط مائل + خط زخرفة واحد متصل وملتوٍ تحته (21 توقيعًا).
- * رقم التوقيع 0 = بدون توقيع، والافتراضي 1. الخطوط في assets/signature_fonts/sNN.ttf
+ * رقم التوقيع 0 = بدون توقيع، والافتراضي 1. الخطوط في files/signature_fonts/sNN.ttf
+ * نسخة الآيفون: الشاشة تُرسم بـ Compose، والـ HTML/PDF بـ SVG مضمَّن (نفس المواصفات).
  */
 object SignatureStyles {
     const val COUNT = 21
     const val NONE = 0
     const val DEFAULT = 1
 
-    private const val INK = 0xFF153E90.toInt()
+    private const val INK = 0xFF153E90
     private const val W = 300f
     private const val H = 120f
 
     /** (رقم الخط، ميلان، حجم الخط، سُمك الحبر، رقم الزخرفة، دوران) */
-    private data class Spec(val font: Int, val skew: Float, val size: Float, val ink: Float, val flourish: Int, val rot: Float)
+    private class Spec(val font: Int, val skew: Float, val size: Float, val ink: Float, val flourish: Int, val rot: Float)
 
     private val SPECS = listOf(
         Spec(2, 14f, 46f, .9f, 1, -3f), Spec(10, 10f, 38f, .6f, 2, -2f), Spec(19, 8f, 40f, .5f, 3, -4f),
@@ -39,7 +48,6 @@ object SignatureStyles {
         Spec(17, 16f, 46f, 1.0f, 5, -3f), Spec(10, 18f, 38f, 1.0f, 6, -4f), Spec(19, 14f, 40f, .9f, 7, -3f)
     )
 
-    // كلها خط واحد متصل فيه التواءات وحلقة (مساحة 300×120)
     private val FLOURISH = mapOf(
         1 to "M24,96 C70,62 120,112 170,84 C215,60 262,96 286,70 C300,58 270,48 258,66 C246,86 292,104 270,108",
         2 to "M30,104 C60,70 100,120 140,92 C175,68 150,52 138,70 C126,90 190,112 236,86 C262,70 282,78 288,66",
@@ -50,57 +58,81 @@ object SignatureStyles {
         7 to "M30,94 C70,120 110,68 150,92 C190,116 226,70 262,92 C276,100 290,92 292,80 C290,66 270,60 262,74 C256,86 272,104 288,98"
     )
 
-    private val typefaces = HashMap<Int, Typeface?>()
-    private val cache = HashMap<String, Bitmap>()
+    private fun fontName(font: Int) = "signature_fonts/s${font.toString().padStart(2, '0')}.ttf"
 
-    private fun typeface(context: Context, font: Int): Typeface? = synchronized(typefaces) {
-        typefaces.getOrPut(font) {
-            try { Typeface.createFromAsset(context.assets, "signature_fonts/s${font.toString().padStart(2, '0')}.ttf") } catch (e: Exception) { null }
-        }
+    private val families = HashMap<Int, FontFamily?>()
+    private fun family(font: Int): FontFamily? = families.getOrPut(font) {
+        try {
+            val b = PlatformApi.readBundledFile(fontName(font)) ?: return@getOrPut null
+            fontFamilyFromBytes("sig$font", b)
+        } catch (_: Throwable) { null }
     }
 
-    /** يرسم التوقيع (اسم + زخرفة) صورة شفافة؛ scale = دقة الرسم (4 للطباعة، 1.5 للمعاينة). */
-    fun bitmap(context: Context, name: String, id: Int, scale: Float = 4f): Bitmap? {
+    /** يرسم التوقيع على الشاشة بنسبة 300×120. لا يرسم شيئًا إذا كان الاسم فارغًا أو الرقم 0. */
+    @Composable
+    fun Preview(name: String, id: Int, modifier: Modifier = Modifier) {
         val text = name.trim()
-        if (text.isEmpty() || id !in 1..COUNT) return null
-        val key = "$id|$scale|$text"
-        synchronized(cache) { cache[key]?.let { return it } }
+        if (text.isEmpty() || id !in 1..COUNT) return
         val sp = SPECS[id - 1]
-        val tf = typeface(context, sp.font) ?: Typeface.DEFAULT
-        val bmp = Bitmap.createBitmap((W * scale).toInt(), (H * scale).toInt(), Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        c.scale(scale, scale)
-        c.rotate(sp.rot, 150f, 70f)
-        val tp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            typeface = tf; textSize = sp.size; color = INK
-            style = Paint.Style.FILL_AND_STROKE; strokeWidth = sp.ink; textAlign = Paint.Align.CENTER
+        val measurer = rememberTextMeasurer()
+        val fam = remember(id) { family(sp.font) }
+        val path = remember(id) {
+            FLOURISH[sp.flourish]?.let { try { PathParser().parsePathString(it).toPath() } catch (_: Throwable) { null } }
         }
-        // لا يتجاوز الاسم عرض اللوحة
-        val tw = tp.measureText(text)
-        if (tw > 262f) tp.textSize = sp.size * 262f / tw
-        c.save()
-        c.translate(150f, 62f)
-        c.skew(sp.skew / 57.2958f, 0f)
-        c.drawText(text, 0f, 0f, tp)
-        c.restore()
-        val path: Path? = FLOURISH[sp.flourish]?.let { PathParser.createPathFromPathData(it) }
-        if (path != null) {
-            val pp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = INK; style = Paint.Style.STROKE; strokeWidth = 2f
-                strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        val ink = Color(INK)
+        Canvas(modifier.aspectRatio(W / H)) {
+            val k = size.width / W
+            withTransform({
+                scale(k, k, Offset.Zero)
+                rotate(sp.rot, Offset(150f, 70f))
+            }) {
+                var style = TextStyle(fontFamily = fam ?: FontFamily.Default, fontSize = sp.size.sp, color = ink)
+                var m = measurer.measure(text, style)
+                if (m.size.width > 262f * 1f) {
+                    // الوحدات هنا بالبكسل؛ نصغّر النص ليساوي العرض الأقصى
+                    val f = 262f / m.size.width
+                    style = style.copy(fontSize = (sp.size * f).sp)
+                    m = measurer.measure(text, style)
+                }
+                withTransform({
+                    translate(150f, 62f)
+                    val t = kotlin.math.tan(sp.skew / 57.2958f)
+                    val mx = Matrix()
+                    mx[1, 0] = -t   // ميلان أفقي حول خط الأساس
+                    transform(mx)
+                }) {
+                    drawText(m, topLeft = Offset(-m.size.width / 2f, -m.firstBaseline))
+                }
+                if (path != null) drawPath(path, ink, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
-            c.drawPath(path, pp)
         }
-        synchronized(cache) { cache[key] = bmp }
-        return bmp
     }
 
-    /** وسم <img> للتوقيع أسفل الطابع في صفحات HTML والـ PDF. */
-    fun imgHtml(context: Context, name: String, id: Int, widthPx: Int = 120): String {
-        val bmp = bitmap(context, name, id, 4f) ?: return ""
-        val out = ByteArrayOutputStream()
-        bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
-        val uri = "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-        return "<div style=\"text-align:center;margin-top:0;line-height:0\"><img src=\"$uri\" style=\"width:${widthPx}px;max-width:100%;height:auto;flex-shrink:0\"/></div>"
+    private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+
+    /** وسم SVG مضمَّن للتوقيع أسفل الطابع في صفحات HTML والـ PDF (الخط مضمَّن base64). */
+    fun imgHtml(context: android.content.Context, name: String, id: Int, widthPx: Int = 120): String {
+        val text = name.trim()
+        if (text.isEmpty() || id !in 1..COUNT) return ""
+        val sp = SPECS[id - 1]
+        val fontB64 = try {
+            PlatformApi.readBundledFile(fontName(sp.font))?.let { Base64.encodeToString(it, Base64.NO_WRAP) }
+        } catch (_: Throwable) { null }
+        val face = if (fontB64 != null)
+            "@font-face{font-family:'sig';src:url(data:font/ttf;base64,$fontB64) format('truetype');}" else ""
+        val approx = text.length * sp.size * 0.5f
+        val fit = if (approx > 262f) " textLength=\"262\" lengthAdjust=\"spacingAndGlyphs\"" else ""
+        val col = "#153E90"
+        val flo = FLOURISH[sp.flourish]?.let {
+            "<path d=\"$it\" fill=\"none\" stroke=\"$col\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+        } ?: ""
+        val svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 120\" " +
+            "style=\"width:${widthPx}px;max-width:100%;height:auto;flex-shrink:0;display:block\">" +
+            "<style>$face</style>" +
+            "<g transform=\"rotate(${sp.rot} 150 70)\">" +
+            "<g transform=\"translate(150 62) skewX(${-sp.skew})\">" +
+            "<text x=\"0\" y=\"0\" text-anchor=\"middle\" font-family=\"sig\" font-size=\"${sp.size}\" fill=\"$col\" " +
+            "stroke=\"$col\" stroke-width=\"${sp.ink}\"$fit>${esc(text)}</text></g>$flo</g></svg>"
+        return "<div style=\"text-align:center;margin-top:0;line-height:0\">$svg</div>"
     }
 }

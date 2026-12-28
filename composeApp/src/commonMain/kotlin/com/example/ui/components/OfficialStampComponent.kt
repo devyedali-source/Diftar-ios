@@ -1110,14 +1110,7 @@ fun SignaturePicker(viewModel: TeacherViewModel, name: String) {
                         if (id == 0) {
                             Text("بدون توقيع", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.DarkGray, textAlign = TextAlign.Center)
                         } else {
-                            val bmp = remember(id, shown) { com.example.ui.signature.SignatureStyles.bitmap(context, shown, id, 1.5f) }
-                            if (bmp != null) {
-                                androidx.compose.foundation.Image(
-                                    bitmap = bmp.asImageBitmap(), contentDescription = null,
-                                    modifier = Modifier.fillMaxWidth().height(60.dp),
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
-                                )
-                            }
+                            com.example.ui.signature.SignatureStyles.Preview(shown, id, Modifier.fillMaxWidth().height(60.dp))
                         }
                     }
                 }
@@ -1136,10 +1129,5 @@ fun TeacherSignatureUnderStamp(name: String, widthDp: Float) {
             .getInt("signature_style_teacher", com.example.ui.signature.SignatureStyles.DEFAULT)
     }
     if (id <= 0 || name.isBlank()) return
-    val bmp = remember(id, name) { com.example.ui.signature.SignatureStyles.bitmap(context, name.trim(), id, 2f) } ?: return
-    androidx.compose.foundation.Image(
-        bitmap = bmp.asImageBitmap(), contentDescription = null,
-        modifier = Modifier.width((widthDp * 0.85f).dp),
-        contentScale = androidx.compose.ui.layout.ContentScale.FillWidth
-    )
+    com.example.ui.signature.SignatureStyles.Preview(name, id, Modifier.width((widthDp * 0.85f).dp))
 }
