@@ -14300,12 +14300,12 @@ fun AboutAppScreen(
                         }
                     }
 
-                    // Telegram Channel Button
+                    // TikTok Channel Button
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/diftar_moualim"))
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tiktok.com/@dm625302?_r=1&_t=ZS-9Cbc1tN33sf"))
                                 try {
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
@@ -14313,8 +14313,8 @@ fun AboutAppScreen(
                                 }
                             },
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFE1F5FE)),
-                        border = BorderStroke(1.dp, Color(0xFF0288D1))
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F1F1)),
+                        border = BorderStroke(1.dp, Color(0xFF111111))
                     ) {
                         Row(
                             modifier = Modifier
@@ -14324,18 +14324,18 @@ fun AboutAppScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Image(
-                                painter = painterResource(id = com.example.R.drawable.ic_telegram),
-                                contentDescription = "Telegram Channel",
+                                painter = painterResource(id = com.example.R.drawable.ic_tiktok),
+                                contentDescription = "TikTok Channel",
                                 modifier = Modifier.size(32.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                BiText(ar = uiT("قناة التلغرام الرسمية ✈️"), fr = BiFr.of("قناة التلغرام الرسمية ✈️"), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF01579B))
-                                BiText(ar = uiT("اضغط للانضمام ومتابعة الإعلانات والملفات والتحديثات"), fr = BiFr.of("اضغط للانضمام ومتابعة الإعلانات والملفات والتحديثات"), fontSize = 10.5.sp, color = Color(0xFF0288D1))
+                                BiText(ar = uiT("قناة التيك توك الرسمية 🎵"), fr = BiFr.of("قناة التيك توك الرسمية 🎵"), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF111111))
+                                BiText(ar = uiT("اضغط لمتابعة الفيديوهات القصيرة والشروحات والتحديثات"), fr = BiFr.of("اضغط لمتابعة الفيديوهات القصيرة والشروحات والتحديثات"), fontSize = 10.5.sp, color = Color(0xFF333333))
                             }
                             Icon(
                                 imageVector = Icons.Default.ArrowForward,
                                 contentDescription = null,
-                                tint = Color(0xFF0288D1),
+                                tint = Color(0xFF111111),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -14422,12 +14422,12 @@ fun AboutAppScreen(
                             )
                         }
                     }
-                    // TikTok Channel Button
+                    // Telegram Channel Button
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tiktok.com/@dm625302?_r=1&_t=ZS-9Cbc1tN33sf"))
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/diftar_moualim"))
                                 try {
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
@@ -14435,8 +14435,8 @@ fun AboutAppScreen(
                                 }
                             },
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F1F1)),
-                        border = BorderStroke(1.dp, Color(0xFF111111))
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFE1F5FE)),
+                        border = BorderStroke(1.dp, Color(0xFF0288D1))
                     ) {
                         Row(
                             modifier = Modifier
@@ -14446,18 +14446,18 @@ fun AboutAppScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Image(
-                                painter = painterResource(id = com.example.R.drawable.ic_tiktok),
-                                contentDescription = "TikTok Channel",
+                                painter = painterResource(id = com.example.R.drawable.ic_telegram),
+                                contentDescription = "Telegram Channel",
                                 modifier = Modifier.size(32.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                BiText(ar = uiT("قناة التيك توك الرسمية 🎵"), fr = BiFr.of("قناة التيك توك الرسمية 🎵"), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF111111))
-                                BiText(ar = uiT("اضغط لمتابعة الفيديوهات القصيرة والشروحات والتحديثات"), fr = BiFr.of("اضغط لمتابعة الفيديوهات القصيرة والشروحات والتحديثات"), fontSize = 10.5.sp, color = Color(0xFF333333))
+                                BiText(ar = uiT("قناة التلغرام الرسمية ✈️"), fr = BiFr.of("قناة التلغرام الرسمية ✈️"), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF01579B))
+                                BiText(ar = uiT("اضغط للانضمام ومتابعة الإعلانات والملفات والتحديثات"), fr = BiFr.of("اضغط للانضمام ومتابعة الإعلانات والملفات والتحديثات"), fontSize = 10.5.sp, color = Color(0xFF0288D1))
                             }
                             Icon(
                                 imageVector = Icons.Default.ArrowForward,
                                 contentDescription = null,
-                                tint = Color(0xFF111111),
+                                tint = Color(0xFF0288D1),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
