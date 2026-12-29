@@ -11171,6 +11171,14 @@ Row(
                     },
                     confirmButton = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            if (pickDouble) DoubleSlips.saveSchoolFr(context, slipClass, frSchool)
+                            DoubleSlips.enabled = pickDouble
+                            if (hasPrevOption) { DoubleSlips.showPrev = prev; DoubleSlips.printPrev = prev } else DoubleSlips.printPrev = null
+                            ledgerExcel = false
+                            pendingSlip = null
+                            action()
+                        }) { Text(if (kind.startsWith("list")) "سحب اللائحة" else if (kind == "cert") "سحب الشهادات" else "سحب الكشف") }
                         if (kind == "list5") {
                             // أيقونة Excel الصغيرة: تسحب اللائحة ملف Excel بدل PDF (بعد اختيار الأعمدة)
                             Box(
@@ -11186,14 +11194,6 @@ Row(
                                 contentAlignment = Alignment.Center
                             ) { Text("X", color = Color.White, fontWeight = FontWeight.Black, fontSize = 22.sp) }
                         }
-                        Button(onClick = {
-                            if (pickDouble) DoubleSlips.saveSchoolFr(context, slipClass, frSchool)
-                            DoubleSlips.enabled = pickDouble
-                            if (hasPrevOption) { DoubleSlips.showPrev = prev; DoubleSlips.printPrev = prev } else DoubleSlips.printPrev = null
-                            ledgerExcel = false
-                            pendingSlip = null
-                            action()
-                        }) { Text(if (kind.startsWith("list")) "سحب اللائحة" else if (kind == "cert") "سحب الشهادات" else "سحب الكشف") }
                         }
                     },
                     dismissButton = { TextButton(onClick = { pendingSlip = null }) { Text("إلغاء") } }
