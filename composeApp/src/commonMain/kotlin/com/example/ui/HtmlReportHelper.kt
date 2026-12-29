@@ -611,7 +611,11 @@ object HtmlReportHelper {
         sizePx: Int = 60,
         financialId: String = "",
         wilaya: String = "",
-        moughataa: String = ""
+        moughataa: String = "",
+        frSchool: String = "",
+        frWilaya: String = "",
+        frMoughataa: String = "",
+        bilingual: Boolean = false
     ): String {
         val cleanSchool = schoolName.trim().ifBlank { "الطلحايه 1" }
         val formattedSchool = if (cleanSchool.startsWith("مدرسة")) cleanSchool else "مدرسة $cleanSchool"
@@ -622,6 +626,10 @@ object HtmlReportHelper {
         }
         val cleanName = personName.trim()
         val cleanFinancialId = financialId.trim()
+        if (bilingual) {
+            return bilingualCircularStampSvg(formattedSchool, cleanRole, cleanName, cleanFinancialId, sizePx,
+                stampRegionLine(wilaya, moughataa), frSchool, frWilaya, frMoughataa)
+        }
         val regionLine = stampRegionLine(wilaya, moughataa)
         val bottomRoleLabel = if (regionLine.isNotEmpty()) regionLine
             else if (cleanRole in listOf("مدير", "المدير")) "- المدير -" else "- $cleanRole -"
@@ -665,6 +673,80 @@ object HtmlReportHelper {
         """.trimIndent()
     }
 
+    /** عرض تقريبي متحفّظ للنص اللاتيني (الحرف ≈ 0.56 من حجم الخط) حتى لا يخرج من حلقته. */
+    private fun latinWidth(text: String, size: Float) = text.length * size * 0.56f
+
+    /** أكبر حجم خط (حتى maxSize) يجعل النص اللاتيني داخل طول القوس maxW. */
+    private fun fitLatin(text: String, maxW: Float, maxSize: Float): Float =
+        minOf(maxSize, maxW / (text.length * 0.56f)).coerceAtLeast(3.6f)
+
+    /** طابع المدير المزدوج: حلقة عربية خارجية وحلقة فرنسية داخلية، والمدرسة والمدير في الوسط (كل نص داخل حلقته). */
+    private fun bilingualCircularStampSvg(
+        formattedSchool: String,
+        cleanRole: String,
+        cleanName: String,
+        cleanFinancialId: String,
+        sizePx: Int,
+        regionLineAr: String,
+        frSchool: String,
+        frWilaya: String,
+        frMoughataa: String
+    ): String {
+        val blue = "#153e90"
+        val uid = java.util.UUID.randomUUID().toString().take(6)
+        val topAr = "tA_$uid"; val botAr = "bA_$uid"; val topFr = "tF_$uid"; val botFr = "bF_$uid"
+        val bottomAr = if (regionLineAr.isNotEmpty()) regionLineAr else "- $cleanRole -"
+        // الفرنسية: أقصر صيغة تتسع لقوسها
+        val w = frWilaya.trim(); val m = frMoughataa.trim()
+        val frCandidates = ArrayList<String>()
+        if (w.isNotEmpty() || m.isNotEmpty()) {
+            frCandidates.add(listOfNotNull(w.takeIf { it.isNotEmpty() }?.let { "Wilaya de $it" }, m.takeIf { it.isNotEmpty() }?.let { "Moughataa de $it" }).joinToString(" - "))
+            frCandidates.add(listOfNotNull(w.takeIf { it.isNotEmpty() }?.let { "Wilaya $it" }, m.takeIf { it.isNotEmpty() }?.let { "Moughataa $it" }).joinToString(" - "))
+            frCandidates.add(listOfNotNull(w.takeIf { it.isNotEmpty() }, m.takeIf { it.isNotEmpty() }).joinToString(" - "))
+        }
+        val botFrMaxW = 140f
+        val botFrText = frCandidates.firstOrNull { latinWidth(it, 6.0f) <= botFrMaxW } ?: frCandidates.lastOrNull().orEmpty()
+        val topFrText = "République Islamique de Mauritanie"
+        val topFrSize = fitLatin(topFrText, 128f, 7f)
+        val botFrSize = if (botFrText.isEmpty()) 6f else fitLatin(botFrText, botFrMaxW, 7f)
+        val schoolFr = frSchool.trim().let { f ->
+            if (f.isEmpty()) "" else if (f.lowercase().startsWith("école") || f.lowercase().startsWith("ecole")) f else "École $f"
+        }
+        val cx = 100
+        val roleFr = if (cleanRole == "المدير") "Directeur" else ""
+        val roleLine = if (roleFr.isNotEmpty()) "$cleanRole - $roleFr" else cleanRole
+        return """
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 200 200" width="${sizePx}px" height="${sizePx}px" style="font-family: 'Cairo', 'Amiri', Tahoma, sans-serif; display:block; overflow:visible;">
+            <defs>
+                <path id="$topAr" d="M 27,80.5 A 75.5,75.5 0 0,1 173,80.5" fill="none" />
+                <path id="$botAr" d="M 27,119.5 A 75.5,75.5 0 0,0 173,119.5" fill="none" />
+                <path id="$topFr" d="M 50.8,91.3 A 50,50 0 0,1 149.2,91.3" fill="none" />
+                <path id="$botFr" d="M 43.9,109.9 A 57,57 0 0,0 156.1,109.9" fill="none" />
+            </defs>
+            <circle cx="100" cy="100" r="95" stroke="$blue" stroke-width="3.2" fill="none" />
+            <circle cx="100" cy="100" r="89" stroke="$blue" stroke-width="1.2" fill="none" />
+            <circle cx="100" cy="100" r="66" stroke="$blue" stroke-width="1" fill="none" />
+            <circle cx="100" cy="100" r="40" stroke="$blue" stroke-width="1.4" fill="none" />
+            <text fill="$blue" font-size="10.5" font-weight="900" font-family="'Cairo', 'Amiri', Tahoma, sans-serif">
+                <textPath href="#$topAr" xlink:href="#$topAr" startOffset="50%" text-anchor="middle">الجمهورية الإسلامية الموريتانية</textPath>
+            </text>
+            <text fill="$blue" font-size="${fitFont(bottomAr, 128f, 10.5f)}" font-weight="bold" font-family="'Cairo', 'Amiri', Tahoma, sans-serif">
+                <textPath href="#$botAr" xlink:href="#$botAr" startOffset="50%" text-anchor="middle">$bottomAr</textPath>
+            </text>
+            <text fill="$blue" font-size="$topFrSize" font-weight="bold" font-family="Arial, Helvetica, sans-serif">
+                <textPath href="#$topFr" xlink:href="#$topFr" startOffset="50%" text-anchor="middle">$topFrText</textPath>
+            </text>
+            ${if (botFrText.isNotEmpty()) """<text fill="$blue" font-size="$botFrSize" font-weight="bold" font-family="Arial, Helvetica, sans-serif"><textPath href="#$botFr" xlink:href="#$botFr" startOffset="50%" text-anchor="middle">$botFrText</textPath></text>""" else ""}
+            <text x="$cx" y="86" fill="$blue" font-size="${fitFont(formattedSchool, 62f, 9f, 5.5f)}" font-weight="900" text-anchor="middle" font-family="'Cairo', 'Amiri', Tahoma, sans-serif">$formattedSchool</text>
+            ${if (schoolFr.isNotEmpty()) """<text x="$cx" y="95" fill="$blue" font-size="${fitLatin(schoolFr, 62f, 6.5f)}" font-weight="bold" text-anchor="middle" font-family="Arial, Helvetica, sans-serif">$schoolFr</text>""" else ""}
+            <line x1="80" y1="100" x2="120" y2="100" stroke="$blue" stroke-width="1" />
+            <text x="$cx" y="111" fill="$blue" font-size="${fitFont(roleLine, 56f, 8f, 5.5f)}" font-weight="bold" text-anchor="middle" font-family="'Cairo', 'Amiri', Tahoma, sans-serif">$roleLine</text>
+            ${if (cleanName.isNotBlank()) """<text x="$cx" y="121" fill="$blue" font-size="${fitFont(cleanName, 54f, 6.5f, 4.5f)}" font-weight="bold" text-anchor="middle" font-family="'Cairo', 'Amiri', Tahoma, sans-serif">$cleanName</text>""" else ""}
+            ${if (cleanFinancialId.isNotBlank()) """<text x="$cx" y="${if (cleanName.isNotBlank()) 130 else 121}" fill="$blue" font-size="${fitFont(cleanFinancialId, 44f, 5.5f, 4f)}" text-anchor="middle" font-family="'Cairo', 'Amiri', Tahoma, sans-serif">($cleanFinancialId)</text>""" else ""}
+        </svg>
+        """.trimIndent()
+    }
+
     fun generateStampSvg(
         roleTitle: String,
         personName: String,
@@ -673,7 +755,11 @@ object HtmlReportHelper {
         sizePx: Int = 54,
         financialId: String = "",
         wilaya: String = "",
-        moughataa: String = ""
+        moughataa: String = "",
+        frSchool: String = "",
+        frWilaya: String = "",
+        frMoughataa: String = "",
+        bilingual: Boolean = false
     ): String {
         if (shape.equals("circle", ignoreCase = true) || roleTitle.trim() in listOf("مدير", "المدير")) {
             return generateCircularStampSvg(
@@ -683,7 +769,11 @@ object HtmlReportHelper {
                 sizePx = (sizePx * 1.15).toInt(),
                 financialId = financialId,
                 wilaya = wilaya,
-                moughataa = moughataa
+                moughataa = moughataa,
+                frSchool = frSchool,
+                frWilaya = frWilaya,
+                frMoughataa = frMoughataa,
+                bilingual = bilingual
             )
         }
         val cleanSchool = schoolName.trim().ifBlank { "الطلحايه 1" }
@@ -753,12 +843,16 @@ object HtmlReportHelper {
         } catch (e: Exception) { "" }
     }
 
-    fun getPrincipalStampHtml(viewModel: TeacherViewModel, schoolName: String, sizePx: Int = 54, wilaya: String = "", moughataa: String = ""): String {
+    fun getPrincipalStampHtml(viewModel: TeacherViewModel, schoolName: String, sizePx: Int = 54, wilaya: String = "", moughataa: String = "", section: ClassSection? = null): String {
         if (!viewModel.showPrincipalStampInReports.value) return ""
         val name = viewModel.principalStampName.value.trim()
         val role = "المدير"
         val shape = "circle"
         val financialId = viewModel.principalStampFinancialId.value
+        // الكشف المزدوج: الطابع بحلقتين عربية وفرنسية
+        val frNames = if (DoubleSlips.enabled && section != null) {
+            try { DoubleSlips.frNames(viewModel.getApplication<android.app.Application>(), section) } catch (e: Exception) { null }
+        } else null
         val sizePx = (sizePx * STAMP_SCALE).toInt()
         return """
             <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-start; flex-shrink: 0;">
@@ -771,7 +865,11 @@ object HtmlReportHelper {
                         sizePx = sizePx,
                         financialId = financialId,
                         wilaya = wilaya,
-                        moughataa = moughataa
+                        moughataa = moughataa,
+                        frSchool = frNames?.school.orEmpty(),
+                        frWilaya = frNames?.dren.orEmpty(),
+                        frMoughataa = frNames?.iden.orEmpty(),
+                        bilingual = frNames != null
                     )}
                 </div>
                 ${principalSignatureHtml(viewModel, name, (sizePx * 1.1).toInt())}
@@ -1127,7 +1225,7 @@ object HtmlReportHelper {
         html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>كشوف الدرجات</title>$styles<style>.header-column{font-size:10px;font-weight:bold;white-space:nowrap}.header-column.center{flex:0.8}.header-title-main{font-size:13px;white-space:nowrap}.grades-table td.td-subject{font-weight:900 !important;font-size:12.5px !important;white-space:nowrap}</style>$portraitSingleStyles${thirdCss(!onePerPortraitPage && perPage == 3, 0)}${PrintDesign.cardCss()}${if (DoubleSlips.enabled) DoubleSlips.css() else ""}</head><body>")
 
         val teacherStampHtml = getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = if (onePerPortraitPage) 64 else 46)
-        val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = if (onePerPortraitPage) 64 else 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa)
+        val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = if (onePerPortraitPage) 64 else 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa, section = activeClass)
  
         // Group into chunks of 2, each representing an A4 landscape page
         val pages = sortedPerformances.chunked(if (onePerPortraitPage) 1 else perPage)
@@ -1480,7 +1578,7 @@ object HtmlReportHelper {
         showBirthPlace: Boolean = false
     ): String {
         val teacherStampHtml = if (viewModel != null) getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
-        val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa) else ""
+        val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa, section = activeClass) else ""
         val sortedStudents = students.sortedBy { it.id }
         val seal = getMauritanianSealImg(context)
         val styles = getCommonStyles(
@@ -1622,7 +1720,7 @@ object HtmlReportHelper {
         val dbl = mode != 0
         val slots = if (mode == 2) slots.filter { it.isFrench } else slots
         val teacherStampHtml = if (viewModel != null) getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
-        val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa) else ""
+        val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa, section = activeClass) else ""
         val seal = getMauritanianSealImg(context)
         val styles = getCommonStyles(
             isLandscape = true,
@@ -1800,7 +1898,7 @@ object HtmlReportHelper {
         nameMode: String? = null
     ): String {
         val teacherStampHtml = if (viewModel != null) getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
-        val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa) else ""
+        val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa, section = activeClass) else ""
         val sorted = students.sortedBy { it.id }
         val seal = getMauritanianSealImg(context)
         val styles = getCommonStyles(
@@ -2292,7 +2390,7 @@ object HtmlReportHelper {
         frenchOnly: Boolean = false
     ): String {
         val teacherStampHtml = if (viewModel != null) getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
-        val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa) else ""
+        val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa, section = activeClass) else ""
         val fo = frenchOnly
         val frN = if (fo) DoubleSlips.frNames(context, activeClass) else null
         val sorted = students.sortedBy { it.id }
@@ -2599,7 +2697,7 @@ object HtmlReportHelper {
         val prevDbl = DoubleSlips.enabled
         DoubleSlips.enabled = true
         val teacherStampHtml = if (viewModel != null) getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
-        val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa) else ""
+        val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa, section = activeClass) else ""
         val sortedStudents = students.sortedBy { it.id }
         val seal = getMauritanianSealImg(context)
         val styles = getCommonStyles(
@@ -2707,7 +2805,7 @@ object HtmlReportHelper {
         viewModel: TeacherViewModel? = null
     ): String {
         val teacherStampHtml = if (viewModel != null) getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
-        val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa) else ""
+        val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa, section = activeClass) else ""
         val sortedStudents = students.sortedBy { it.id }
         val seal = getMauritanianSealImg(context)
         val styles = getCommonStyles(isLandscape = false)
@@ -2826,7 +2924,7 @@ object HtmlReportHelper {
         viewModel: TeacherViewModel? = null
     ): String {
         val teacherStampHtml = if (viewModel != null) getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 46) else ""
-        val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa) else ""
+        val principalStampHtml = if (viewModel != null) getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa, section = activeClass) else ""
         val sortedStudents = students.sortedBy { it.id }
         val seal = getMauritanianSealImg(context)
         val styles = getCommonStyles(isLandscape = false)
@@ -3202,7 +3300,7 @@ object HtmlReportHelper {
         }
         // Signoff block only on the last page
         val teacherStampHtml = getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 60)
-        val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 60, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa)
+        val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 60, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa, section = activeClass)
 
         html.append("""
         <div class="sheet-footer-signals" style="margin-top: 15px; margin-bottom: 5px; page-break-inside: avoid; break-inside: avoid;">
@@ -3464,7 +3562,7 @@ object HtmlReportHelper {
         html.append(absLegendAr(sortedRowList.any { it.absentTerms.isNotEmpty() }, sortedRowList.any { it.unjTerms.isNotEmpty() }))
         // Signatures block at the end
         val teacherStampHtml = getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 60)
-        val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 60, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa)
+        val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 60, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa, section = activeClass)
 
         html.append("""
         <div class="sheet-footer-signals" style="margin-top: 15px; margin-bottom: 5px; page-break-inside: avoid; break-inside: avoid;">
@@ -3801,7 +3899,7 @@ object HtmlReportHelper {
         html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>كشوف المعدلات الإجمالية</title>$styles${PrintDesign.cardCss()}${if (DoubleSlips.enabled) DoubleSlips.css() else ""}</head><body>")
 
         val teacherStampHtml = getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 42)
-        val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 42, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa)
+        val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 42, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa, section = activeClass)
 
         val chunks = sortedRowList.chunked(3)
         chunks.forEachIndexed { pageIdx, pageRows ->
@@ -4353,7 +4451,7 @@ object HtmlReportHelper {
         html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>كشف النقاط السنوي</title>$styles$portraitSingleStyles${thirdCss(!onePerPortraitPage && perPage == 3, 1)}${PrintDesign.cardCss()}${if (DoubleSlips.enabled) DoubleSlips.css() else ""}</head><body>")
 
         val teacherStampHtml = getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = if (onePerPortraitPage) 64 else 46)
-        val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = if (onePerPortraitPage) 64 else 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa)
+        val principalStampHtml = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = if (onePerPortraitPage) 64 else 46, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa, section = activeClass)
 
         val chunks = classStudentsSorted.chunked(if (onePerPortraitPage) 1 else perPage)
         chunks.forEachIndexed { pageIdx, pageStudents ->
@@ -4663,7 +4761,7 @@ object HtmlReportHelper {
         val design = PrintDesign.cert.coerceIn(1, PrintDesign.certNames.size)
         val seal = getMauritanianSealImg(context)
         val teacherStamp = getTeacherStampHtml(viewModel, activeClass.schoolName, sizePx = 58)
-        val principalStamp = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 58, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa)
+        val principalStamp = getPrincipalStampHtml(viewModel, activeClass.schoolName, sizePx = 58, wilaya = activeClass.wilaya, moughataa = activeClass.moughataa, section = activeClass)
         fun esc(t: String) = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         val rankWordM = listOf("الأول", "الثاني", "الثالث")
         val rankWordF = listOf("الأولى", "الثانية", "الثالثة")
