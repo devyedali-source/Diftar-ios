@@ -49,7 +49,11 @@ data class ClassPackage(
 )
 
 @kotlinx.serialization.Serializable
-data class ListRow(val studentId: Long, val term: Int, val avg20: Double, val rank: Int, val absent: Boolean)
+data class ListRow(
+    val studentId: Long, val term: Int, val avg20: Double, val rank: Int, val absent: Boolean,
+    /** الفصل الثالث/الأخير: المعدل العام والرتبة العامة كما في اللائحة */
+    val gen20: Double = 0.0, val genRank: Int = 0, val genAbsent: Boolean = false
+)
 
 class ImportOutcome(val classId: Long, val updated: Boolean, val studentCount: Int, val className: String, val globalsDiffer: Map<String, String>)
 
@@ -152,7 +156,9 @@ object ClassPackageManager {
         val prior = existing.firstOrNull { it.id == mapped }
         val received = sec.copy(
             id = prior?.id ?: 0L, isActivated = true, isTerm1Activated = true, isTerm2Activated = true,
-            isTerm3Activated = true, isTerm4Activated = true, isSyncedToServer = true
+            isTerm3Activated = true,
+            isTerm4Activated = if (pkg.mergeTerm > 0) (pkg.mergeTerm == 4 || prior?.isTerm4Activated == true) else true,
+            isSyncedToServer = true
         )
         val classId = if (prior != null) { repo.insertClassSection(received); prior.id } else repo.insertClassSection(received)
 
@@ -210,6 +216,10 @@ object ClassPackageManager {
         if (pkg.mergeTerm > 0) {
             val rows = pkg.listRows.mapNotNull { r -> studentMap[r.studentId]?.let { "$it,${r.avg20},${r.rank},${if (r.absent) 1 else 0}" } }
             ed.putString("rcv_${classId}_lst_${pkg.mergeTerm}", rows.joinToString(";"))
+            if (pkg.mergeTerm >= 3) {
+                val gen = pkg.listRows.mapNotNull { r -> studentMap[r.studentId]?.let { "$it,${r.gen20},${r.genRank},${if (r.genAbsent) 1 else 0}" } }
+                ed.putString("rcv_${classId}_gen", gen.joinToString(";"))
+            }
         }
         ed.putLong("rcv_map_${pkg.packageId}", classId)
         ed.putString("rcv_${classId}_pkg", pkg.packageId)

@@ -2289,9 +2289,27 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
 
     /** فصول اللوائح المستلمة لقسم مبني من لائحة نتائج تفصيلية (فارغ إن لم يكن كذلك). */
     fun receivedListTerms(classId: Long): Set<Int> =
-        (1..3).filter { prefs.contains("rcv_${classId}_lst_$it") }.toSet()
+        (1..4).filter { prefs.contains("rcv_${classId}_lst_$it") }.toSet()
 
     /** قسم مستلم من لائحة: المعدل والرتبة يُعتمدان كما في اللائحة دون إعادة حساب. */
+    private var genKey: String = ""
+    private var genMap: Map<Long, Triple<Double, Int, Boolean>> = emptyMap()
+    /** المعدل العام والرتبة العامة كما في لائحة الفصل الثالث/الأخير المستلمة؛ null إن لم يكن القسم كذلك. */
+    private fun genOverride(classId: Long): Map<Long, Triple<Double, Int, Boolean>>? {
+        val raw = prefs.getString("rcv_${classId}_gen", null) ?: return null
+        val key = "$classId|$raw"
+        if (key != genKey) {
+            val m = HashMap<Long, Triple<Double, Int, Boolean>>()
+            raw.split(";").forEach { r ->
+                val f = r.split(",")
+                val id = f.getOrNull(0)?.toLongOrNull() ?: return@forEach
+                m[id] = Triple(f.getOrNull(1)?.toDoubleOrNull() ?: 0.0, f.getOrNull(2)?.toIntOrNull() ?: 0, f.getOrNull(3) == "1")
+            }
+            genMap = m; genKey = key
+        }
+        return genMap
+    }
+
     private fun applyListOverride(classId: Long, termId: Int, list: List<StudentPerformance>): List<StudentPerformance> {
         val raw = prefs.getString("rcv_${classId}_lst_$termId", null) ?: return list
         val m = HashMap<Long, Triple<Double, Int, Boolean>>()
@@ -4941,7 +4959,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
 
     /** غائب عن كل الفصول الثلاثة (فلا معدل عام ولا رتبة، ويُصنَّف مع الغائبين). */
     fun isYearFullyAbsent(studentId: Long, classId: Long): Boolean =
-        (1..3).all { isTermFullyAbsent(studentId, classId, it) }
+        genOverride(classId)?.get(studentId)?.third ?: (1..3).all { isTermFullyAbsent(studentId, classId, it) }
 
     /** وضع غياب خانة: kind = 0 إلغاء، 1 بمبرر، 2 بدون مبرر. يحترم قفل الفصل. */
     fun setAbsence(studentId: Long, subjectId: Long, termId: Int, kind: Int) {
@@ -5079,11 +5097,13 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun calculateStudentGeneralAverage(studentId: Long, classId: Long): Double {
+        genOverride(classId)?.get(studentId)?.let { return it.first }
         ensureGeneralCache(classId)
         return generalAvgCache[studentId] ?: computeStudentGeneralAverageRaw(studentId, classId)
     }
 
     fun calculateStudentGeneralRank(studentId: Long, classId: Long): Int {
+        genOverride(classId)?.get(studentId)?.let { return it.second }
         ensureGeneralCache(classId)
         return generalRankCache[studentId] ?: 0
     }

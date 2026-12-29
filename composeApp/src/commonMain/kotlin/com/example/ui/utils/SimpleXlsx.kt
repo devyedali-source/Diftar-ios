@@ -85,7 +85,7 @@ object SimpleXlsx {
         if (sign) {
             // ختم الأصالة: توقيع رقمي لمحتوى اللائحة؛ يتحقق منه المدير عند الاستلام
             val sr = headerRow + rows.size
-            val sig = com.example.data.classpack.Authenticity.hmacHex(com.example.data.classpack.Authenticity.payload(topLines, rows))
+            val sig = com.example.data.classpack.Authenticity.hmacHex(com.example.data.classpack.Authenticity.payload(topLines.lastOrNull { it.contains("لائحة النتائج التفصيلية") }.orEmpty(), rows))
             sheet.append("<row r=\"$sr\"><c r=\"A$sr\" t=\"inlineStr\"><is><t>${com.example.data.classpack.Authenticity.XLSX_MARK}</t></is></c><c r=\"B$sr\" t=\"inlineStr\"><is><t>$sig</t></is></c></row>")
         }
         val last = colName((cols - 1).coerceAtLeast(0))

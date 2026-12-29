@@ -27,7 +27,17 @@ object DetailedListImporter {
             return if (e.message == "pdf") ListParse.Incomplete(listOf("ملف PDF لا يمكن التأكد من قراءته بدقة. اطلب من المعلم إرسال اللائحة بصيغة Excel (زر Excel في سحب اللائحة)."))
             else ListParse.Incomplete(listOf("تعذّرت قراءة الملف"))
         }
-        return parseRows(rows)
+        val parsed = parseRows(rows)
+        if (parsed is ListParse.Ok && parsed.pkg.mergeTerm == 3) {
+            // الفصل الثالث يحتاج معلومات الفصلين السابقين: يجب أن يكونا مستلمين لهذا القسم من قبل
+            val p = context.getSharedPreferences(ClassPackageManager.PREFS, Context.MODE_PRIVATE)
+            val cid = p.getLong("rcv_map_${parsed.pkg.packageId}", -1L)
+            val missing = (1..2).filter { cid < 0 || !p.contains("rcv_${cid}_lst_$it") }
+            if (missing.isNotEmpty()) return ListParse.Incomplete(listOf(
+                "لائحة الفصل الثالث تحتاج معلومات الفصلين السابقين؛ استلم أولًا " +
+                    missing.joinToString(" و") { if (it == 1) "لائحة الفصل الأول" else "لائحة الفصل الثاني" } + " لهذا القسم"))
+        }
+        return parsed
     }
 
     private fun sp(s: String) = s.replace(Regex("\\s+"), " ").trim()
@@ -43,7 +53,7 @@ object DetailedListImporter {
         val sigIdx = rows.indexOfLast { it.firstOrNull().orEmpty() == Authenticity.XLSX_MARK }
         val sigVal = if (sigIdx > hi) rows[sigIdx].getOrNull(1).orEmpty().trim() else ""
         val body = rows.subList(hi, if (sigIdx > hi) sigIdx else rows.size)
-        if (sigVal.isEmpty() || sigVal != Authenticity.hmacHex(Authenticity.payload(top, body))) {
+        if (sigVal.isEmpty() || sigVal != Authenticity.hmacHex(Authenticity.payload(top.lastOrNull { it.contains("لائحة النتائج التفصيلية") }.orEmpty(), body))) {
             return ListParse.Incomplete(listOf(NOT_AUTHENTIC))
         }
 
@@ -63,7 +73,6 @@ object DetailedListImporter {
         val lm = Regex("(\\d)\\s*AP\\s*(.*)$", RegexOption.IGNORE_CASE).find(cls)
         if (cls.isBlank() || lm == null) why.add("اسم القسم غير واضح (مثل 3AP أ)")
         if (term == 0) why.add("الفصل غير مكتوب في رأسية اللائحة")
-        if (term == 3 || term == 4) why.add("لائحة الفصل الأخير لا تتضمن معدلي الفصلين السابقين اللازمين للكشف؛ المعتمد هنا لائحة الفصل الأول أو الثاني")
         if (why.isNotEmpty()) return ListParse.Incomplete(why)
 
         val h = rows[hi]
@@ -73,6 +82,10 @@ object DetailedListImporter {
         val natCol = col("الرقم الوطني")
         val totalCol = col("مجموع النقاط")
         val avgCol = h.indexOfLast { it.contains("المعدل") }
+        val finalMode = term == 3 || term == 4
+        val termAvgCol = if (finalMode) h.indexOfFirst { it.contains("معدل الفصل") } else -1
+        if (finalMode && (termAvgCol < 0 || termAvgCol == avgCol)) return ListParse.Incomplete(listOf("عمودا معدل الفصل والمعدل العام غير موجودين في اللائحة"))
+        val gradeTerm = if (term == 4) 3 else term
         val rankCol = col("الرتبة")
         val firstSub = maxOf(nameCol, schoolCol, natCol) + 1
         if (totalCol < 0 || rankCol < 0) return ListParse.Incomplete(listOf("أعمدة المجموع أو الرتبة غير موجودة في اللائحة"))
@@ -111,30 +124,40 @@ object DetailedListImporter {
             subjects.forEachIndexed { i, sub ->
                 val t = sp(cell(r, firstSub + i))
                 when {
-                    t.contains("غ|غ|م") -> { tags++; grades.add(Grade(sid, sub.id, term, 0.0)); absences.add(GradeAbsence(sid, sub.id, term, false)); maxSum += sub.maxPoints }
-                    t.contains("غ|م") -> { tags++; absences.add(GradeAbsence(sid, sub.id, term, true)) }
+                    t.contains("غ|غ|م") -> { tags++; grades.add(Grade(sid, sub.id, gradeTerm, 0.0)); absences.add(GradeAbsence(sid, sub.id, gradeTerm, false)); maxSum += sub.maxPoints }
+                    t.contains("غ|م") -> { tags++; absences.add(GradeAbsence(sid, sub.id, gradeTerm, true)) }
                     else -> {
                         val v = t.replace(',', '.').toDoubleOrNull()
                         if (v == null) { okRow = false; why.add("درجة مادة «${sub.name}» غير مرصودة للتلميذ «$nm»") }
-                        else { grades.add(Grade(sid, sub.id, term, v)); sum += v; maxSum += sub.maxPoints }
+                        else { grades.add(Grade(sid, sub.id, gradeTerm, v)); sum += v; maxSum += sub.maxPoints }
                     }
                 }
             }
             if (!okRow) continue
-            val avgTxt = cell(r, avgCol).replace(',', '.')
             val rk = Regex("(\\d+)\\s*/\\s*(\\d+)").find(cell(r, rankCol))?.groupValues?.get(2)?.toIntOrNull() ?: 0
-            if (avgTxt == "-" || avgTxt.isBlank()) {
-                if (tags != subjects.size) { why.add("معدل التلميذ «$nm» غير موجود"); continue }
-                listRows.add(ListRow(sid, term, 0.0, rk, true))
+            val mainTxt = cell(r, avgCol).replace(',', '.')
+            val termTxt = if (finalMode) sp(cell(r, termAvgCol)).replace(',', '.') else mainTxt
+            // معدل الفصل: رقم، أو «-» (غائب بمبرر عن كل المواد)، أو علامة غياب بدون مبرر (صفر)
+            var termAvg = 0.0; var termAbsent = false
+            val tv = termTxt.toDoubleOrNull()
+            if (tv != null) termAvg = tv
+            else if (termTxt == "-" || termTxt.isBlank()) termAbsent = true
+            else if (!termTxt.contains("غ")) { why.add("معدل التلميذ «$nm» غير مقروء"); continue }
+            if (termAbsent && tags != subjects.size) { why.add("معدل التلميذ «$nm» غير موجود"); continue }
+            if (!termAbsent && tv != null && tags == 0 && maxSum > 0) {
+                val calc = sum / maxSum * 20.0
+                if (kotlin.math.abs(calc - termAvg * scale) > 0.02 * scale + 0.001) { why.add("معدل التلميذ «$nm» لا يطابق درجاته في اللائحة"); continue }
+            }
+            if (finalMode) {
+                var gen = 0.0; var genAbsent = false
+                val gv = mainTxt.toDoubleOrNull()
+                if (gv != null) gen = gv else if (mainTxt == "-" || mainTxt.isBlank()) genAbsent = true
+                else { why.add("المعدل العام للتلميذ «$nm» غير مقروء"); continue }
+                if (!genAbsent && rk <= 0) { why.add("رتبة التلميذ «$nm» غير موجودة"); continue }
+                listRows.add(ListRow(sid, term, termAvg * scale, rk, termAbsent, gen * scale, rk, genAbsent))
             } else {
-                val a = avgTxt.toDoubleOrNull()
-                if (a == null) { why.add("معدل التلميذ «$nm» غير مقروء"); continue }
-                if (rk <= 0) { why.add("رتبة التلميذ «$nm» غير موجودة"); continue }
-                if (tags == 0 && maxSum > 0) {
-                    val calc = sum / maxSum * 20.0
-                    if (kotlin.math.abs(calc - a * scale) > 0.02 * scale + 0.001) { why.add("معدل التلميذ «$nm» لا يطابق درجاته في اللائحة"); continue }
-                }
-                listRows.add(ListRow(sid, term, a * scale, rk, false))
+                if (!termAbsent && rk <= 0) { why.add("رتبة التلميذ «$nm» غير موجودة"); continue }
+                listRows.add(ListRow(sid, term, termAvg * scale, rk, termAbsent))
             }
         }
         if (n == 0) why.add("لا يوجد تلاميذ في اللائحة")
@@ -143,7 +166,7 @@ object DetailedListImporter {
         val sectionName = lm.groupValues[2].trim().ifBlank { "${level}AP" }.let { if (it.startsWith("${level}AP", true)) it else "${level}AP $it" }
         val section = ClassSection(
             name = sectionName, wilaya = wilaya, moughataa = moughataa, schoolName = school, level = level,
-            sectionName = sectionName, academicYear = year
+            sectionName = sectionName, academicYear = year, isTerm4Activated = (term == 4)
         )
         val key = listOf(wilaya, moughataa, school, sectionName, year).joinToString("|") { sp(it) }
         val globals = mapOf("is_out_of_ten" to "b:${scale == 2.0}")

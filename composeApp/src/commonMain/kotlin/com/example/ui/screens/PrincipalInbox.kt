@@ -236,7 +236,7 @@ private fun ReceivedClassReports(viewModel: TeacherViewModel, classId: Long, onC
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val listTerms = viewModel.receivedListTerms(classId)
-                    val terms = buildList { add(1 to "الفصل الأول"); add(2 to "الفصل الثاني"); add(3 to "الفصل الثالث"); if (finalOnly) add(4 to "الفصل النهائي") }
+                    val terms = buildList { add(1 to "الفصل الأول"); add(2 to "الفصل الثاني"); add(3 to "الفصل الثالث"); if (finalOnly || 4 in listTerms) add(4 to "الفصل النهائي") }
                     terms.filter { listTerms.isEmpty() || it.first in listTerms }.forEach { (id, label) ->
                         val sel = activeTerm == id
                         Box(

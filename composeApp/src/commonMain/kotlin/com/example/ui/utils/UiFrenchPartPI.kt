@@ -44,4 +44,5 @@ internal fun frPartPI(m: MutableMap<String, String>) {
     a("أعمدة المواد غير موجودة في اللائحة؛ يجب أن تُسحب اللائحة كاملة مع المواد", "Les colonnes des matières sont absentes ; la liste doit être tirée complète avec les matières")
     a("لا يوجد تلاميذ في اللائحة", "Aucun élève dans la liste")
     a("هذا الملف لم يصدر من تطبيق دفتر المعلم أو عُدِّل بعد تصديره. المقبول فقط ملف Excel الذي يسحبه المعلم من التطبيق دون تعديل.", "Ce fichier n'a pas été généré par l'application Daftar Al-Moallim ou a été modifié après son export. Seul le fichier Excel tiré par l'enseignant depuis l'application, sans modification, est accepté.")
+    a("عمودا معدل الفصل والمعدل العام غير موجودين في اللائحة", "Les colonnes moyenne du trimestre et moyenne générale sont absentes de la liste")
 }
