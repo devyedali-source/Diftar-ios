@@ -767,6 +767,31 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         prefs.edit().putInt("signature_style_teacher", id).apply()
     }
 
+    // توقيع المدير أسفل ختمه: توقيع خطي جاهز (0 = بدون) أو صورة يرفعها المدير (الصورة لها الأولوية)
+    private val _principalSignatureStyle = MutableStateFlow(prefs.getInt("signature_style_principal", 0))
+    val principalSignatureStyle = _principalSignatureStyle.asStateFlow()
+    private val _principalSignatureImage = MutableStateFlow(prefs.getString("signature_image_principal", "") ?: "")
+    val principalSignatureImage = _principalSignatureImage.asStateFlow()
+
+    /** اختيار توقيع خطي جاهز (أو «بدون توقيع») يلغي أي صورة مرفوعة. */
+    fun setPrincipalSignatureStyle(id: Int) {
+        _principalSignatureStyle.value = id
+        _principalSignatureImage.value = ""
+        prefs.edit().putInt("signature_style_principal", id).remove("signature_image_principal").apply()
+    }
+
+    /** رفع صورة توقيع المدير (Base64) تحلّ محل التوقيع الخطي. */
+    fun setPrincipalSignatureImage(b64: String) {
+        _principalSignatureImage.value = b64
+        _principalSignatureStyle.value = 0
+        prefs.edit().putString("signature_image_principal", b64).putInt("signature_style_principal", 0).apply()
+    }
+
+    /** جاهز لمشاركة الكشوف مع الأولياء: اسم المدير مكتوب والطابع ظاهر في الكشوف ومعه توقيع. */
+    val principalSignatureReady: Boolean
+        get() = _principalStampName.value.isNotBlank() && _showPrincipalStampInReports.value &&
+            (_principalSignatureImage.value.isNotBlank() || _principalSignatureStyle.value > 0)
+
     private val _showTeacherStampInReports = MutableStateFlow(prefs.getBoolean("stamp_teacher_show_in_reports", false))
     val showTeacherStampInReports = _showTeacherStampInReports.asStateFlow()
 

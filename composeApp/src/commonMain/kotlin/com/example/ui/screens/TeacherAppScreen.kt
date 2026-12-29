@@ -181,6 +181,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.ui.LedgerColumns
 import com.example.ui.ParentWhatsApp
+import com.example.ui.components.PrincipalSignatureGateDialog
 import com.example.ui.GuardianPhoneField
 import com.example.ui.GuardianNoWhatsAppRow
 import com.example.ui.GuardianWhatsAppBadge
@@ -11362,6 +11363,18 @@ Row(
             val waOwner = ParentWhatsApp.ownerOf(viewModel)
             var waSingleConfirm by remember { mutableStateOf<Pair<Student, String>?>(null) }
             var showParentShare by remember { mutableStateOf(false) }
+            // الكشوف المرسلة عبر واتساب لا يوقّعها المدير بيده: لا بد أن يكون لختمه توقيع قبل الإرسال
+            var waAfterSign by remember { mutableStateOf<(() -> Unit)?>(null) }
+            val withPrincipalSignature: (() -> Unit) -> Unit = { action ->
+                if (viewModel.principalSignatureReady) action() else waAfterSign = action
+            }
+            if (waAfterSign != null) {
+                PrincipalSignatureGateDialog(
+                    viewModel = viewModel,
+                    onDone = { val a = waAfterSign; waAfterSign = null; a?.invoke() },
+                    onCancel = { waAfterSign = null }
+                )
+            }
             var waSlipEnabled by remember { mutableStateOf(false) }
             var waSlipPrev by remember { mutableStateOf<Boolean?>(null) }
             // كشف ورقة تامة للتلميذ (نفس خيار «كشف ورقة تامة») ثم فتح محادثة وليّه
@@ -11426,10 +11439,12 @@ Row(
                             if (classStudents.isEmpty()) {
                                 Toast.makeText(context, com.example.ui.utils.uiT("القسم فارغ لا يمكن سحب الكشوف"), Toast.LENGTH_SHORT).show()
                             } else {
-                                askSlipType(if (activeTermId == 4) "final" else "term") {
-                                    waSlipEnabled = DoubleSlips.enabled
-                                    waSlipPrev = DoubleSlips.printPrev
-                                    showParentShare = true
+                                withPrincipalSignature {
+                                    askSlipType(if (activeTermId == 4) "final" else "term") {
+                                        waSlipEnabled = DoubleSlips.enabled
+                                        waSlipPrev = DoubleSlips.printPrev
+                                        showParentShare = true
+                                    }
                                 }
                             }
                         },
@@ -11623,8 +11638,10 @@ Row(
                                             if (waInfo.state == WaState.NONE || num == null) {
                                                 Toast.makeText(context, com.example.ui.utils.uiT(waInfo.reason), Toast.LENGTH_LONG).show()
                                             } else {
-                                                askSlipType(if (activeTermId == 4) "final" else "term") {
-                                                    sendReleveToGuardian(waStudent, num) { ok -> if (ok) waSingleConfirm = waStudent to num }
+                                                withPrincipalSignature {
+                                                    askSlipType(if (activeTermId == 4) "final" else "term") {
+                                                        sendReleveToGuardian(waStudent, num) { ok -> if (ok) waSingleConfirm = waStudent to num }
+                                                    }
                                                 }
                                             }
                                         },

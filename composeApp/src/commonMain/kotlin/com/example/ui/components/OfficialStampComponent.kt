@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -870,6 +871,8 @@ fun OfficialStampSettingsSection(
                             )
                         }
 
+                        PrincipalSignaturePicker(viewModel = viewModel, name = principalName)
+
                         // Toggle visibility in reports
                         Row(
                             modifier = Modifier
@@ -986,6 +989,8 @@ fun OfficialStampSettingsSection(
                                 financialId = principalFinancialId
                             )
                         }
+
+                        PrincipalSignaturePicker(viewModel = viewModel, name = inputPrincipalName)
 
                         // Checkbox for reports
                         Row(
@@ -1130,4 +1135,159 @@ fun TeacherSignatureUnderStamp(name: String, widthDp: Float) {
     }
     if (id <= 0 || name.isBlank()) return
     com.example.ui.signature.SignatureStyles.Preview(name, id, Modifier.width((widthDp * 0.85f).dp))
+}
+
+
+/** توقيع المدير أسفل ختمه: توقيع خطي جاهز من 21 توقيعًا، أو صورة توقيعه التي يرفعها. */
+@Composable
+fun PrincipalSignaturePicker(viewModel: TeacherViewModel, name: String) {
+    val context = LocalContext.current
+    val style by viewModel.principalSignatureStyle.collectAsState()
+    val image by viewModel.principalSignatureImage.collectAsState()
+    val shown = name.trim().ifBlank { "اسم المدير هنا" }
+    var uploadError by remember { mutableStateOf(false) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val b = com.example.ui.signature.PrincipalSignature.encode(context, uri)
+            uploadError = b == null
+            if (b != null) viewModel.setPrincipalSignatureImage(b)
+        }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFFF8FAFC))
+            .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("✍️ توقيع المدير", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.DarkGray)
+        Text(
+            "يظهر أسفل ختم المدير في الكشوف واللوائح. اختر توقيعًا جاهزًا لاسمه، أو ارفع صورة توقيعه.",
+            fontSize = 11.sp, color = Color.Gray
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedButton(onClick = { picker.launch("image/*") }, shape = RoundedCornerShape(10.dp)) {
+                Text("📷 رفع صورة توقيعي", fontSize = 12.sp)
+            }
+            if (image.isNotBlank()) {
+                val bmp = remember(image) {
+                    try {
+                        val raw = android.util.Base64.decode(image, android.util.Base64.NO_WRAP)
+                        android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size)
+                    } catch (e: Exception) { null }
+                }
+                if (bmp != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = bmp.asImageBitmap(), contentDescription = null,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                            .border(2.dp, StampInkBlue, RoundedCornerShape(10.dp))
+                            .background(Color.White, RoundedCornerShape(10.dp))
+                            .padding(4.dp),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                    )
+                }
+                TextButton(onClick = { viewModel.setPrincipalSignatureStyle(0) }) {
+                    Text("حذف", fontSize = 12.sp, color = Color.Red)
+                }
+            }
+        }
+        if (uploadError) Text("تعذّر قراءة الصورة، جرّب صورة أخرى.", fontSize = 11.sp, color = Color.Red)
+        val ids = (0..com.example.ui.signature.SignatureStyles.COUNT).toList()
+        ids.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                row.forEach { id ->
+                    val on = image.isBlank() && style == id
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 56.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (on) StampInkBlueLight else Color.White)
+                            .border(if (on) 2.dp else 1.dp, if (on) StampInkBlue else Color(0xFFE2E8F0), RoundedCornerShape(10.dp))
+                            .clickable { uploadError = false; viewModel.setPrincipalSignatureStyle(id) }
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (id == 0) {
+                            Text("بدون توقيع", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.DarkGray, textAlign = TextAlign.Center)
+                        } else {
+                            com.example.ui.signature.SignatureStyles.Preview(shown, id, Modifier.fillMaxWidth().height(60.dp))
+                        }
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/**
+ * قبل مشاركة الكشوف مع الأولياء عبر واتساب (لا يوقّع المدير فيها يدويًا): يجب أن يكون لختم المدير توقيع.
+ * يكتب اسم المدير إن كان فارغًا ويختار توقيعًا أو يرفع صورته ثم يعتمد.
+ */
+@Composable
+fun PrincipalSignatureGateDialog(viewModel: TeacherViewModel, onDone: () -> Unit, onCancel: () -> Unit) {
+    val principalName by viewModel.principalStampName.collectAsState()
+    val style by viewModel.principalSignatureStyle.collectAsState()
+    val image by viewModel.principalSignatureImage.collectAsState()
+    var nameInput by remember { mutableStateOf(principalName) }
+    val signed = image.isNotBlank() || style > 0
+    androidx.compose.ui.window.Dialog(onDismissRequest = onCancel) {
+        Card(
+            modifier = Modifier.fillMaxWidth(0.97f).heightIn(max = 640.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(14.dp)
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("توقيع المدير على الكشوف", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(
+                    "الكشوف المرسلة عبر واتساب لا يوقّعها المدير بيده، لذلك يجب أن يظهر أسفل ختمه توقيعه. اكتب اسمه ثم اختر توقيعًا يناسبه أو ارفع صورة توقيعه.",
+                    fontSize = 12.sp, color = Color.Gray
+                )
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it },
+                    label = { Text("اسم المدير") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true
+                )
+                PrincipalSignaturePicker(viewModel = viewModel, name = nameInput)
+                Button(
+                    onClick = {
+                        viewModel.updatePrincipalStamp(
+                            name = nameInput.trim(),
+                            shape = viewModel.principalStampShape.value,
+                            role = viewModel.principalStampRole.value,
+                            showInReports = true,
+                            financialId = viewModel.principalStampFinancialId.value
+                        )
+                        onDone()
+                    },
+                    enabled = nameInput.isNotBlank() && signed,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = StampInkBlue)
+                ) { Text("اعتماد التوقيع ومتابعة", color = Color.White, fontWeight = FontWeight.Bold) }
+                OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                    Text("إلغاء")
+                }
+            }
+        }
+    }
 }

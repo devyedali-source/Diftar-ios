@@ -745,17 +745,31 @@ object HtmlReportHelper {
         val financialId = viewModel.principalStampFinancialId.value
         val sizePx = (sizePx * STAMP_SCALE).toInt()
         return """
-            <div style="display: flex; justify-content: center; align-items: center; transform: rotate(1.5deg); opacity: 0.95;">
-                ${generateStampSvg(
-                    roleTitle = role,
-                    personName = name,
-                    schoolName = schoolName,
-                    shape = shape,
-                    sizePx = sizePx,
-                    financialId = financialId
-                )}
+            <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-start; flex-shrink: 0;">
+                <div style="display: flex; justify-content: center; align-items: center; transform: rotate(1.5deg); opacity: 0.95;">
+                    ${generateStampSvg(
+                        roleTitle = role,
+                        personName = name,
+                        schoolName = schoolName,
+                        shape = shape,
+                        sizePx = sizePx,
+                        financialId = financialId
+                    )}
+                </div>
+                ${principalSignatureHtml(viewModel, name, (sizePx * 1.1).toInt())}
             </div>
         """.trimIndent()
+    }
+
+    /** توقيع المدير أسفل ختمه: صورة رفعها أو توقيع خطي جاهز؛ فارغ إن لم يختر شيئًا. */
+    private fun principalSignatureHtml(viewModel: TeacherViewModel, name: String, widthPx: Int): String {
+        return try {
+            val img = viewModel.principalSignatureImage.value
+            if (img.isNotBlank()) return com.example.ui.signature.PrincipalSignature.imageHtml(img, widthPx)
+            val id = viewModel.principalSignatureStyle.value
+            if (id <= 0 || name.isBlank()) return ""
+            com.example.ui.signature.SignatureStyles.imgHtml(viewModel.getApplication<android.app.Application>(), name, id, widthPx)
+        } catch (e: Exception) { "" }
     }
 
     /** علامة الغياب في خانة المادة: غ|م بمبرر، غ|غ|م بدون مبرر، وإلا null. */
