@@ -2260,6 +2260,82 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
 
     val customizations: StateFlow<List<ClassSubjectCustomization>> = _customizations.asStateFlow()
 
+    // ---------- الأقسام المُستلَمة من المعلمين (واجهة المدير) ----------
+
+    /** يزداد عند استلام قسم أو حذفه ليتحدث عرض الأقسام. */
+    private val _receivedVersion = MutableStateFlow(0)
+    val receivedVersion = _receivedVersion.asStateFlow()
+
+    fun receivedClassIds(): Set<Long> = com.example.data.classpack.ClassPackageManager.receivedIds(getApplication<android.app.Application>())
+
+    fun isReceivedClass(id: Long?): Boolean = id != null && prefs.contains("rcv_${id}_pkg")
+
+    fun receivedTeacherName(classId: Long): String = prefs.getString("rcv_${classId}_teacher", "").orEmpty()
+    fun receivedTime(classId: Long): Long = prefs.getLong("rcv_${classId}_time", 0L)
+    fun receivedTeacherStampShow(classId: Long): Boolean = prefs.getBoolean("rcv_${classId}_tshow", false)
+    fun receivedTeacherSignature(classId: Long): Int = prefs.getInt("rcv_${classId}_tsig", 0)
+
+    /** يصدّر القسم (المعلم) ويفتح مشاركته. */
+    fun exportClassForPrincipal(classId: Long, onResult: (java.io.File?) -> Unit) {
+        viewModelScope.launch {
+            val f = try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.example.data.classpack.ClassPackageManager.export(getApplication<android.app.Application>(), repository, classId)
+                }
+            } catch (e: Exception) { e.printStackTrace(); null }
+            onResult(f)
+        }
+    }
+
+    /** يستلم ملف كشوف (المدير). */
+    fun importClassPackage(text: String, onResult: (com.example.data.classpack.ImportOutcome?) -> Unit) {
+        viewModelScope.launch {
+            val out = try {
+                val pkg = com.example.data.classpack.ClassPackageManager.parse(text)
+                if (pkg == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.example.data.classpack.ClassPackageManager.import(getApplication<android.app.Application>(), repository, pkg)
+                }
+            } catch (e: Exception) { e.printStackTrace(); null }
+            _receivedVersion.value = _receivedVersion.value + 1
+            onResult(out)
+        }
+    }
+
+    /** يحذف قسمًا مُستلَمًا مع بياناته وعلاماته. */
+    fun deleteReceivedClass(classId: Long) {
+        viewModelScope.launch {
+            try {
+                if (_selectedClassId.value == classId) selectClass(null)
+                repository.deleteGradesByClass(classId)
+                repository.deleteStudentsByClass(classId)
+                repository.deleteClassSection(classId)
+                val ed = prefs.edit()
+                prefs.all.keys.filter { it.startsWith("${classId}_") || it.startsWith("rcv_${classId}_") }.forEach { ed.remove(it) }
+                prefs.getString("rcv_${classId}_pkg", null)?.let { ed.remove("rcv_map_$it") }
+                ed.apply()
+            } catch (e: Exception) { e.printStackTrace() }
+            _receivedVersion.value = _receivedVersion.value + 1
+        }
+    }
+
+    /** يطبّق الإعدادات العامة التي عند المعلم (سلم التنقيط والحدود) ليطابق كشف المدير كشف المعلم تمامًا. */
+    fun applyTeacherGlobals(g: Map<String, String>) {
+        val ed = prefs.edit()
+        fun s(k: String): String? = g[k]?.substringAfter(':')
+        s("is_out_of_ten")?.let { _isOutOfTen.value = it.toBoolean(); ed.putBoolean("is_out_of_ten", it.toBoolean()) }
+        s("use_final_exam_formula")?.let { _useFinalExamFormula.value = it.toBoolean(); ed.putBoolean("use_final_exam_formula", it.toBoolean()) }
+        s("fail_note_exam_1_and_2")?.let { _failNoteExam1and2.value = it; ed.putString("fail_note_exam_1_and_2", it) }
+        val flows = mapOf(
+            "fail_bound" to _failBound, "pass_bound" to _passBound, "acceptable_bound" to _acceptableBound, "good_bound" to _goodBound, "very_good_bound" to _veryGoodBound,
+            "fail_bound_t1" to _failBoundT1, "pass_bound_t1" to _passBoundT1, "acceptable_bound_t1" to _acceptableBoundT1, "good_bound_t1" to _goodBoundT1, "very_good_bound_t1" to _veryGoodBoundT1,
+            "fail_bound_t2" to _failBoundT2, "pass_bound_t2" to _passBoundT2, "acceptable_bound_t2" to _acceptableBoundT2, "good_bound_t2" to _goodBoundT2, "very_good_bound_t2" to _veryGoodBoundT2,
+            "fail_bound_t3" to _failBoundT3, "pass_bound_t3" to _passBoundT3, "acceptable_bound_t3" to _acceptableBoundT3, "good_bound_t3" to _goodBoundT3, "very_good_bound_t3" to _veryGoodBoundT3
+        )
+        for ((k, flow) in flows) s(k)?.toFloatOrNull()?.let { flow.value = it; ed.putFloat(k, it) }
+        ed.apply()
+    }
+
+
     fun updateOutOfTen(value: Boolean) {
         _isOutOfTen.value = value
         prefs.edit().putBoolean("is_out_of_ten", value).apply()

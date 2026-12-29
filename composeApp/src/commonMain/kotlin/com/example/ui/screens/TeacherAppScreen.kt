@@ -629,9 +629,13 @@ fun InnerTeacherAppScreenContent(
             val rawClassSections by viewModel.classSections.collectAsState()
             val userEmail = currentUser?.email?.trim()?.lowercase() ?: ""
             val isUserAdmin = userEmail == "elyedalimoctar@gmail.com"
-            val classSections = rawClassSections
+            val receivedVer by viewModel.receivedVersion.collectAsState()
+            val classSections = remember(rawClassSections, receivedVer) { rawClassSections.filter { !viewModel.isReceivedClass(it.id) } }
+            var showPrincipalInbox by remember { mutableStateOf(false) }
+            if (showPrincipalInbox) PrincipalInboxDialog(viewModel = viewModel, onDismiss = { showPrincipalInbox = false })
             val subjects by viewModel.subjects.collectAsState()
-            val students by viewModel.students.collectAsState()
+            val rawStudents by viewModel.students.collectAsState()
+            val students = remember(rawStudents, receivedVer) { val rc = viewModel.receivedClassIds(); if (rc.isEmpty()) rawStudents else rawStudents.filter { it.classId !in rc } }
             val grades by viewModel.grades.collectAsState()
             val customizations by viewModel.customizations.collectAsState()
 
@@ -1494,7 +1498,7 @@ fun InnerTeacherAppScreenContent(
                 }
             }
 
-            if (selectedClassId == null) {
+            if (selectedClassId == null || viewModel.isReceivedClass(selectedClassId)) {
                 // Outer Layout: Year & Section Selection stage
                 val registeredYears = remember(classSections) {
                     val currentYear = viewModel.getAutomaticAcademicYear()
@@ -1621,6 +1625,9 @@ fun InnerTeacherAppScreenContent(
                                         allStudents = students,
                                         showStats = false
                                     )
+                                }
+                                item {
+                                    PrincipalInboxButton(viewModel = viewModel, onClick = { showPrincipalInbox = true })
                                 }
 
                                 item {
@@ -1819,6 +1826,8 @@ fun InnerTeacherAppScreenContent(
                                 item {
                                     var showHomeGuide by remember { mutableStateOf(false) }
                                     if (showHomeGuide) UserGuideDialog(onDismiss = { showHomeGuide = false }, section = "home")
+                                    PrincipalInboxButton(viewModel = viewModel, onClick = { showPrincipalInbox = true })
+                                    Spacer(Modifier.height(8.dp))
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         if (yearClasses.isNotEmpty()) {
                                             Button(onClick = { showDirectorDocs = true }, modifier = Modifier.weight(1f)) {
@@ -9853,6 +9862,8 @@ fun EnhancedReportsTab(
     val manualTermAverages by viewModel.manualTermAverages.collectAsState()
 
     val isOutOfTen by viewModel.isOutOfTen.collectAsState()
+    // قسم مُستلَم من معلم (واجهة المدير): لا تُعدَّل مواده ولا سلمه ولا صيغته، فقط القرار والملاحظات
+    val isRcvClass = viewModel.isReceivedClass(selectedClassId)
 
     val failBound by viewModel.failBound.collectAsState()
     val passBound by viewModel.passBound.collectAsState()
@@ -10103,7 +10114,7 @@ fun EnhancedReportsTab(
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             // --- Quick Subjects Editor ---
-                            Card(
+                            if (!isRcvClass) Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
@@ -10157,7 +10168,7 @@ fun EnhancedReportsTab(
                             }
 
                             // Toggle: هل تريد الدرجات من 10؟
-                            Card(
+                            if (!isRcvClass) Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
                                 shape = RoundedCornerShape(16.dp)
@@ -10421,7 +10432,7 @@ SettingsSectionFrame(uiT("2 - إعدادات القرار"), uiT("ناجح أو 
                             }
 
 }
-SettingsSectionFrame(uiT("3 - استخدام صيغة الامتحان النهائي"), uiT("في الفصل الثالث: ضرب الامتحان الأول في 1 والثاني في 2 والثالث في 3")) {
+if (!isRcvClass) SettingsSectionFrame(uiT("3 - استخدام صيغة الامتحان النهائي"), uiT("في الفصل الثالث: ضرب الامتحان الأول في 1 والثاني في 2 والثالث في 3")) {
 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
     Text(uiT("تفعيل الصيغة"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
     Switch(checked = useFinalExamFormula, onCheckedChange = { viewModel.updateUseFinalExamFormula(it) })
@@ -11434,6 +11445,21 @@ Row(
             when (reportMode) {
                 0 -> {
                     // -- Mode 0: INDIVIDUAL STUDENT REPORT CARD --
+                    if (!isRcvClass && activeClass != null) {
+                        OutlinedButton(
+                            onClick = {
+                                viewModel.exportClassForPrincipal(activeClass.id) { f ->
+                                    if (f == null) Toast.makeText(context, com.example.ui.utils.uiT("تعذّر تجهيز ملف الكشوف"), Toast.LENGTH_SHORT).show()
+                                    else com.example.data.classpack.ClassPackageManager.share(context, f)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(com.example.ui.utils.uiT("📤 إرسال كشوف القسم إلى المدير"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
                     Button(
                         onClick = {
                             if (classStudents.isEmpty()) {

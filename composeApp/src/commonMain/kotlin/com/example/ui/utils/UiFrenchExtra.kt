@@ -16,6 +16,7 @@ object UiFrenchExtra {
         frPartUG(m)
         frPartNW(m)
         frPartWA(m)
+        frPartPI(m)
         frPartB2(m)
         frPartATT(m)
         frPartCIC(m)

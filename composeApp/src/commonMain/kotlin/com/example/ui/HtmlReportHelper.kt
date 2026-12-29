@@ -901,8 +901,11 @@ object HtmlReportHelper {
     private const val STAMP_SCALE = 1.5f
 
     fun getTeacherStampHtml(viewModel: TeacherViewModel, schoolName: String, sizePx: Int = 54, force: Boolean = false): String {
-        if (!force && !viewModel.showTeacherStampInReports.value) return ""
-        val name = viewModel.teacherStampName.value.trim()
+        // قسم مُستلَم من معلم: يظهر ختم المعلم الأصلي (اسمه وتوقيعه) لا ختم صاحب الجهاز
+        val rcvId = viewModel.selectedClassId.value?.takeIf { viewModel.isReceivedClass(it) }
+        val showTeacher = if (rcvId != null) viewModel.receivedTeacherStampShow(rcvId) else viewModel.showTeacherStampInReports.value
+        if (!force && !showTeacher) return ""
+        val name = (if (rcvId != null) viewModel.receivedTeacherName(rcvId) else viewModel.teacherStampName.value).trim()
         val role = "المعلم"
         val shape = "rectangle"
         val sizePx = (sizePx * STAMP_SCALE).toInt()
@@ -925,7 +928,8 @@ object HtmlReportHelper {
 
     /** التوقيع الخطي أسفل طابع المعلم إذا اختار المعلم توقيعًا. */
     private fun signatureHtml(viewModel: TeacherViewModel, name: String, widthPx: Int): String {
-        val id = viewModel.teacherSignatureStyle.value
+        val rcvId = viewModel.selectedClassId.value?.takeIf { viewModel.isReceivedClass(it) }
+        val id = if (rcvId != null) viewModel.receivedTeacherSignature(rcvId) else viewModel.teacherSignatureStyle.value
         if (id <= 0 || name.isBlank()) return ""
         return try {
             com.example.ui.signature.SignatureStyles.imgHtml(viewModel.getApplication<android.app.Application>(), name, id, widthPx)
