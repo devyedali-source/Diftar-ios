@@ -164,6 +164,7 @@ object R {
 
     fun rawBytes(id: Int): ByteArray? = when (id) {
         raw.img_mauritania_seal, drawable.img_mauritania_seal -> PlatformApi.readBundledFile("raw/img_mauritania_seal.jpg")
+        drawable.img_mauritania_emblem -> PlatformApi.readBundledFile("raw/img_mauritania_emblem.png")
         else -> null
     }
 

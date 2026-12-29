@@ -46,6 +46,17 @@ object HtmlReportHelper {
     }
 
     private var cachedSealBase64: String? = null
+    /** شعار الجمهورية (PNG بـ Base64) لوسط الطابع المزدوج؛ يُضبط قبل رسم الطابع. */
+    private var stampEmblemB64: String = ""
+    private var cachedEmblemB64: String? = null
+    private fun emblemB64(context: Context): String {
+        cachedEmblemB64?.let { return it }
+        return try {
+            val bytes = context.resources.openRawResource(com.example.R.drawable.img_mauritania_emblem).use { it.readBytes() }
+            android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP).also { cachedEmblemB64 = it }
+        } catch (e: Exception) { "" }
+    }
+
 
     private fun getActivity(context: Context): android.app.Activity? {
         var ctx = context
@@ -748,35 +759,49 @@ object HtmlReportHelper {
         val ar = "font-family=\"'Cairo', 'Amiri', Tahoma, sans-serif\""
         val lat = "font-family=\"Arial, Helvetica, sans-serif\""
 
+        // حجم الخط الذي يجعل النص يتسع تمامًا في العرض المتاح (لا يخرج من دائرته أبدًا)
+        fun fitW(text: String, maxW: Float, base: Float, factor: Float): Float =
+            if (text.isEmpty()) base else Math.min(base, maxW / (text.length * factor))
+        // يختار أول صيغة يكون حجم خطها مقروءًا، وإلا آخر صيغة (الأقصر) بحجمها المحسوب دون حد أدنى
+        fun pick(cands: List<String>, maxW: Float, base: Float, factor: Float, minReadable: Float): Pair<String, Float> {
+            val list = cands.filter { it.isNotEmpty() }
+            if (list.isEmpty()) return Pair("", base)
+            for (c in list) { val sz = fitW(c, maxW, base, factor); if (sz >= minReadable) return Pair(c, sz) }
+            val last = list.last(); return Pair(last, fitW(last, maxW, base, factor))
+        }
+
         // ----- الحلقة الخارجية -----
         val outTopR = 74.5f; val outBotR = 83f; val outSpan = 80f
         val outTopText = "الجمهورية الإسلامية الموريتانية"
-        val outTopSize = fitFont(outTopText, arcLen(outTopR, outSpan) * 0.9f, 12f, 6f)
+        val outTopSize = fitW(outTopText, arcLen(outTopR, outSpan) * 0.9f, 12f, 0.46f)
         val outBotText = "RÉPUBLIQUE ISLAMIQUE DE MAURITANIE"
-        val outBotMaxW = arcLen(outBotR, outSpan) * 0.9f
-        val outBotSize = Math.min(9f, outBotMaxW / (outBotText.length * 0.72f))
+        val outBotSize = fitW(outBotText, arcLen(outBotR, outSpan) * 0.9f, 9f, 0.72f)
 
         // ----- الحلقة الداخلية -----
         val inTopR = 52.5f; val inBotR = 62f; val inSpan = 76f
-        val wAr = wilayaAr.trim().removePrefix("ولاية").trim(); val mAr = moughataaAr.trim().removePrefix("مقاطعة").trim()
-        val arRegion = listOf(
-            wAr.takeIf { it.isNotEmpty() }?.let { "ولاية: $it" }, mAr.takeIf { it.isNotEmpty() }?.let { "مقاطعة: $it" }
-        ).filterNotNull().joinToString(" • ")
-        val inTopSize = fitFont(arRegion, arcLen(inTopR, inSpan) * 0.9f, 8f, 4.5f)
+        val wAr = wilayaAr.trim().removePrefix("ولاية").removePrefix("الإدارة الجهوية").trim().removePrefix(":").trim()
+        val mAr = moughataaAr.trim().removePrefix("مقاطعة").removePrefix("المقاطعة").trim().removePrefix(":").trim()
+        val arRegionCands = listOf(
+            listOf(wAr.takeIf { it.isNotEmpty() }?.let { "الإدارة الجهوية: $it" }, mAr.takeIf { it.isNotEmpty() }?.let { "المقاطعة: $it" }).filterNotNull().joinToString(" • "),
+            listOf(wAr.takeIf { it.isNotEmpty() }?.let { "ولاية: $it" }, mAr.takeIf { it.isNotEmpty() }?.let { "مقاطعة: $it" }).filterNotNull().joinToString(" • "),
+            listOf(wAr, mAr).filter { it.isNotEmpty() }.joinToString(" • ")
+        )
+        val (arRegion, inTopSize) = pick(arRegionCands, arcLen(inTopR, inSpan) * 0.88f, 7.6f, 0.47f, 4.8f)
         val w = frWilaya.trim(); val m = frMoughataa.trim()
-        val frCands = listOf(
-            listOf(w.takeIf { it.isNotEmpty() }?.let { "Wilaya: $it" }, m.takeIf { it.isNotEmpty() }?.let { "Moughataa: $it" }).filterNotNull().joinToString(" • "),
+        val frRegionCands = listOf(
+            listOf(w.takeIf { it.isNotEmpty() }?.let { "DREN : $it" }, m.takeIf { it.isNotEmpty() }?.let { "IDEN : $it" }).filterNotNull().joinToString(" • "),
             listOf(w, m).filter { it.isNotEmpty() }.joinToString(" • ")
         )
-        val inBotMaxW = arcLen(inBotR, inSpan) * 0.9f
-        val frRegion = frCands.firstOrNull { it.isNotEmpty() && it.length * 6.8f * 0.6f <= inBotMaxW } ?: frCands.last()
-        val inBotSize = if (frRegion.isEmpty()) 6f else Math.min(6.8f, inBotMaxW / (frRegion.length * 0.6f))
+        val (frRegion, inBotSize) = pick(frRegionCands, arcLen(inBotR, inSpan) * 0.88f, 7.2f, 0.62f, 4.8f)
 
-        // ----- الوسط -----
+        // ----- الوسط: الشعار ثم اسم المدرسة بالعربية والفرنسية -----
         val schoolBare = bareSchoolName(formattedSchool)
         val schoolArText = if (schoolBare.isEmpty()) "" else "مدرسة $schoolBare"
         val frBare = frSchool.trim().replace(Regex("^[ée]cole\\s+", RegexOption.IGNORE_CASE), "").trim()
         val schoolFrText = if (frBare.isEmpty()) "" else "École $frBare"
+        val schoolArSize = fitW(schoolArText, 70f, 11f, 0.47f)
+        val schoolFrSize = fitW(schoolFrText, 64f, 8f, 0.6f)
+        val hasEmblem = stampEmblemB64.isNotEmpty()
 
         fun textOnArc(id: String, d: String, text: String, size: Float, weight: String, fontAttr: String) =
             """<defs><path id="$id" d="$d" fill="none" /></defs><text fill="$blue" font-size="$size" font-weight="$weight" $fontAttr><textPath href="#$id" xlink:href="#$id" startOffset="50%" text-anchor="middle">$text</textPath></text>"""
@@ -796,11 +821,17 @@ object HtmlReportHelper {
         sb.append(textOnArc("ob_$uid", arcPathD(outBotR, false, outSpan), outBotText, outBotSize, "900", lat))
         if (arRegion.isNotEmpty()) sb.append(textOnArc("it_$uid", arcPathD(inTopR, true, inSpan), arRegion, inTopSize, "bold", ar))
         if (frRegion.isNotEmpty()) sb.append(textOnArc("ib_$uid", arcPathD(inBotR, false, inSpan), frRegion, inBotSize, "bold", lat))
-        // هلال ونجمة
-        sb.append("""<path d="M89,80 A11,11 0 0,0 111,80 A11,7.2 0 0,1 89,80 Z" fill="$blue" />""")
-        sb.append("""<path d="${starPath(100f, 75.5f, 4.6f)}" fill="$blue" />""")
-        if (schoolArText.isNotEmpty()) sb.append("""<text x="100" y="${if (schoolFrText.isEmpty()) 108 else 104}" fill="$blue" font-size="${fitFont(schoolArText, 76f, 11.5f, 6f)}" font-weight="900" text-anchor="middle" $ar>$schoolArText</text>""")
-        if (schoolFrText.isNotEmpty()) sb.append("""<text x="100" y="118" fill="$blue" font-size="${Math.min(8.5f, 70f / (schoolFrText.length * 0.58f))}" font-weight="bold" text-anchor="middle" $lat>$schoolFrText</text>""")
+        // الشعار الوطني بلون الطابع (الأصفر ← حبر أزرق، الأخضر والأحمر ← ورق)
+        if (hasEmblem) {
+            sb.append("""<defs><clipPath id="ec_$uid"><circle cx="100" cy="77" r="18.4" /></clipPath><filter id="ef_$uid" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.082  0 0 0 0 0.243  0 0 0 0 0.565  4 0 0 0 -2" /></filter></defs>""")
+            sb.append("""<g clip-path="url(#ec_$uid)"><image href="data:image/png;base64,$stampEmblemB64" xlink:href="data:image/png;base64,$stampEmblemB64" x="71.2" y="48.2" width="57.6" height="57.6" filter="url(#ef_$uid)" /></g>""")
+            sb.append("""<circle cx="100" cy="77" r="18.6" stroke="$blue" stroke-width="0.9" fill="none" />""")
+        } else {
+            sb.append("""<path d="M89,80 A11,11 0 0,0 111,80 A11,7.2 0 0,1 89,80 Z" fill="$blue" />""")
+            sb.append("""<path d="${starPath(100f, 75.5f, 4.6f)}" fill="$blue" />""")
+        }
+        if (schoolArText.isNotEmpty()) sb.append("""<text x="100" y="${if (schoolFrText.isEmpty()) 115 else 111}" fill="$blue" font-size="$schoolArSize" font-weight="900" text-anchor="middle" $ar>$schoolArText</text>""")
+        if (schoolFrText.isNotEmpty()) sb.append("""<text x="100" y="124" fill="$blue" font-size="$schoolFrSize" font-weight="bold" text-anchor="middle" $lat>$schoolFrText</text>""")
         sb.append("</svg>")
         return sb.toString()
     }
@@ -912,6 +943,7 @@ object HtmlReportHelper {
             try { DoubleSlips.frNames(viewModel.getApplication<android.app.Application>(), section) } catch (e: Exception) { null }
         } else null
         val sizePx = (sizePx * STAMP_SCALE).toInt()
+        stampEmblemB64 = if (frNames != null) emblemB64(viewModel.getApplication<android.app.Application>()) else ""
         return """
             <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-start; flex-shrink: 0;">
                 <div style="display: flex; justify-content: center; align-items: center; transform: rotate(1.5deg); opacity: 0.95;">
