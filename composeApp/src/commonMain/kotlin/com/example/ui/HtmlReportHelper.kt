@@ -973,6 +973,8 @@ object HtmlReportHelper {
 
     /** توقيع المدير أسفل ختمه: صورة رفعها أو توقيع خطي جاهز؛ فارغ إن لم يختر شيئًا. */
     private fun principalSignatureHtml(viewModel: TeacherViewModel, name: String, widthPx: Int): String {
+        // توقيع المدير يظهر فقط في كشوف واجهة المدير (الأقسام المستلمة)؛ أما الطابع فكما كان
+        if (!viewModel.isReceivedClass(viewModel.selectedClassId.value)) return ""
         return try {
             val img = viewModel.principalSignatureImage.value
             if (img.isNotBlank()) return com.example.ui.signature.PrincipalSignature.imageHtml(img, widthPx)
