@@ -12,5 +12,6 @@ expect fun drawStampRingText(
     cy: Float,
     radius: Float,
     density: Float,
-    color: Color
+    color: Color,
+    dashes: Boolean = true
 )

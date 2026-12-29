@@ -142,8 +142,11 @@ fun OfficialStampVisual(
     shape: String = "rectangle",
     modifier: Modifier = Modifier,
     scaleSize: Dp = 220.dp,
-    financialId: String = ""
+    financialId: String = "",
+    wilaya: String = "",
+    moughataa: String = ""
 ) {
+    val regionLine = com.example.ui.HtmlReportHelper.stampRegionLine(wilaya, moughataa)
     val cleanSchool = schoolName.trim().ifBlank { "الطلحايه 1" }
     val formattedSchool = if (cleanSchool.startsWith("مدرسة")) cleanSchool else "مدرسة $cleanSchool"
     val cleanRole = when (roleTitle.trim()) {
@@ -225,8 +228,8 @@ fun OfficialStampVisual(
                             // Draw circular curved text strictly within the ring
                             // النص الدائري داخل الحلقة (رسم مخصّص للآيفون يطابق drawTextOnPath في أندرويد)
                             val topText = "الجمهورية الإسلامية الموريتانية"
-                            val bottomLabel = if (cleanRole in listOf("مدير", "المدير")) "- المدير -" else "- $cleanRole -"
-                            com.example.compat.drawStampRingText(this, topText, bottomLabel, cx, cy, rTextMid, density, StampInkBlue)
+                            val bottomLabel = if (regionLine.isNotEmpty()) regionLine else if (cleanRole in listOf("مدير", "المدير")) "- المدير -" else "- $cleanRole -"
+                            com.example.compat.drawStampRingText(this, topText, bottomLabel, cx, cy, rTextMid, density, StampInkBlue, dashes = regionLine.isEmpty())
                         }
 
                         // 2. Inside the circle: School Name & Director Name
@@ -257,17 +260,26 @@ fun OfficialStampVisual(
                             )
                             Spacer(modifier = Modifier.height(3.dp))
 
-                            val directorDisplayName = if (cleanName.isNotBlank()) cleanName else "المدير"
                             Text(
-                                text = directorDisplayName,
-                                fontSize = fitSp(directorDisplayName, 98f, 11f).sp,
+                                text = cleanRole,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = StampInkBlue,
                                 textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                lineHeight = 13.sp
+                                maxLines = 1
                             )
+                            if (cleanName.isNotBlank()) {
+                                Text(
+                                    text = cleanName,
+                                    fontSize = fitSp(cleanName, 98f, 10.5f).sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = StampInkBlue,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    lineHeight = 12.sp
+                                )
+                            }
 
                             if (cleanFinancialId.isNotBlank()) {
                                 Text(
@@ -867,7 +879,9 @@ fun OfficialStampSettingsSection(
                                 personName = principalName,
                                 schoolName = activeClass.schoolName,
                                 shape = "circle",
-                                financialId = principalFinancialId
+                                financialId = principalFinancialId,
+                                wilaya = activeClass.wilaya,
+                                moughataa = activeClass.moughataa
                             )
                         }
 
@@ -986,7 +1000,9 @@ fun OfficialStampSettingsSection(
                                 personName = inputPrincipalName,
                                 schoolName = activeClass.schoolName,
                                 shape = "circle",
-                                financialId = principalFinancialId
+                                financialId = principalFinancialId,
+                                wilaya = activeClass.wilaya,
+                                moughataa = activeClass.moughataa
                             )
                         }
 

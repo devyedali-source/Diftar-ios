@@ -118,7 +118,8 @@ actual fun drawStampRingText(
     cy: Float,
     radius: Float,
     density: Float,
-    color: Color
+    color: Color,
+    dashes: Boolean
 ) {
     scope.drawIntoCanvas { c ->
         val canvas = c.nativeCanvas
@@ -136,6 +137,7 @@ actual fun drawStampRingText(
         drawOnArc(canvas, topText, size, paint, cx, cy, radius, 190f, 160f, ((arcLen - topW) / 2f).coerceAtLeast(0f), size * 0.35f)
         drawOnArc(canvas, bottomText, size, paint, cx, cy, radius, 170f, -160f, ((arcLen - botW) / 2f).coerceAtLeast(0f), size * 0.35f)
 
+        if (!dashes) return@drawIntoCanvas
         val sepFont = Font(latinBold(), 13f * density)
         val dashW = TextLine.make("-", sepFont).width
         val yOff = 13f * density * 0.32f
