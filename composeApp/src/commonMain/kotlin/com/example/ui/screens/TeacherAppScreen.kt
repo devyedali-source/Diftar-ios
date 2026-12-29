@@ -10833,8 +10833,8 @@ Row(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
-            // أعمدة لائحة النتائج التفصيلية (تُحفظ بين الاستعمالات) ونوع الإخراج: PDF أو Excel
-            var ledgerCols by remember { mutableStateOf(LedgerColumns.load(context)) }
+            // أعمدة لائحة النتائج التفصيلية (تبدأ كاملة في كل مرة) ونوع الإخراج: PDF أو Excel
+            var ledgerCols by remember { mutableStateOf(LedgerColumns()) }
             var ledgerExcel by remember { mutableStateOf(false) }
             var ledgerPendingG by remember { mutableStateOf(-1) }
 
@@ -11223,7 +11223,6 @@ Row(
                     },
                     confirmButton = {
                         Button(onClick = {
-                            LedgerColumns.save(context, ledgerCols)
                             val g = ledgerPendingG
                             ledgerPendingG = -1
                             reportMode = -1
@@ -11255,6 +11254,7 @@ Row(
                     askSlipType(slipKind) {
                         if (mode == 5) {
                             // لائحة النتائج التفصيلية: نسأل عن الأعمدة قبل السحب (PDF أو Excel)
+                            ledgerCols = LedgerColumns()   // يبدأ دائمًا بكل الأعمدة
                             ledgerPendingG = gIndex
                         } else {
                             reportMode = -1
