@@ -112,10 +112,6 @@ class TeacherRepository(private val teacherDao: TeacherDao) {
         teacherDao.insertCustomization(customization)
     }
 
-    suspend fun insertCustomizations(list: List<ClassSubjectCustomization>) {
-        teacherDao.insertCustomizations(list)
-    }
-
     suspend fun deleteCustomization(classId: Long, subjectId: Long) {
         teacherDao.deleteCustomization(classId, subjectId)
     }

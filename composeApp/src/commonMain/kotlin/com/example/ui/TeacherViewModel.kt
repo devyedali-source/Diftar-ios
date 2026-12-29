@@ -2260,141 +2260,6 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
 
     val customizations: StateFlow<List<ClassSubjectCustomization>> = _customizations.asStateFlow()
 
-    // ---------- الأقسام المُستلَمة من المعلمين (واجهة المدير) ----------
-
-    /** يزداد عند استلام قسم أو حذفه ليتحدث عرض الأقسام. */
-    private val _receivedVersion = MutableStateFlow(0)
-    val receivedVersion = _receivedVersion.asStateFlow()
-
-    fun receivedClassIds(): Set<Long> = com.example.data.classpack.ClassPackageManager.receivedIds(getApplication<android.app.Application>())
-
-    fun isReceivedClass(id: Long?): Boolean = id != null && prefs.contains("rcv_${id}_pkg")
-
-    fun receivedTeacherName(classId: Long): String = prefs.getString("rcv_${classId}_teacher", "").orEmpty()
-    fun receivedTime(classId: Long): Long = prefs.getLong("rcv_${classId}_time", 0L)
-    fun receivedTeacherStampShow(classId: Long): Boolean = prefs.getBoolean("rcv_${classId}_tshow", false)
-    fun receivedTeacherSignature(classId: Long): Int = prefs.getInt("rcv_${classId}_tsig", 0)
-
-    /** يصدّر القسم (المعلم) ويفتح مشاركته. */
-    fun exportClassForPrincipal(classId: Long, onResult: (java.io.File?) -> Unit) {
-        viewModelScope.launch {
-            val f = try {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    com.example.data.classpack.ClassPackageManager.export(getApplication<android.app.Application>(), repository, classId)
-                }
-            } catch (e: Exception) { e.printStackTrace(); null }
-            onResult(f)
-        }
-    }
-
-    /** الفصول المفعّلة عند المعلم في قسم مستلم من ملف كشوف (فارغ إن لم يكن كذلك). */
-    fun receivedUnlockedTerms(classId: Long): Set<Int> =
-        prefs.getString("rcv_${classId}_terms", "").orEmpty().split(",").mapNotNull { it.toIntOrNull() }.toSet()
-
-    /** فصول اللوائح المستلمة لقسم مبني من لائحة نتائج تفصيلية (فارغ إن لم يكن كذلك). */
-    fun receivedListTerms(classId: Long): Set<Int> =
-        (1..4).filter { prefs.contains("rcv_${classId}_lst_$it") }.toSet()
-
-    /** قسم مستلم من لائحة: المعدل والرتبة يُعتمدان كما في اللائحة دون إعادة حساب. */
-    private var genKey: String = ""
-    private var genMap: Map<Long, Triple<Double, Int, Boolean>> = emptyMap()
-    /** المعدل العام والرتبة العامة كما في لائحة الفصل الثالث/الأخير المستلمة؛ null إن لم يكن القسم كذلك. */
-    private fun genOverride(classId: Long): Map<Long, Triple<Double, Int, Boolean>>? {
-        val raw = prefs.getString("rcv_${classId}_gen", null) ?: return null
-        val key = "$classId|$raw"
-        if (key != genKey) {
-            val m = HashMap<Long, Triple<Double, Int, Boolean>>()
-            raw.split(";").forEach { r ->
-                val f = r.split(",")
-                val id = f.getOrNull(0)?.toLongOrNull() ?: return@forEach
-                m[id] = Triple(f.getOrNull(1)?.toDoubleOrNull() ?: 0.0, f.getOrNull(2)?.toIntOrNull() ?: 0, f.getOrNull(3) == "1")
-            }
-            genMap = m; genKey = key
-        }
-        return genMap
-    }
-
-    private fun applyListOverride(classId: Long, termId: Int, list: List<StudentPerformance>): List<StudentPerformance> {
-        val raw = prefs.getString("rcv_${classId}_lst_$termId", null) ?: return list
-        val m = HashMap<Long, Triple<Double, Int, Boolean>>()
-        raw.split(";").forEach { r ->
-            val f = r.split(",")
-            val id = f.getOrNull(0)?.toLongOrNull() ?: return@forEach
-            m[id] = Triple(f.getOrNull(1)?.toDoubleOrNull() ?: 0.0, f.getOrNull(2)?.toIntOrNull() ?: 0, f.getOrNull(3) == "1")
-        }
-        return list.map { p ->
-            val t = m[p.student.id] ?: return@map p
-            p.copy(averageScore = t.first, rank = t.second, termFullyAbsent = t.third)
-        }
-    }
-
-    /** يستلم لائحة النتائج التفصيلية (Excel) ويحوّلها إلى قسم مستلَم بمعدلاتها ورتبها كما هي. */
-    fun importDetailedList(uri: android.net.Uri, onResult: (com.example.data.classpack.ImportOutcome?, List<String>) -> Unit) {
-        viewModelScope.launch {
-            var reasons: List<String> = emptyList()
-            val out = try {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    val ctx = getApplication<android.app.Application>()
-                    when (val r = com.example.data.classpack.DetailedListImporter.read(ctx, uri)) {
-                        is com.example.data.classpack.ListParse.Incomplete -> { reasons = r.reasons; null }
-                        is com.example.data.classpack.ListParse.Ok -> com.example.data.classpack.ClassPackageManager.import(ctx, repository, r.pkg)
-                    }
-                }
-            } catch (e: Exception) { e.printStackTrace(); reasons = listOf("تعذّرت قراءة الملف"); null }
-            _receivedVersion.value = _receivedVersion.value + 1
-            onResult(out, reasons)
-        }
-    }
-
-    /** يستلم ملف كشوف (المدير). */
-    fun importClassPackage(text: String, onResult: (com.example.data.classpack.ImportOutcome?) -> Unit) {
-        viewModelScope.launch {
-            val out = try {
-                val pkg = com.example.data.classpack.ClassPackageManager.parse(text)
-                if (pkg == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    com.example.data.classpack.ClassPackageManager.import(getApplication<android.app.Application>(), repository, pkg)
-                }
-            } catch (e: Exception) { e.printStackTrace(); null }
-            _receivedVersion.value = _receivedVersion.value + 1
-            onResult(out)
-        }
-    }
-
-    /** يحذف قسمًا مُستلَمًا مع بياناته وعلاماته. */
-    fun deleteReceivedClass(classId: Long) {
-        viewModelScope.launch {
-            try {
-                if (_selectedClassId.value == classId) selectClass(null)
-                repository.deleteGradesByClass(classId)
-                repository.deleteStudentsByClass(classId)
-                repository.deleteClassSection(classId)
-                val ed = prefs.edit()
-                prefs.all.keys.filter { it.startsWith("${classId}_") || it.startsWith("rcv_${classId}_") }.forEach { ed.remove(it) }
-                prefs.getString("rcv_${classId}_pkg", null)?.let { ed.remove("rcv_map_$it") }
-                ed.apply()
-            } catch (e: Exception) { e.printStackTrace() }
-            _receivedVersion.value = _receivedVersion.value + 1
-        }
-    }
-
-    /** يطبّق الإعدادات العامة التي عند المعلم (سلم التنقيط والحدود) ليطابق كشف المدير كشف المعلم تمامًا. */
-    fun applyTeacherGlobals(g: Map<String, String>) {
-        val ed = prefs.edit()
-        fun s(k: String): String? = g[k]?.substringAfter(':')
-        s("is_out_of_ten")?.let { _isOutOfTen.value = it.toBoolean(); ed.putBoolean("is_out_of_ten", it.toBoolean()) }
-        s("use_final_exam_formula")?.let { _useFinalExamFormula.value = it.toBoolean(); ed.putBoolean("use_final_exam_formula", it.toBoolean()) }
-        s("fail_note_exam_1_and_2")?.let { _failNoteExam1and2.value = it; ed.putString("fail_note_exam_1_and_2", it) }
-        val flows = mapOf(
-            "fail_bound" to _failBound, "pass_bound" to _passBound, "acceptable_bound" to _acceptableBound, "good_bound" to _goodBound, "very_good_bound" to _veryGoodBound,
-            "fail_bound_t1" to _failBoundT1, "pass_bound_t1" to _passBoundT1, "acceptable_bound_t1" to _acceptableBoundT1, "good_bound_t1" to _goodBoundT1, "very_good_bound_t1" to _veryGoodBoundT1,
-            "fail_bound_t2" to _failBoundT2, "pass_bound_t2" to _passBoundT2, "acceptable_bound_t2" to _acceptableBoundT2, "good_bound_t2" to _goodBoundT2, "very_good_bound_t2" to _veryGoodBoundT2,
-            "fail_bound_t3" to _failBoundT3, "pass_bound_t3" to _passBoundT3, "acceptable_bound_t3" to _acceptableBoundT3, "good_bound_t3" to _goodBoundT3, "very_good_bound_t3" to _veryGoodBoundT3
-        )
-        for ((k, flow) in flows) s(k)?.toFloatOrNull()?.let { flow.value = it; ed.putFloat(k, it) }
-        ed.apply()
-    }
-
-
     fun updateOutOfTen(value: Boolean) {
         _isOutOfTen.value = value
         prefs.edit().putBoolean("is_out_of_ten", value).apply()
@@ -3106,7 +2971,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
 
         val performanceList = rankedPerformanceList + unrankedPerformanceList
 
-        applyListOverride(activeClassId, activeTermId, performanceList).sortedBy { it.student.name } // return sorted alphabetically or by Rank depending on screen preference
+        performanceList.sortedBy { it.student.name } // return sorted alphabetically or by Rank depending on screen preference
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // Flow calculating registration progress for each term and annually
@@ -4963,7 +4828,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
 
     /** غائب عن كل الفصول الثلاثة (فلا معدل عام ولا رتبة، ويُصنَّف مع الغائبين). */
     fun isYearFullyAbsent(studentId: Long, classId: Long): Boolean =
-        genOverride(classId)?.get(studentId)?.third ?: (1..3).all { isTermFullyAbsent(studentId, classId, it) }
+        (1..3).all { isTermFullyAbsent(studentId, classId, it) }
 
     /** وضع غياب خانة: kind = 0 إلغاء، 1 بمبرر، 2 بدون مبرر. يحترم قفل الفصل. */
     fun setAbsence(studentId: Long, subjectId: Long, termId: Int, kind: Int) {
@@ -5101,13 +4966,11 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun calculateStudentGeneralAverage(studentId: Long, classId: Long): Double {
-        genOverride(classId)?.get(studentId)?.let { return it.first }
         ensureGeneralCache(classId)
         return generalAvgCache[studentId] ?: computeStudentGeneralAverageRaw(studentId, classId)
     }
 
     fun calculateStudentGeneralRank(studentId: Long, classId: Long): Int {
-        genOverride(classId)?.get(studentId)?.let { return it.second }
         ensureGeneralCache(classId)
         return generalRankCache[studentId] ?: 0
     }

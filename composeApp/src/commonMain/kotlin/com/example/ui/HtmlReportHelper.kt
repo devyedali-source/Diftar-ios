@@ -901,11 +901,8 @@ object HtmlReportHelper {
     private const val STAMP_SCALE = 1.5f
 
     fun getTeacherStampHtml(viewModel: TeacherViewModel, schoolName: String, sizePx: Int = 54, force: Boolean = false): String {
-        // قسم مُستلَم من معلم: يظهر ختم المعلم الأصلي (اسمه وتوقيعه) لا ختم صاحب الجهاز
-        val rcvId = viewModel.selectedClassId.value?.takeIf { viewModel.isReceivedClass(it) }
-        val showTeacher = if (rcvId != null) viewModel.receivedTeacherStampShow(rcvId) else viewModel.showTeacherStampInReports.value
-        if (!force && !showTeacher) return ""
-        val name = (if (rcvId != null) viewModel.receivedTeacherName(rcvId) else viewModel.teacherStampName.value).trim()
+        if (!force && !viewModel.showTeacherStampInReports.value) return ""
+        val name = viewModel.teacherStampName.value.trim()
         val role = "المعلم"
         val shape = "rectangle"
         val sizePx = (sizePx * STAMP_SCALE).toInt()
@@ -928,8 +925,7 @@ object HtmlReportHelper {
 
     /** التوقيع الخطي أسفل طابع المعلم إذا اختار المعلم توقيعًا. */
     private fun signatureHtml(viewModel: TeacherViewModel, name: String, widthPx: Int): String {
-        val rcvId = viewModel.selectedClassId.value?.takeIf { viewModel.isReceivedClass(it) }
-        val id = if (rcvId != null) viewModel.receivedTeacherSignature(rcvId) else viewModel.teacherSignatureStyle.value
+        val id = viewModel.teacherSignatureStyle.value
         if (id <= 0 || name.isBlank()) return ""
         return try {
             com.example.ui.signature.SignatureStyles.imgHtml(viewModel.getApplication<android.app.Application>(), name, id, widthPx)
@@ -973,8 +969,6 @@ object HtmlReportHelper {
 
     /** توقيع المدير أسفل ختمه: صورة رفعها أو توقيع خطي جاهز؛ فارغ إن لم يختر شيئًا. */
     private fun principalSignatureHtml(viewModel: TeacherViewModel, name: String, widthPx: Int): String {
-        // توقيع المدير يظهر فقط في كشوف واجهة المدير (الأقسام المستلمة)؛ أما الطابع فكما كان
-        if (!viewModel.isReceivedClass(viewModel.selectedClassId.value)) return ""
         return try {
             val img = viewModel.principalSignatureImage.value
             if (img.isNotBlank()) return com.example.ui.signature.PrincipalSignature.imageHtml(img, widthPx)

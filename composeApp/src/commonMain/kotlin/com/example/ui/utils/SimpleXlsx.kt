@@ -44,7 +44,7 @@ object SimpleXlsx {
         }.filter { it.isNotEmpty() }.toList()
     }
 
-    fun fromHtmlTable(html: String, topLines: List<String>, sheetName: String, sign: Boolean = false): ByteArray {
+    fun fromHtmlTable(html: String, topLines: List<String>, sheetName: String): ByteArray {
         val rows = tableRows(html)
         val cols = rows.maxOfOrNull { it.size } ?: 1
         val header = rows.firstOrNull().orEmpty()
@@ -81,12 +81,6 @@ object SimpleXlsx {
                 }
             }
             sheet.append("</row>")
-        }
-        if (sign) {
-            // ختم الأصالة: توقيع رقمي لمحتوى اللائحة؛ يتحقق منه المدير عند الاستلام
-            val sr = headerRow + rows.size
-            val sig = com.example.data.classpack.Authenticity.hmacHex(com.example.data.classpack.Authenticity.payload(topLines, rows))
-            sheet.append("<row r=\"$sr\"><c r=\"A$sr\" t=\"inlineStr\"><is><t>${com.example.data.classpack.Authenticity.XLSX_MARK}</t></is></c><c r=\"B$sr\" t=\"inlineStr\"><is><t>$sig</t></is></c></row>")
         }
         val last = colName((cols - 1).coerceAtLeast(0))
         sheet.append("</sheetData><mergeCells count=\"${topLines.size}\">")
