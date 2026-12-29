@@ -4706,13 +4706,25 @@ object HtmlReportHelper {
     }
 
     // Share as PDF (iOS: WKWebView → PDF A4 → share sheet)
-    fun shareHtmlAsPdf(context: android.content.Context, htmlContent: String, filename: String, isLandscape: Boolean = false) {
+    /**
+     * على الآيفون تُفتح ورقة المشاركة؛ لا يمكن توجيه الملف إلى رقم واتساب محدد، فيختار المعلم واتساب ثم وليّ التلميذ.
+     * whatsappNumber يُهمل هنا؛ onResult(true) عند نجاح تجهيز الملف.
+     */
+    fun shareHtmlAsPdf(
+        context: android.content.Context,
+        htmlContent: String,
+        filename: String,
+        isLandscape: Boolean = false,
+        whatsappNumber: String? = null,
+        onResult: ((Boolean) -> Unit)? = null
+    ) {
         com.example.compat.PrintProgress.show("جاري تحضير ملف PDF... 📄")
         com.example.compat.PlatformApi.shareHtmlAsPdf(com.example.ui.BiHtml.translate(inkBlack(htmlContent)), filename, isLandscape) { ok, error ->
             com.example.compat.PrintProgress.hide()
             if (!ok) {
                 Toast.makeText(context, "خطأ أثناء تحويل PDF: ${error ?: ""}", Toast.LENGTH_LONG).show()
             }
+            onResult?.invoke(ok)
         }
     }
 }

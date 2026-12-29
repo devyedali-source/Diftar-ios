@@ -180,6 +180,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.ui.LedgerColumns
+import com.example.ui.ParentWhatsApp
+import com.example.ui.GuardianPhoneField
+import com.example.ui.GuardianNoWhatsAppRow
+import com.example.ui.GuardianWhatsAppBadge
+import com.example.ui.GuardianConfirmDialog
+import com.example.ui.ParentShareDialog
+import com.example.ui.WaState
 import com.example.ui.HtmlReportHelper
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
@@ -3459,9 +3466,16 @@ fun ClassStudentsSubview(
                             DetailItem(icon = Icons.Default.Info, label = "مكان الولادة", value = currentViewingStudent.birthPlace ?: "")
                         }
 
-                        DetailItem(icon = Icons.Default.Phone, label = "هاتف الولي (الأساسي)", value = currentViewingStudent.parentPhone1)
+                        val waOwner = ParentWhatsApp.ownerOf(viewModel)
+                        DetailItem(icon = Icons.Default.Phone, label = "هاتف الولي (الأساسي)", value = currentViewingStudent.parentPhone1,
+                            trailing = { GuardianWhatsAppBadge(currentViewingStudent, waOwner, ParentWhatsApp.SLOT_1, currentViewingStudent.parentPhone1) })
 
-                        DetailItem(icon = Icons.Default.Phone, label = "هاتف الولي (الاحتياطي)", value = currentViewingStudent.parentPhone2)
+                        DetailItem(icon = Icons.Default.Phone, label = "هاتف الولي (الاحتياطي)", value = currentViewingStudent.parentPhone2,
+                            trailing = { GuardianWhatsAppBadge(currentViewingStudent, waOwner, ParentWhatsApp.SLOT_2, currentViewingStudent.parentPhone2) })
+
+                        if (currentViewingStudent.parentPhone1.isNotBlank() || currentViewingStudent.parentPhone2.isNotBlank()) {
+                            GuardianNoWhatsAppRow(currentViewingStudent, waOwner)
+                        }
 
                         DetailItem(icon = Icons.Default.Warning, label = "الملاحظات الصحية / الطبية", value = currentViewingStudent.healthNotes)
 
@@ -3646,23 +3660,27 @@ fun ClassStudentsSubview(
                             }
                         }
 
-                        OutlinedTextField(
+                        // الاختيار يُحفظ فور الضغط على أيقونة واتساب؛ الرقم نفسه يُحفظ بزر «حفظ التعديلات»
+                        val editWaOwner = ParentWhatsApp.ownerOf(viewModel)
+                        GuardianPhoneField(
+                            label = uiT("هاتف ولي الأمر الأول"),
                             value = editParentPhone1,
                             onValueChange = { editParentPhone1 = it },
-                            label = { BiTextA(ar = uiT("هاتف ولي الأمر الأول"), fr = BiFr.of("هاتف ولي الأمر الأول")) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            singleLine = true
+                            slot = ParentWhatsApp.SLOT_1,
+                            student = student,
+                            owner = editWaOwner
                         )
 
-                        OutlinedTextField(
+                        GuardianPhoneField(
+                            label = uiT("هاتف ولي الأمر الثاني"),
                             value = editParentPhone2,
                             onValueChange = { editParentPhone2 = it },
-                            label = { BiTextA(ar = uiT("هاتف ولي الأمر الثاني"), fr = BiFr.of("هاتف ولي الأمر الثاني")) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            singleLine = true
+                            slot = ParentWhatsApp.SLOT_2,
+                            student = student,
+                            owner = editWaOwner
                         )
+
+                        GuardianNoWhatsAppRow(student, editWaOwner)
 
                         OutlinedTextField(
                             value = editBirthDate,
@@ -3976,7 +3994,7 @@ fun ClassStudentsSubview(
 }
 
 @Composable
-private fun DetailItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, valueColor: Color = BentoText) {
+private fun DetailItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, valueColor: Color = BentoText, trailing: (@Composable () -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -3991,6 +4009,7 @@ private fun DetailItem(icon: androidx.compose.ui.graphics.vector.ImageVector, la
             Text(text = label, fontSize = 11.sp, color = BentoPrimaryDesc, fontWeight = FontWeight.Normal)
             Text(text = value.ifBlank { "غير مسجل" }, fontSize = 13.5.sp, color = valueColor, fontWeight = FontWeight.Bold)
         }
+        if (trailing != null) trailing()
     }
 }
 
@@ -11041,7 +11060,6 @@ Row(
                                 viewModel = viewModel,
                                 bilingual = DoubleSlips.enabled
                             )
-                            }
                             DoubleSlips.enabled = false
                             if (html.isBlank()) {
                                 Toast.makeText(context, com.example.ui.utils.uiT("لا توجد معدلات مرصودة بعد لاستخراج الشهادات"), Toast.LENGTH_LONG).show()
@@ -11340,11 +11358,90 @@ Row(
                 }
             }
 
+            // ---- مشاركة الكشوف مع الأولياء عبر واتساب ----
+            val waOwner = ParentWhatsApp.ownerOf(viewModel)
+            var waSingleConfirm by remember { mutableStateOf<Pair<Student, String>?>(null) }
+            var showParentShare by remember { mutableStateOf(false) }
+            var waSlipEnabled by remember { mutableStateOf(false) }
+            var waSlipPrev by remember { mutableStateOf<Boolean?>(null) }
+            // كشف ورقة تامة للتلميذ (نفس خيار «كشف ورقة تامة») ثم فتح محادثة وليّه
+            val sendReleveToGuardian: (Student, String, (Boolean) -> Unit) -> Unit = { st, number, cb ->
+                try {
+                    val html = if (activeTermId == 3) {
+                        HtmlReportHelper.generateThreeTermGradesReportCardsHtml(
+                            context = context,
+                            className = activeClass.name,
+                            students = classStudents,
+                            subjects = resolvedSubjects,
+                            activeClass = activeClass,
+                            viewModel = viewModel,
+                            targetStudentId = st.id,
+                            onePerPortraitPage = true
+                        )
+                    } else {
+                        HtmlReportHelper.generateReportCardsHtml(
+                            context = context,
+                            className = activeClass.name,
+                            performances = performanceList,
+                            subjects = resolvedSubjects,
+                            activeTermId = activeTermId,
+                            activeClass = activeClass,
+                            viewModel = viewModel,
+                            targetStudentId = st.id,
+                            onePerPortraitPage = true
+                        )
+                    }
+                    val safeName = st.name.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                    HtmlReportHelper.shareHtmlAsPdf(context, html, "كشف_${safeName}_الفصل_${activeTermId}.pdf", false, number, cb)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                    Toast.makeText(context, com.example.ui.utils.uiT("تعذّر تجهيز الكشف"), Toast.LENGTH_SHORT).show()
+                    cb(false)
+                }
+            }
+            if (showParentShare) {
+                ParentShareDialog(
+                    students = classStudents,
+                    term = activeTermId,
+                    owner = waOwner,
+                    sendOne = { st, number, cb ->
+                        DoubleSlips.enabled = waSlipEnabled
+                        DoubleSlips.printPrev = waSlipPrev
+                        sendReleveToGuardian(st, number, cb)
+                    },
+                    onDismiss = { showParentShare = false }
+                )
+            }
+            waSingleConfirm?.let { (st, num) ->
+                GuardianConfirmDialog(student = st, term = activeTermId, number = num, owner = waOwner, onClose = { waSingleConfirm = null })
+            }
+
             Spacer(modifier = Modifier.height(4.dp))
 
             when (reportMode) {
                 0 -> {
                     // -- Mode 0: INDIVIDUAL STUDENT REPORT CARD --
+                    Button(
+                        onClick = {
+                            if (classStudents.isEmpty()) {
+                                Toast.makeText(context, com.example.ui.utils.uiT("القسم فارغ لا يمكن سحب الكشوف"), Toast.LENGTH_SHORT).show()
+                            } else {
+                                askSlipType(if (activeTermId == 4) "final" else "term") {
+                                    waSlipEnabled = DoubleSlips.enabled
+                                    waSlipPrev = DoubleSlips.printPrev
+                                    showParentShare = true
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366))
+                    ) {
+                        Icon(Icons.Default.Phone, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(com.example.ui.utils.uiT("مشاركة الكشوف مع الأولياء"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -11517,6 +11614,34 @@ Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                run {
+                                    val waStudent = activeStudentPerf.student
+                                    val waInfo = ParentWhatsApp.info(context, waOwner, waStudent, activeTermId)
+                                    Button(
+                                        onClick = {
+                                            val num = waInfo.number
+                                            if (waInfo.state == WaState.NONE || num == null) {
+                                                Toast.makeText(context, com.example.ui.utils.uiT(waInfo.reason), Toast.LENGTH_LONG).show()
+                                            } else {
+                                                askSlipType(if (activeTermId == 4) "final" else "term") {
+                                                    sendReleveToGuardian(waStudent, num) { ok -> if (ok) waSingleConfirm = waStudent to num }
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (waInfo.state == WaState.NONE) Color(0xFF9E9E9E) else Color(0xFF25D366))
+                                    ) {
+                                        Icon(Icons.Default.Phone, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(com.example.ui.utils.uiT("مشاركة مع ولي الأمر"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                    when (waInfo.state) {
+                                        WaState.SENT -> Text(com.example.ui.utils.uiT("أُرسل كشف هذا التلميذ إلى وليّه ✓"), color = Color(0xFF2E7D32), fontSize = 12.sp)
+                                        WaState.NONE -> Text(com.example.ui.utils.uiT(waInfo.reason), color = Color(0xFFC62828), fontSize = 12.sp)
+                                        WaState.PENDING -> {}
+                                    }
+                                }
                                 individualOptions.forEach { (optId, optLabel) ->
                                     val isOptSel = individualVariant == optId
                                     Box(
