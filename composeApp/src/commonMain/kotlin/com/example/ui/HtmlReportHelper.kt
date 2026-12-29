@@ -771,14 +771,14 @@ object HtmlReportHelper {
         }
 
         // ----- الحلقة الخارجية -----
-        val outTopR = 74.5f; val outBotR = 83f; val outSpan = 80f
+        val outTopR = 73.5f; val outBotR = 82f; val outSpan = 78f
         val outTopText = "الجمهورية الإسلامية الموريتانية"
-        val outTopSize = fitW(outTopText, arcLen(outTopR, outSpan) * 0.9f, 12f, 0.46f)
+        val outTopSize = fitW(outTopText, arcLen(outTopR, outSpan) * 0.92f, 14.5f, 0.46f)
         val outBotText = "RÉPUBLIQUE ISLAMIQUE DE MAURITANIE"
-        val outBotSize = fitW(outBotText, arcLen(outBotR, outSpan) * 0.9f, 9f, 0.72f)
+        val outBotSize = fitW(outBotText, arcLen(outBotR, outSpan) * 0.92f, 12f, 0.7f)
 
         // ----- الحلقة الداخلية -----
-        val inTopR = 52.5f; val inBotR = 62f; val inSpan = 76f
+        val inTopR = 54f; val inBotR = 63f; val inSpan = 80f
         val wAr = wilayaAr.trim().removePrefix("ولاية").removePrefix("الإدارة الجهوية").trim().removePrefix(":").trim()
         val mAr = moughataaAr.trim().removePrefix("مقاطعة").removePrefix("المقاطعة").trim().removePrefix(":").trim()
         val arRegionCands = listOf(
@@ -786,21 +786,21 @@ object HtmlReportHelper {
             listOf(wAr.takeIf { it.isNotEmpty() }?.let { "ولاية: $it" }, mAr.takeIf { it.isNotEmpty() }?.let { "مقاطعة: $it" }).filterNotNull().joinToString(" • "),
             listOf(wAr, mAr).filter { it.isNotEmpty() }.joinToString(" • ")
         )
-        val (arRegion, inTopSize) = pick(arRegionCands, arcLen(inTopR, inSpan) * 0.88f, 7.6f, 0.47f, 4.8f)
+        val (arRegion, inTopSize) = pick(arRegionCands, arcLen(inTopR, inSpan) * 0.9f, 8.6f, 0.47f, 5.2f)
         val w = frWilaya.trim(); val m = frMoughataa.trim()
         val frRegionCands = listOf(
             listOf(w.takeIf { it.isNotEmpty() }?.let { "DREN : $it" }, m.takeIf { it.isNotEmpty() }?.let { "IDEN : $it" }).filterNotNull().joinToString(" • "),
             listOf(w, m).filter { it.isNotEmpty() }.joinToString(" • ")
         )
-        val (frRegion, inBotSize) = pick(frRegionCands, arcLen(inBotR, inSpan) * 0.88f, 7.2f, 0.62f, 4.8f)
+        val (frRegion, inBotSize) = pick(frRegionCands, arcLen(inBotR, inSpan) * 0.9f, 8.4f, 0.62f, 5.2f)
 
         // ----- الوسط: الشعار ثم اسم المدرسة بالعربية والفرنسية -----
         val schoolBare = bareSchoolName(formattedSchool)
         val schoolArText = if (schoolBare.isEmpty()) "" else "مدرسة $schoolBare"
         val frBare = frSchool.trim().replace(Regex("^[ée]cole\\s+", RegexOption.IGNORE_CASE), "").trim()
         val schoolFrText = if (frBare.isEmpty()) "" else "École $frBare"
-        val schoolArSize = fitW(schoolArText, 70f, 11f, 0.47f)
-        val schoolFrSize = fitW(schoolFrText, 64f, 8f, 0.6f)
+        val schoolArSize = fitW(schoolArText, 76f, 12.5f, 0.47f)
+        val schoolFrSize = fitW(schoolFrText, 70f, 9f, 0.6f)
         val hasEmblem = stampEmblemB64.isNotEmpty()
 
         fun textOnArc(id: String, d: String, text: String, size: Float, weight: String, fontAttr: String) =
@@ -814,8 +814,8 @@ object HtmlReportHelper {
         sb.append("""<circle cx="100" cy="100" r="65" stroke="$blue" stroke-width="0.7" fill="none" />""")
         sb.append("""<circle cx="100" cy="100" r="45" stroke="$blue" stroke-width="1.8" fill="none" />""")
         for (side in listOf(-1f, 1f)) {
-            sb.append("""<path d="${star8Path(100f + side * 79f, 100f, 4.4f)}" fill="$blue" />""")
-            sb.append("""<path d="${star8Path(100f + side * 56f, 100f, 3.2f)}" fill="$blue" />""")
+            sb.append("""<path d="${star8Path(100f + side * 80f, 100f, 4.6f)}" fill="$blue" />""")
+            sb.append("""<path d="${star8Path(100f + side * 58.5f, 100f, 3.2f)}" fill="$blue" />""")
         }
         sb.append(textOnArc("ot_$uid", arcPathD(outTopR, true, outSpan), outTopText, outTopSize, "900", ar))
         sb.append(textOnArc("ob_$uid", arcPathD(outBotR, false, outSpan), outBotText, outBotSize, "900", lat))
@@ -823,15 +823,15 @@ object HtmlReportHelper {
         if (frRegion.isNotEmpty()) sb.append(textOnArc("ib_$uid", arcPathD(inBotR, false, inSpan), frRegion, inBotSize, "bold", lat))
         // الشعار الوطني بلون الطابع (الأصفر ← حبر أزرق، الأخضر والأحمر ← ورق)
         if (hasEmblem) {
-            sb.append("""<defs><clipPath id="ec_$uid"><circle cx="100" cy="77" r="18.4" /></clipPath><filter id="ef_$uid" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.082  0 0 0 0 0.243  0 0 0 0 0.565  4 0 0 0 -2" /></filter></defs>""")
-            sb.append("""<g clip-path="url(#ec_$uid)"><image href="data:image/png;base64,$stampEmblemB64" xlink:href="data:image/png;base64,$stampEmblemB64" x="71.2" y="48.2" width="57.6" height="57.6" filter="url(#ef_$uid)" /></g>""")
-            sb.append("""<circle cx="100" cy="77" r="18.6" stroke="$blue" stroke-width="0.9" fill="none" />""")
+            sb.append("""<defs><clipPath id="ec_$uid"><circle cx="100" cy="79" r="20.8" /></clipPath><filter id="ef_$uid" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.082  0 0 0 0 0.243  0 0 0 0 0.565  4 0 0 0 -2" /></filter></defs>""")
+            sb.append("""<g clip-path="url(#ec_$uid)"><image href="data:image/png;base64,$stampEmblemB64" xlink:href="data:image/png;base64,$stampEmblemB64" x="68.2" y="47.2" width="63.6" height="63.6" filter="url(#ef_$uid)" /></g>""")
+            sb.append("""<circle cx="100" cy="79" r="21" stroke="$blue" stroke-width="1" fill="none" />""")
         } else {
             sb.append("""<path d="M89,80 A11,11 0 0,0 111,80 A11,7.2 0 0,1 89,80 Z" fill="$blue" />""")
             sb.append("""<path d="${starPath(100f, 75.5f, 4.6f)}" fill="$blue" />""")
         }
-        if (schoolArText.isNotEmpty()) sb.append("""<text x="100" y="${if (schoolFrText.isEmpty()) 115 else 111}" fill="$blue" font-size="$schoolArSize" font-weight="900" text-anchor="middle" $ar>$schoolArText</text>""")
-        if (schoolFrText.isNotEmpty()) sb.append("""<text x="100" y="124" fill="$blue" font-size="$schoolFrSize" font-weight="bold" text-anchor="middle" $lat>$schoolFrText</text>""")
+        if (schoolArText.isNotEmpty()) sb.append("""<text x="100" y="${if (schoolFrText.isEmpty()) 118 else 113}" fill="$blue" font-size="$schoolArSize" font-weight="900" text-anchor="middle" $ar>$schoolArText</text>""")
+        if (schoolFrText.isNotEmpty()) sb.append("""<text x="100" y="126" fill="$blue" font-size="$schoolFrSize" font-weight="bold" text-anchor="middle" $lat>$schoolFrText</text>""")
         sb.append("</svg>")
         return sb.toString()
     }
