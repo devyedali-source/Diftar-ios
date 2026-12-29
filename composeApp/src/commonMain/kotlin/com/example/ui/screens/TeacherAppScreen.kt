@@ -11018,7 +11018,7 @@ Row(
                                 "المدرسة: ${activeClass.schoolName}      القسم: ${activeClass.name}      السنة الدراسية: ${activeClass.academicYear}",
                                 "لائحة النتائج التفصيلية - $termAr"
                             )
-                            val xlsx = com.example.ui.utils.SimpleXlsx.fromHtmlTable(html, top, "النتائج التفصيلية")
+                            val xlsx = com.example.ui.utils.SimpleXlsx.fromHtmlTable(html, top, "النتائج التفصيلية", sign = true)
                             com.example.ui.utils.SimpleXlsx.share(context, xlsx, "لائحة_النتائج_التفصيلية_قسم_${activeClass.name.replace(" ", "_")}_الفصل_${termName}.xlsx", "لائحة النتائج التفصيلية Excel")
                         }
                     }

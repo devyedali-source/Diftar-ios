@@ -115,7 +115,8 @@ object ClassPackageManager {
         )
         val safe = section.name.replace(Regex("[^\\p{L}\\p{N}]+"), "_").trim('_').ifBlank { "class" }
         val f = File(context.cacheDir, "كشوف_$safe.$EXTENSION")
-        f.writeText(adapter.toJson(pkg), Charsets.UTF_8)
+        val body = adapter.toJson(pkg)
+        f.writeText(Authenticity.PKG_MARK + Authenticity.hmacHex(body) + "\n" + body, Charsets.UTF_8)
         return f
     }
 
@@ -132,7 +133,12 @@ object ClassPackageManager {
     }
 
     fun parse(text: String): ClassPackage? = try {
-        adapter.fromJson(text)?.takeIf { it.format == 1 && it.packageId.isNotBlank() }
+        // ختم الأصالة: ملف الكشوف يجب أن يكون صادرًا من التطبيق دون تعديل
+        val nl = text.indexOf('\n')
+        val head = if (nl > 0) text.substring(0, nl).trim() else ""
+        val body = if (nl > 0) text.substring(nl + 1) else ""
+        if (!head.startsWith(Authenticity.PKG_MARK) || head.removePrefix(Authenticity.PKG_MARK) != Authenticity.hmacHex(body)) null
+        else adapter.fromJson(body)?.takeIf { it.format == 1 && it.packageId.isNotBlank() }
     } catch (e: Exception) { null }
 
     private fun norm(s: String) = s.trim().replace(Regex("\\s+"), " ")

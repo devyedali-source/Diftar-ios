@@ -20,6 +20,7 @@ sealed class ListParse {
  * وإلا يُرجع أسباب النقص ولا يُنشأ شيء.
  */
 object DetailedListImporter {
+    const val NOT_AUTHENTIC = "هذا الملف لم يصدر من تطبيق دفتر المعلم أو عُدِّل بعد تصديره. المقبول فقط ملف Excel الذي يسحبه المعلم من التطبيق دون تعديل."
 
     fun read(context: Context, uri: Uri): ListParse {
         val rows = try { StudentFileImporter.readRows(context, uri) } catch (e: Exception) {
@@ -37,6 +38,14 @@ object DetailedListImporter {
         if (hi < 0) return ListParse.Incomplete(listOf("هذا الملف ليس لائحة النتائج التفصيلية"))
         val top = rows.take(hi).map { r -> sp(r.firstOrNull { it.isNotBlank() }.orEmpty()) }.filter { it.isNotBlank() }
         val why = ArrayList<String>()
+
+        // ختم الأصالة: لا يُقبل إلا ملف صدر من تطبيق دفتر المعلم ولم يُعدَّل بعد تصديره
+        val sigIdx = rows.indexOfLast { it.firstOrNull().orEmpty() == Authenticity.XLSX_MARK }
+        val sigVal = if (sigIdx > hi) rows[sigIdx].getOrNull(1).orEmpty().trim() else ""
+        val body = rows.subList(hi, if (sigIdx > hi) sigIdx else rows.size)
+        if (sigVal.isEmpty() || sigVal != Authenticity.hmacHex(Authenticity.payload(top, body))) {
+            return ListParse.Incomplete(listOf(NOT_AUTHENTIC))
+        }
 
         var wilaya = ""; var moughataa = ""; var school = ""; var cls = ""; var year = ""; var term = 0
         top.forEach { line ->
