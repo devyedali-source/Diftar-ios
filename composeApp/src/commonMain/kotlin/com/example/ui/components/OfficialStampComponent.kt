@@ -1092,7 +1092,7 @@ fun OfficialStampSettingsSection(
     }
 }
 
-/** اختيار توقيع خطي (31 توقيعًا عربيًا) للاسم المكتوب؛ يظهر أسفل الطابع في اللوائح والدفاتر. */
+/** اختيار توقيع خطي (21 توقيعًا عربيًا) للاسم المكتوب؛ يظهر أسفل الطابع في اللوائح والدفاتر. */
 @Composable
 fun SignaturePicker(viewModel: TeacherViewModel, name: String) {
     val context = LocalContext.current
@@ -1154,7 +1154,7 @@ fun TeacherSignatureUnderStamp(name: String, widthDp: Float) {
 }
 
 
-/** توقيع المدير أسفل ختمه: توقيع خطي جاهز من 31 توقيعًا، أو صورة توقيعه التي يرفعها. */
+/** توقيع المدير أسفل ختمه: توقيع خطي جاهز من 21 توقيعًا، أو صورة توقيعه التي يرفعها. */
 @Composable
 fun PrincipalSignaturePicker(viewModel: TeacherViewModel, name: String) {
     val context = LocalContext.current
