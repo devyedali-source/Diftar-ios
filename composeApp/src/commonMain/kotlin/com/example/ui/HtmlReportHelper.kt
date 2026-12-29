@@ -628,7 +628,7 @@ object HtmlReportHelper {
         val cleanFinancialId = financialId.trim()
         if (bilingual) {
             return bilingualCircularStampSvg(formattedSchool, cleanRole, sizePx,
-                stampRegionLine(wilaya, moughataa), frSchool, frWilaya, frMoughataa)
+                stampRegionLine(wilaya, moughataa), frSchool, frWilaya, frMoughataa, wilaya, moughataa)
         }
         val regionLine = stampRegionLine(wilaya, moughataa)
         val bottomRoleLabel = if (regionLine.isNotEmpty()) regionLine
@@ -695,9 +695,29 @@ object HtmlReportHelper {
     /** طول القوس (بوحدات الرسم) الذي يمتد span درجة يمينًا ويسارًا. */
     private fun arcLen(r: Float, span: Float = 85f): Float = (r * 2.0 * Math.toRadians(span.toDouble())).toFloat()
 
+    /** اسم المدرسة وحده: بلا كلمة «مدرسة» ولا «الابتدائية». */
+    private fun bareSchoolName(raw: String): String {
+        var t = raw.trim()
+        if (t.startsWith("مدرسة")) t = t.removePrefix("مدرسة").trim()
+        t = t.replace("الابتدائية", "").replace("ابتدائية", "").replace(Regex("\\s+"), " ").trim()
+        return t
+    }
+
+    private fun starPath(cx: Float, cy: Float, r: Float): String {
+        val sb = StringBuilder()
+        for (i in 0 until 10) {
+            val rr = if (i % 2 == 0) r else r * 0.42f
+            val ang = Math.toRadians(-90.0 + i * 36.0)
+            val x = cx + rr * Math.cos(ang).toFloat()
+            val y = cy + rr * Math.sin(ang).toFloat()
+            sb.append(if (i == 0) "M" else "L").append(Math.round(x * 10.0) / 10.0).append(",").append(Math.round(y * 10.0) / 10.0).append(" ")
+        }
+        return sb.append("Z").toString()
+    }
+
     /**
-     * طابع المدير المزدوج: دائرتان حلقيتان، عربية في الخارج وفرنسية في الداخل؛ في كل حلقة اسم الدولة في الأعلى
-     * وفي الأسفل سطران (اسم المدرسة ثم الولاية والمقاطعة)، ويبقى الوسط «المدير» فقط. كل نص داخل حلقته.
+     * طابع المدير المزدوج: حلقتان، عربية في الخارج وفرنسية في الداخل. في كل حلقة اسم الدولة في الأعلى
+     * وسطر واحد متصل في الأسفل: الولاية - المقاطعة - اسم المدرسة. الوسط «المدير» فقط.
      */
     private fun bilingualCircularStampSvg(
         formattedSchool: String,
@@ -706,54 +726,70 @@ object HtmlReportHelper {
         regionLineAr: String,
         frSchool: String,
         frWilaya: String,
-        frMoughataa: String
+        frMoughataa: String,
+        wilayaAr: String = "",
+        moughataaAr: String = ""
     ): String {
         val blue = "#153e90"
         val uid = java.util.UUID.randomUUID().toString().take(6)
         val ar = "font-family=\"'Cairo', 'Amiri', Tahoma, sans-serif\""
         val lat = "font-family=\"Arial, Helvetica, sans-serif\""
+        val span = 76f
 
-        // ----- الحلقة العربية (نصف القطر 60..89) -----
-        val arTopR = 70f; val arSchoolR = 85f; val arRegionR = 75f
-        val arTopSize = fitFont("الجمهورية الإسلامية الموريتانية", arcLen(arTopR) * 0.78f, 10.5f, 5f)
-        val arSchoolSize = fitFont(formattedSchool, arcLen(arSchoolR) * 0.7f, 10.5f, 5f)
-        val arRegionSize = if (regionLineAr.isEmpty()) 8f else fitFont(regionLineAr, arcLen(arRegionR) * 0.7f, 9f, 4.5f)
+        // ----- السطر العربي: الولاية - المقاطعة - المدرسة -----
+        val schoolAr = bareSchoolName(formattedSchool)
+        val wAr = wilayaAr.trim().removePrefix("ولاية").trim(); val mAr = moughataaAr.trim().removePrefix("مقاطعة").trim()
+        val arCandidates = ArrayList<String>()
+        arCandidates.add(listOf(
+            wAr.takeIf { it.isNotEmpty() }?.let { "ولاية $it" }, mAr.takeIf { it.isNotEmpty() }?.let { "مقاطعة $it" }, schoolAr.takeIf { it.isNotEmpty() }
+        ).filterNotNull().joinToString(" - "))
+        arCandidates.add(listOf(wAr, mAr, schoolAr).filter { it.isNotEmpty() }.joinToString(" - "))
+        val arBottomR = 80f
+        val arMaxW = arcLen(arBottomR, span) * 0.92f
+        val arBottom = arCandidates.firstOrNull { it.length * 7f * 0.40f <= arMaxW } ?: arCandidates.last()
+        val arBottomSize = fitFont(arBottom, arMaxW, 9.5f, 4.5f)
+        val arTopR = 72f
+        val arTopSize = fitFont("الجمهورية الإسلامية الموريتانية", arcLen(arTopR, 80f) * 0.82f, 10.5f, 5f)
 
-        // ----- الحلقة الفرنسية (نصف القطر 30..60) -----
+        // ----- السطر الفرنسي: Wilaya - Moughataa - École -----
         val w = frWilaya.trim(); val m = frMoughataa.trim()
-        val frRegionCandidates = ArrayList<String>()
-        if (w.isNotEmpty() || m.isNotEmpty()) {
-            frRegionCandidates.add(listOfNotNull(w.takeIf { it.isNotEmpty() }?.let { "Wilaya de $it" }, m.takeIf { it.isNotEmpty() }?.let { "Moughataa de $it" }).joinToString(" - "))
-            frRegionCandidates.add(listOfNotNull(w.takeIf { it.isNotEmpty() }?.let { "Wilaya $it" }, m.takeIf { it.isNotEmpty() }?.let { "Moughataa $it" }).joinToString(" - "))
-            frRegionCandidates.add(listOfNotNull(w.takeIf { it.isNotEmpty() }, m.takeIf { it.isNotEmpty() }).joinToString(" - "))
-        }
-        val frTopR = 48f; val frSchoolR = 57f; val frRegionR = 49f
-        val frRegionMaxW = arcLen(frRegionR) * 0.82f
-        val frRegion = frRegionCandidates.firstOrNull { latinWidth(it, 5.6f) <= frRegionMaxW } ?: frRegionCandidates.lastOrNull().orEmpty()
+        val sch = frSchool.trim().replace(Regex("^[ée]cole\\s+", RegexOption.IGNORE_CASE), "").trim()
+        fun frLine(pw: String, pm: String, ps: String) = listOf(
+            w.takeIf { it.isNotEmpty() }?.let { "$pw$it" }, m.takeIf { it.isNotEmpty() }?.let { "$pm$it" }, sch.takeIf { it.isNotEmpty() }?.let { "$ps$it" }
+        ).filterNotNull().joinToString(" - ")
+        val frCandidates = listOf(frLine("Wilaya de ", "Moughataa de ", ""), frLine("Wilaya ", "Moughataa ", ""), frLine("", "", ""))
+        val frBottomR = 55f; val frTopR = 47f
+        val frMaxW = arcLen(frBottomR, span) * 0.9f
+        val frBottom = frCandidates.firstOrNull { it.isNotEmpty() && latinWidth(it, 5.8f) <= frMaxW } ?: frCandidates.last()
         val frTop = "République Islamique de Mauritanie"
-        val frSchoolText = frSchool.trim().let { f ->
-            if (f.isEmpty()) "" else if (f.lowercase().startsWith("école") || f.lowercase().startsWith("ecole")) f else "École $f"
-        }
-        val frTopSize = fitLatin(frTop, arcLen(frTopR) * 0.84f, 7f)
-        val frSchoolSize = if (frSchoolText.isEmpty()) 6f else fitLatin(frSchoolText, arcLen(frSchoolR) * 0.75f, 7.5f)
-        val frRegionSize = if (frRegion.isEmpty()) 6f else fitLatin(frRegion, frRegionMaxW, 6.5f)
+        val frTopSize = fitLatin(frTop, arcLen(frTopR, 78f) * 0.86f, 7f)
+        val frBottomSize = if (frBottom.isEmpty()) 6f else fitLatin(frBottom, frMaxW, 7f)
 
         fun textOnArc(id: String, d: String, text: String, size: Float, weight: String, fontAttr: String) =
             """<defs><path id="$id" d="$d" fill="none" /></defs><text fill="$blue" font-size="$size" font-weight="$weight" $fontAttr><textPath href="#$id" xlink:href="#$id" startOffset="50%" text-anchor="middle">$text</textPath></text>"""
 
         val sb = StringBuilder()
         sb.append("""<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 200 200" width="${sizePx}px" height="${sizePx}px" style="font-family: 'Cairo', 'Amiri', Tahoma, sans-serif; display:block; overflow:visible;">""")
-        sb.append("""<circle cx="100" cy="100" r="95" stroke="$blue" stroke-width="3.2" fill="none" />""")
-        sb.append("""<circle cx="100" cy="100" r="89" stroke="$blue" stroke-width="1.2" fill="none" />""")
-        sb.append("""<circle cx="100" cy="100" r="60" stroke="$blue" stroke-width="1" fill="none" />""")
-        sb.append("""<circle cx="100" cy="100" r="30" stroke="$blue" stroke-width="1.4" fill="none" />""")
-        sb.append(textOnArc("at_$uid", arcPathD(arTopR, true), "الجمهورية الإسلامية الموريتانية", arTopSize, "900", ar))
-        sb.append(textOnArc("as_$uid", arcPathD(arSchoolR, false), formattedSchool, arSchoolSize, "900", ar))
-        if (regionLineAr.isNotEmpty()) sb.append(textOnArc("ar_$uid", arcPathD(arRegionR, false), regionLineAr, arRegionSize, "bold", ar))
-        sb.append(textOnArc("ft_$uid", arcPathD(frTopR, true), frTop, frTopSize, "bold", lat))
-        if (frSchoolText.isNotEmpty()) sb.append(textOnArc("fs_$uid", arcPathD(frSchoolR, false), frSchoolText, frSchoolSize, "bold", lat))
-        if (frRegion.isNotEmpty()) sb.append(textOnArc("fr_$uid", arcPathD(frRegionR, false), frRegion, frRegionSize, "bold", lat))
-        sb.append("""<text x="100" y="104" fill="$blue" font-size="${fitFont(cleanRole, 40f, 11f, 6f)}" font-weight="900" text-anchor="middle" $ar>$cleanRole</text>""")
+        // إطار خارجي مزدوج مع حلقة منقّطة
+        sb.append("""<circle cx="100" cy="100" r="96" stroke="$blue" stroke-width="3.4" fill="none" />""")
+        sb.append("""<circle cx="100" cy="100" r="92" stroke="$blue" stroke-width="0.9" fill="none" />""")
+        sb.append("""<circle cx="100" cy="100" r="89.5" stroke="$blue" stroke-width="1.1" stroke-dasharray="0.1 2.6" stroke-linecap="round" fill="none" />""")
+        // الفاصل بين الحلقتين مزدوج
+        sb.append("""<circle cx="100" cy="100" r="61" stroke="$blue" stroke-width="1.6" fill="none" />""")
+        sb.append("""<circle cx="100" cy="100" r="58.2" stroke="$blue" stroke-width="0.7" fill="none" />""")
+        // الدائرة الوسطى
+        sb.append("""<circle cx="100" cy="100" r="31" stroke="$blue" stroke-width="1.8" fill="none" />""")
+        sb.append("""<circle cx="100" cy="100" r="28.5" stroke="$blue" stroke-width="0.7" fill="none" />""")
+        // نجوم الفصل على جانبي كل حلقة
+        for (side in listOf(-1f, 1f)) {
+            sb.append("""<path d="${starPath(100f + side * 76f, 100f, 3.6f)}" fill="$blue" />""")
+            sb.append("""<path d="${starPath(100f + side * 47f, 100f, 2.8f)}" fill="$blue" />""")
+        }
+        sb.append(textOnArc("at_$uid", arcPathD(arTopR, true, 80f), "الجمهورية الإسلامية الموريتانية", arTopSize, "900", ar))
+        if (arBottom.isNotEmpty()) sb.append(textOnArc("ab_$uid", arcPathD(arBottomR, false, span), arBottom, arBottomSize, "900", ar))
+        sb.append(textOnArc("ft_$uid", arcPathD(frTopR, true, 78f), frTop, frTopSize, "bold", lat))
+        if (frBottom.isNotEmpty()) sb.append(textOnArc("fb_$uid", arcPathD(frBottomR, false, span), frBottom, frBottomSize, "bold", lat))
+        sb.append("""<text x="100" y="105" fill="$blue" font-size="${fitFont(cleanRole, 40f, 12f, 6f)}" font-weight="900" text-anchor="middle" $ar>$cleanRole</text>""")
         sb.append("</svg>")
         return sb.toString()
     }
