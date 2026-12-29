@@ -179,6 +179,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import com.example.ui.LedgerColumns
 import com.example.ui.HtmlReportHelper
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
@@ -10832,6 +10833,11 @@ Row(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
+            // أعمدة لائحة النتائج التفصيلية (تُحفظ بين الاستعمالات) ونوع الإخراج: PDF أو Excel
+            var ledgerCols by remember { mutableStateOf(LedgerColumns.load(context)) }
+            var ledgerExcel by remember { mutableStateOf(false) }
+            var ledgerPendingG by remember { mutableStateOf(-1) }
+
             val executeReportShareInner: suspend (Int) -> Unit = { reqMode ->
                 // الفصل الثالث: كشوف الفصل تُسحب بالدالة التي تحترم زر «إظهار الفصل الأول والثاني»؛
                 // عند إيقافه تظهر نتائج الفصل الثالث فقط، وعند تفعيله تظهر الفصول السابقة معه
@@ -10948,6 +10954,41 @@ Row(
                                 else -> activeTermId.toString()
                             }
                             HtmlReportHelper.shareHtmlAsPdf(context, html, "لائحة_النتائج_التفصيلية_قسم_${activeClass.name}_الفصل_${termName}.pdf", isLandscape = true)
+                        }
+                    }
+                    50 -> {
+                        if (performanceList.isEmpty()) {
+                            Toast.makeText(context, com.example.ui.utils.uiT("الرجاء رصد درجات ومواد القسم للحصول على نتائج"), Toast.LENGTH_SHORT).show()
+                        } else {
+                            val html = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                HtmlReportHelper.generateDetailedTermLedgerHtml(
+                                context = context,
+                                className = activeClass.name,
+                                performances = performanceList,
+                                subjects = resolvedSubjects,
+                                activeTermId = activeTermId,
+                                activeClass = activeClass,
+                                viewModel = viewModel,
+                                cols = ledgerCols
+                            )
+                            }
+                            val termName = when (activeTermId) {
+                                1 -> "الأول"
+                                2 -> "الثاني"
+                                3 -> "الثالث"
+                                4 -> "الأخير_فقط"
+                                else -> activeTermId.toString()
+                            }
+                            val termAr = when (activeTermId) { 1 -> "الفصل الأول"; 2 -> "الفصل الثاني"; 4 -> "الفصل الأخير والسنوي"; else -> "الفصل الثالث" }
+                            val top = listOf(
+                                "الجمهورية الإسلامية الموريتانية  -  شرف - إخاء - عدل",
+                                "وزارة التربية وإصلاح النظام التعليمي",
+                                "الإدارة الجهوية للتربية: ${activeClass.wilaya}      المفتشية: ${activeClass.moughataa}",
+                                "المدرسة: ${activeClass.schoolName}      القسم: ${activeClass.name}      السنة الدراسية: ${activeClass.academicYear}",
+                                "لائحة النتائج التفصيلية - $termAr"
+                            )
+                            val xlsx = com.example.ui.utils.SimpleXlsx.fromHtmlTable(html, top, "النتائج التفصيلية")
+                            com.example.ui.utils.SimpleXlsx.share(context, xlsx, "لائحة_النتائج_التفصيلية_قسم_${activeClass.name.replace(" ", "_")}_الفصل_${termName}.xlsx", "لائحة النتائج التفصيلية Excel")
                         }
                     }
                     13 -> {
@@ -11129,15 +11170,68 @@ Row(
                         }
                     },
                     confirmButton = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (kind == "list5") {
+                            // أيقونة Excel الصغيرة: تسحب اللائحة ملف Excel بدل PDF (بعد اختيار الأعمدة)
+                            Box(
+                                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF1D6F42))
+                                    .clickable {
+                                        if (pickDouble) DoubleSlips.saveSchoolFr(context, slipClass, frSchool)
+                                        DoubleSlips.enabled = pickDouble
+                                        DoubleSlips.printPrev = null
+                                        ledgerExcel = true
+                                        pendingSlip = null
+                                        action()
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) { Text("X", color = Color.White, fontWeight = FontWeight.Black, fontSize = 22.sp) }
+                        }
                         Button(onClick = {
                             if (pickDouble) DoubleSlips.saveSchoolFr(context, slipClass, frSchool)
                             DoubleSlips.enabled = pickDouble
                             if (hasPrevOption) { DoubleSlips.showPrev = prev; DoubleSlips.printPrev = prev } else DoubleSlips.printPrev = null
+                            ledgerExcel = false
                             pendingSlip = null
                             action()
                         }) { Text(if (kind.startsWith("list")) "سحب اللائحة" else if (kind == "cert") "سحب الشهادات" else "سحب الكشف") }
+                        }
                     },
                     dismissButton = { TextButton(onClick = { pendingSlip = null }) { Text("إلغاء") } }
+                )
+            }
+
+            if (ledgerPendingG >= 0) {
+                AlertDialog(
+                    onDismissRequest = { ledgerPendingG = -1 },
+                    title = { Text("الأعمدة الظاهرة في الجدول", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                            Text("تظهر دائمًا: الرقم، الاسم، المجموع، المعدل، الرتبة، الملاحظة والقرار.", fontSize = 12.sp, color = Color.Gray)
+                            Row(Modifier.fillMaxWidth().clickable { ledgerCols = ledgerCols.copy(subjects = !ledgerCols.subjects) }, verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = ledgerCols.subjects, onCheckedChange = { ledgerCols = ledgerCols.copy(subjects = it) })
+                                Text("المواد (تظهر كل المواد أو تختفي كلها)", fontSize = 14.sp)
+                            }
+                            Row(Modifier.fillMaxWidth().clickable { ledgerCols = ledgerCols.copy(nationalId = !ledgerCols.nationalId) }, verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = ledgerCols.nationalId, onCheckedChange = { ledgerCols = ledgerCols.copy(nationalId = it) })
+                                Text("الرقم الوطني", fontSize = 14.sp)
+                            }
+                            Row(Modifier.fillMaxWidth().clickable { ledgerCols = ledgerCols.copy(schoolId = !ledgerCols.schoolId) }, verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = ledgerCols.schoolId, onCheckedChange = { ledgerCols = ledgerCols.copy(schoolId = it) })
+                                Text("الرقم المدرسي", fontSize = 14.sp)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            LedgerColumns.save(context, ledgerCols)
+                            val g = ledgerPendingG
+                            ledgerPendingG = -1
+                            reportMode = -1
+                            busyGroupIndex = g
+                            executeReportShare(if (ledgerExcel) 50 else 5)
+                        }) { Text(if (ledgerExcel) "سحب ملف Excel" else "سحب اللائحة") }
+                    },
+                    dismissButton = { TextButton(onClick = { ledgerPendingG = -1 }) { Text("إلغاء") } }
                 )
             }
 
@@ -11159,9 +11253,14 @@ Row(
                     executeReportShare(mode)
                 } else {
                     askSlipType(slipKind) {
-                        reportMode = -1
-                        busyGroupIndex = gIndex
-                        executeReportShare(mode)
+                        if (mode == 5) {
+                            // لائحة النتائج التفصيلية: نسأل عن الأعمدة قبل السحب (PDF أو Excel)
+                            ledgerPendingG = gIndex
+                        } else {
+                            reportMode = -1
+                            busyGroupIndex = gIndex
+                            executeReportShare(mode)
+                        }
                     }
                 }
             }

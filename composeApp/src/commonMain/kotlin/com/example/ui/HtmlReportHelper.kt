@@ -2945,7 +2945,8 @@ object HtmlReportHelper {
         subjects: List<Subject>,
         activeTermId: Int,
         activeClass: ClassSection,
-        viewModel: TeacherViewModel
+        viewModel: TeacherViewModel,
+        cols: LedgerColumns = LedgerColumns()
     ): String {
         val sortedSubjects = subjects.sortedByOfficialOrder()
         val classStudents = viewModel.students.value.filter { it.classId == activeClass.id }.sortedBy { it.id }
@@ -3077,13 +3078,13 @@ object HtmlReportHelper {
             <thead>
                 <tr>
                     <th style="width: 4%;">${bi("رقم","N°")}</th>
-                    <th style="width: 20%; text-align: right; padding-right: 8px;">${bi("الاسم الكامل للتلاميذ","Nom complet de l'élève")}</th>
-                    <th style="width: 8%;">${bi("الرقم المدرسي","RIM")}</th>
-                    <th style="width: 10%;">${bi("الرقم الوطني","NNI")}</th>
+                    <th style="width: ${if (cols.subjects) 20 else 38}%; text-align: right; padding-right: 8px;">${bi("الاسم الكامل للتلاميذ","Nom complet de l'élève")}</th>
+                    ${if (cols.schoolId) "<th style=\"width: 8%;\">${bi("الرقم المدرسي","RIM")}</th>" else ""}
+                    ${if (cols.nationalId) "<th style=\"width: 10%;\">${bi("الرقم الوطني","NNI")}</th>" else ""}
         """)
         
         // Subject headers
-        sortedSubjects.forEach { sub ->
+        if (cols.subjects) sortedSubjects.forEach { sub ->
             val maxToShow = sub.maxPoints.toString()
             html.append("<th style=\"font-size: 9.5px;\" title=\"${sub.name}\">${sub.name}<br><span style=\"font-size: 8px; font-weight: normal; color: #555;\">($maxToShow)</span></th>")
         }
@@ -3132,12 +3133,12 @@ object HtmlReportHelper {
                 <tr class="${if (overallIndex % 2 == 1) "row-bg-accent" else ""}">
                     <td>${overallIndex + 1}</td>
                     <td style="text-align: right; font-weight: bold; padding-right: 6px; font-size: ${nameFontPx(sortedPerformances.map { it.student })}px; white-space: nowrap;">${callNumber} - ${nameDbl(perf.student)}</td>
-                    <td style="font-size: 10px;"><span style="display: inline-block; min-width: 45px; text-align: center; ">${perf.student.schoolId.ifBlank { "........" }}</span></td>
-                    <td style="font-size: 10px;">${perf.student.nationalId.ifBlank { "-" }}</td>
+                    ${if (cols.schoolId) "<td style=\"font-size: 10px;\"><span style=\"display: inline-block; min-width: 45px; text-align: center; \">${perf.student.schoolId.ifBlank { "........" }}</span></td>" else ""}
+                    ${if (cols.nationalId) "<td style=\"font-size: 10px;\">${perf.student.nationalId.ifBlank { "-" }}</td>" else ""}
             """)
             
             // Score for each subject
-            sortedSubjects.forEach { sub ->
+            if (cols.subjects) sortedSubjects.forEach { sub ->
                 val score = perf.gradesMap[sub.id]
                 val scoreValue = score
                 val scoreTag = absTag(viewModel, perf.student.id, sub.id, activeTermId)

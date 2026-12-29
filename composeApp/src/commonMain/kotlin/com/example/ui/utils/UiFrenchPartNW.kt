@@ -130,4 +130,8 @@ internal fun frPartNW(m: MutableMap<String, String>) {
     m["جاري تحميل الطلب... (يظهر تلقائيًا عند وصول الشبكة)"] = "Chargement de la demande... (elle s'affichera automatiquement dès que le réseau arrivera)"
     m["إيقاف المحاولة التلقائية"] = "Arrêter les tentatives automatiques"
     m["جاري التفعيل…"] = "Activation en cours…"
+    m["الأعمدة الظاهرة في الجدول"] = "Colonnes affichées dans le tableau"
+    m["تظهر دائمًا: الرقم، الاسم، المجموع، المعدل، الرتبة، الملاحظة والقرار."] = "Toujours affichées : N°, nom, total, moyenne, rang, observation et décision."
+    m["المواد (تظهر كل المواد أو تختفي كلها)"] = "Matières (toutes affichées ou toutes masquées)"
+    m["سحب ملف Excel"] = "Exporter le fichier Excel"
 }
