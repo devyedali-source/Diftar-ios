@@ -65,11 +65,28 @@ fun PrincipalInboxDialog(viewModel: TeacherViewModel, onDismiss: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var pendingGlobals by remember { mutableStateOf<Map<String, String>?>(null) }
     var openClassId by remember { mutableStateOf<Long?>(null) }
+    var incomplete by remember { mutableStateOf<List<String>?>(null) }
     var deleteId by remember { mutableStateOf<Long?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
+            val head = withContext(Dispatchers.IO) {
+                try { context.contentResolver.openInputStream(uri)?.use { ins -> ByteArray(4).also { ins.read(it) } } } catch (e: Exception) { null }
+            }
+            if (head == null) { message = uiT("تعذّرت قراءة الملف"); return@launch }
+            val isBinary = (head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) ||
+                (head[0] == '%'.code.toByte() && head[1] == 'P'.code.toByte()) || (head[0].toInt() and 0xFF) == 0xD0
+            if (isBinary) {
+                viewModel.importDetailedList(uri) { out: ImportOutcome?, reasons: List<String> ->
+                    if (out == null) incomplete = reasons.map { uiT(it) }
+                    else {
+                        message = (if (out.updated) uiT("تم تحديث القسم: ") else uiT("تم استلام القسم: ")) + out.className + " (${out.studentCount})"
+                        if (out.globalsDiffer.isNotEmpty()) pendingGlobals = out.globalsDiffer
+                    }
+                }
+                return@launch
+            }
             val text = withContext(Dispatchers.IO) {
                 try { context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } } catch (e: Exception) { null }
             }
@@ -82,6 +99,20 @@ fun PrincipalInboxDialog(viewModel: TeacherViewModel, onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+
+    incomplete?.let { rs ->
+        AlertDialog(
+            onDismissRequest = { incomplete = null },
+            title = { Text(uiT("اللائحة غير مكتملة"), fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(uiT("يجب أن تكون اللائحة مكتملة (الرأسية والمواد ودرجات كل التلاميذ والمعدل والرتبة) لإنتاج كشوف الدرجات."), fontSize = 13.sp)
+                    rs.forEach { Text("• $it", fontSize = 12.sp) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { incomplete = null }) { Text(uiT("حسنًا")) } }
+        )
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -99,7 +130,7 @@ fun PrincipalInboxDialog(viewModel: TeacherViewModel, onDismiss: () -> Unit) {
                 )
                 Spacer(Modifier.height(10.dp))
                 Button(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                    Text(uiT("📂 استلام ملف كشوف من معلم"), fontWeight = FontWeight.Bold)
+                    Text(uiT("📂 استلام ملف كشوف أو لائحة النتائج التفصيلية"), fontWeight = FontWeight.Bold)
                 }
                 message?.let {
                     Spacer(Modifier.height(8.dp))
@@ -190,7 +221,9 @@ private fun ReceivedClassReports(viewModel: TeacherViewModel, classId: Long, onC
     val finalOnly by viewModel.isFinalTermOnlyFeatureEnabled.collectAsState()
     LaunchedEffect(classId) {
         viewModel.selectClass(classId)
-        if (activeTerm !in 1..3 && !(activeTerm == 4 && finalOnly)) viewModel.selectTerm(1)
+        val lt = viewModel.receivedListTerms(classId)
+        if (lt.isNotEmpty()) { if (activeTerm !in lt) viewModel.selectTerm(lt.min()) }
+        else if (activeTerm !in 1..3 && !(activeTerm == 4 && finalOnly)) viewModel.selectTerm(1)
     }
     DisposableEffect(classId) { onDispose { viewModel.selectClass(null) } }
 
@@ -202,8 +235,9 @@ private fun ReceivedClassReports(viewModel: TeacherViewModel, classId: Long, onC
                     Text(all.firstOrNull { it.id == classId }?.getFormattedName().orEmpty(), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val listTerms = viewModel.receivedListTerms(classId)
                     val terms = buildList { add(1 to "الفصل الأول"); add(2 to "الفصل الثاني"); add(3 to "الفصل الثالث"); if (finalOnly) add(4 to "الفصل النهائي") }
-                    terms.forEach { (id, label) ->
+                    terms.filter { listTerms.isEmpty() || it.first in listTerms }.forEach { (id, label) ->
                         val sel = activeTerm == id
                         Box(
                             Modifier.weight(1f).clip(RoundedCornerShape(10.dp))

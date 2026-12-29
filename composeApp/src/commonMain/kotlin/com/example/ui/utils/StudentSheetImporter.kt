@@ -33,6 +33,19 @@ object StudentFileImporter {
         }
     }
 
+    /** صفوف الملف الخام (xlsx/xls/csv) كما هي، دون تفسير. PDF غير مدعوم هنا. */
+    fun readRows(context: Context, uri: Uri): List<List<String>> {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw IllegalStateException("تعذّر فتح الملف")
+        if (bytes.size < 4) throw IllegalStateException("الملف فارغ")
+        return when {
+            bytes[0] == '%'.code.toByte() && bytes[1] == 'P'.code.toByte() -> throw IllegalStateException("pdf")
+            bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() -> readXlsx(bytes)
+            (bytes[0].toInt() and 0xFF) == 0xD0 && (bytes[1].toInt() and 0xFF) == 0xCF -> readXls(bytes)
+            else -> readCsv(bytes)
+        }
+    }
+
     // ---------- xls (Excel القديم) ----------
 
     private fun readXls(bytes: ByteArray): List<List<String>> {

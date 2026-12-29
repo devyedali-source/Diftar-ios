@@ -41,8 +41,15 @@ data class ClassPackage(
     val absences: List<GradeAbsence> = emptyList(),
     val attendance: List<AttendanceRecord> = emptyList(),
     /** إعدادات القسم (مفاتيحها بلا بادئة رقم القسم)، بصيغة نوع:قيمة. */
-    val classPrefs: Map<String, String> = emptyMap()
+    val classPrefs: Map<String, String> = emptyMap(),
+    /** > 0: الحزمة مبنية من لائحة نتائج تفصيلية لفصل واحد؛ لا تُحذف معها نتائج الفصول الأخرى. */
+    val mergeTerm: Int = 0,
+    /** معدلات ورتب اللائحة كما هي (تُعتمد دون إعادة حساب). */
+    val listRows: List<ListRow> = emptyList()
 )
+
+@kotlinx.serialization.Serializable
+data class ListRow(val studentId: Long, val term: Int, val avg20: Double, val rank: Int, val absent: Boolean)
 
 class ImportOutcome(val classId: Long, val updated: Boolean, val studentCount: Int, val className: String, val globalsDiffer: Map<String, String>)
 
@@ -158,8 +165,10 @@ object ClassPackageManager {
             if (m != null) { repo.insertStudent(s.copy(id = m.id, classId = classId)); studentMap[s.id] = m.id }
             else studentMap[s.id] = repo.insertStudent(s.copy(id = 0, classId = classId))
         }
-        for (gone in locals) { repo.deleteGradesByStudent(gone.id); repo.deleteStudent(gone.id) }
-        repo.deleteGradesByClass(classId)
+        if (pkg.mergeTerm == 0) {
+            for (gone in locals) { repo.deleteGradesByStudent(gone.id); repo.deleteStudent(gone.id) }
+            repo.deleteGradesByClass(classId)
+        }
 
         // المواد
         val allSubjects = repo.getAllSubjectsList()
@@ -191,6 +200,10 @@ object ClassPackageManager {
         for ((k, enc) in pkg.classPrefs) {
             val key = "${classId}_$k"
             if (prior == null || !p.contains(key)) putDecoded(ed, key, enc)
+        }
+        if (pkg.mergeTerm > 0) {
+            val rows = pkg.listRows.mapNotNull { r -> studentMap[r.studentId]?.let { "$it,${r.avg20},${r.rank},${if (r.absent) 1 else 0}" } }
+            ed.putString("rcv_${classId}_lst_${pkg.mergeTerm}", rows.joinToString(";"))
         }
         ed.putLong("rcv_map_${pkg.packageId}", classId)
         ed.putString("rcv_${classId}_pkg", pkg.packageId)

@@ -2287,6 +2287,43 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** فصول اللوائح المستلمة لقسم مبني من لائحة نتائج تفصيلية (فارغ إن لم يكن كذلك). */
+    fun receivedListTerms(classId: Long): Set<Int> =
+        (1..3).filter { prefs.contains("rcv_${classId}_lst_$it") }.toSet()
+
+    /** قسم مستلم من لائحة: المعدل والرتبة يُعتمدان كما في اللائحة دون إعادة حساب. */
+    private fun applyListOverride(classId: Long, termId: Int, list: List<StudentPerformance>): List<StudentPerformance> {
+        val raw = prefs.getString("rcv_${classId}_lst_$termId", null) ?: return list
+        val m = HashMap<Long, Triple<Double, Int, Boolean>>()
+        raw.split(";").forEach { r ->
+            val f = r.split(",")
+            val id = f.getOrNull(0)?.toLongOrNull() ?: return@forEach
+            m[id] = Triple(f.getOrNull(1)?.toDoubleOrNull() ?: 0.0, f.getOrNull(2)?.toIntOrNull() ?: 0, f.getOrNull(3) == "1")
+        }
+        return list.map { p ->
+            val t = m[p.student.id] ?: return@map p
+            p.copy(averageScore = t.first, rank = t.second, termFullyAbsent = t.third)
+        }
+    }
+
+    /** يستلم لائحة النتائج التفصيلية (Excel) ويحوّلها إلى قسم مستلَم بمعدلاتها ورتبها كما هي. */
+    fun importDetailedList(uri: android.net.Uri, onResult: (com.example.data.classpack.ImportOutcome?, List<String>) -> Unit) {
+        viewModelScope.launch {
+            var reasons: List<String> = emptyList()
+            val out = try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val ctx = getApplication<android.app.Application>()
+                    when (val r = com.example.data.classpack.DetailedListImporter.read(ctx, uri)) {
+                        is com.example.data.classpack.ListParse.Incomplete -> { reasons = r.reasons; null }
+                        is com.example.data.classpack.ListParse.Ok -> com.example.data.classpack.ClassPackageManager.import(ctx, repository, r.pkg)
+                    }
+                }
+            } catch (e: Exception) { e.printStackTrace(); reasons = listOf("تعذّرت قراءة الملف"); null }
+            _receivedVersion.value = _receivedVersion.value + 1
+            onResult(out, reasons)
+        }
+    }
+
     /** يستلم ملف كشوف (المدير). */
     fun importClassPackage(text: String, onResult: (com.example.data.classpack.ImportOutcome?) -> Unit) {
         viewModelScope.launch {
@@ -3047,7 +3084,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
 
         val performanceList = rankedPerformanceList + unrankedPerformanceList
 
-        performanceList.sortedBy { it.student.name } // return sorted alphabetically or by Rank depending on screen preference
+        applyListOverride(activeClassId, activeTermId, performanceList).sortedBy { it.student.name } // return sorted alphabetically or by Rank depending on screen preference
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // Flow calculating registration progress for each term and annually
