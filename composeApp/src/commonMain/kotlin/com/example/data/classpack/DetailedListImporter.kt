@@ -53,7 +53,7 @@ object DetailedListImporter {
         val sigIdx = rows.indexOfLast { it.firstOrNull().orEmpty() == Authenticity.XLSX_MARK }
         val sigVal = if (sigIdx > hi) rows[sigIdx].getOrNull(1).orEmpty().trim() else ""
         val body = rows.subList(hi, if (sigIdx > hi) sigIdx else rows.size)
-        if (sigVal.isEmpty() || sigVal != Authenticity.hmacHex(Authenticity.payload(top.lastOrNull { it.contains("لائحة النتائج التفصيلية") }.orEmpty(), body))) {
+        if (sigVal.isEmpty() || sigVal != Authenticity.hmacHex(Authenticity.payload(top, body))) {
             return ListParse.Incomplete(listOf(NOT_AUTHENTIC))
         }
 

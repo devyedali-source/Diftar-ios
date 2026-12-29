@@ -2287,6 +2287,10 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** الفصول المفعّلة عند المعلم في قسم مستلم من ملف كشوف (فارغ إن لم يكن كذلك). */
+    fun receivedUnlockedTerms(classId: Long): Set<Int> =
+        prefs.getString("rcv_${classId}_terms", "").orEmpty().split(",").mapNotNull { it.toIntOrNull() }.toSet()
+
     /** فصول اللوائح المستلمة لقسم مبني من لائحة نتائج تفصيلية (فارغ إن لم يكن كذلك). */
     fun receivedListTerms(classId: Long): Set<Int> =
         (1..4).filter { prefs.contains("rcv_${classId}_lst_$it") }.toSet()

@@ -221,7 +221,7 @@ private fun ReceivedClassReports(viewModel: TeacherViewModel, classId: Long, onC
     val finalOnly by viewModel.isFinalTermOnlyFeatureEnabled.collectAsState()
     LaunchedEffect(classId) {
         viewModel.selectClass(classId)
-        val lt = viewModel.receivedListTerms(classId)
+        val lt = viewModel.receivedListTerms(classId).ifEmpty { viewModel.receivedUnlockedTerms(classId) }
         if (lt.isNotEmpty()) { if (activeTerm !in lt) viewModel.selectTerm(lt.min()) }
         else if (activeTerm !in 1..3 && !(activeTerm == 4 && finalOnly)) viewModel.selectTerm(1)
     }
@@ -236,8 +236,9 @@ private fun ReceivedClassReports(viewModel: TeacherViewModel, classId: Long, onC
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val listTerms = viewModel.receivedListTerms(classId)
-                    val terms = buildList { add(1 to "الفصل الأول"); add(2 to "الفصل الثاني"); add(3 to "الفصل الثالث"); if (finalOnly || 4 in listTerms) add(4 to "الفصل النهائي") }
-                    terms.filter { listTerms.isEmpty() || it.first in listTerms }.forEach { (id, label) ->
+                    val allowedTerms = if (listTerms.isNotEmpty()) listTerms else viewModel.receivedUnlockedTerms(classId)
+                    val terms = buildList { add(1 to "الفصل الأول"); add(2 to "الفصل الثاني"); add(3 to "الفصل الثالث"); if (finalOnly || 4 in listTerms || 4 in viewModel.receivedUnlockedTerms(classId)) add(4 to "الفصل النهائي") }
+                    terms.filter { allowedTerms.isEmpty() || it.first in allowedTerms }.forEach { (id, label) ->
                         val sel = activeTerm == id
                         Box(
                             Modifier.weight(1f).clip(RoundedCornerShape(10.dp))

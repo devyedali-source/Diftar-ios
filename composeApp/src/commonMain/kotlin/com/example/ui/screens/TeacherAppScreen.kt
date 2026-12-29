@@ -10554,7 +10554,7 @@ Row(
             val isReportTerm4Active = activeClass?.isTerm4Activated == true
             val isReportTerm3Active = activeClass?.isTerm3Activated == true
 
-            val reportTerms = when {
+            val rawReportTerms = when {
                 isReportTerm4Active -> {
                     listOf(4 to "الفصل الأخير فقط ⭐")
                 }
@@ -10581,6 +10581,11 @@ Row(
                     )
                 }
             }
+            // قسم مستلم من معلم: لا تظهر للمدير إلا الفصول التي فعّلها المعلم (أو التي وصلت لوائحها)
+            val rcvAllowedTerms: Set<Int> = if (isRcvClass) (selectedClassId?.let { cid ->
+                viewModel.receivedListTerms(cid).ifEmpty { viewModel.receivedUnlockedTerms(cid) }
+            } ?: emptySet()) else emptySet()
+            val reportTerms = if (rcvAllowedTerms.isEmpty()) rawReportTerms else rawReportTerms.filter { it.first in rcvAllowedTerms }
 
             LaunchedEffect(reportTerms, selectedReportTermId) {
                 if (selectedReportTermId != null && reportTerms.none { it.first == selectedReportTermId }) {

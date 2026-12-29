@@ -44,6 +44,8 @@ data class ClassPackage(
     val classPrefs: Map<String, String> = emptyMap(),
     /** > 0: الحزمة مبنية من لائحة نتائج تفصيلية لفصل واحد؛ لا تُحذف معها نتائج الفصول الأخرى. */
     val mergeTerm: Int = 0,
+    /** الفصول المفعّلة عند المعلم وقت التصدير؛ لا تُصدَّر نتائج غيرها ولا يُنتج المدير كشوفها. */
+    val unlockedTerms: List<Int> = emptyList(),
     /** معدلات ورتب اللائحة كما هي (تُعتمد دون إعادة حساب). */
     val listRows: List<ListRow> = emptyList()
 )
@@ -93,10 +95,12 @@ object ClassPackageManager {
         val section = repo.getAllClassSectionsList().firstOrNull { it.id == classId } ?: return null
         val students = repo.getAllStudentsList().filter { it.classId == classId }
         val ids = students.map { it.id }.toSet()
-        val grades = repo.getAllGradesList().filter { it.studentId in ids }
+        val unlocked = (1..4).filter { section.isTermUnlocked(it) }
+        val gradeTerms = unlocked.map { if (it == 4) 3 else it }.toSet()
+        val grades = repo.getAllGradesList().filter { it.studentId in ids && it.termId in gradeTerms }
         val customizations = repo.getAllCustomizationsList().filter { it.classId == classId }
-        val absences = repo.getAllAbsencesList().filter { it.studentId in ids }
-        val manual = repo.getAllManualTermAveragesList().filter { it.studentId in ids }
+        val absences = repo.getAllAbsencesList().filter { it.studentId in ids && it.termId in gradeTerms }
+        val manual = repo.getAllManualTermAveragesList().filter { it.studentId in ids && (it.termId in unlocked || (4 in unlocked && it.termId in 1..2)) }
         val attendance = repo.getAllAttendanceList().filter { it.classId == classId }
         val subjectIds = grades.map { it.subjectId }.toSet() + customizations.map { it.subjectId } + absences.map { it.subjectId }
         val subjects = repo.getAllSubjectsList().filter { it.id in subjectIds || it.classId == classId }
@@ -115,7 +119,7 @@ object ClassPackageManager {
             teacherSignatureStyle = p.getInt("signature_style_teacher", 0),
             globals = globals, classSection = section, students = students, subjects = subjects, grades = grades,
             customizations = customizations, manualAverages = manual, absences = absences, attendance = attendance,
-            classPrefs = classPrefs
+            classPrefs = classPrefs, unlockedTerms = unlocked
         )
         val safe = section.name.replace(Regex("[^\\p{L}\\p{N}]+"), "_").trim('_').ifBlank { "class" }
         val f = File(context.cacheDir, "كشوف_$safe.$EXTENSION")
@@ -157,7 +161,7 @@ object ClassPackageManager {
         val received = sec.copy(
             id = prior?.id ?: 0L, isActivated = true, isTerm1Activated = true, isTerm2Activated = true,
             isTerm3Activated = true,
-            isTerm4Activated = if (pkg.mergeTerm > 0) (pkg.mergeTerm == 4 || prior?.isTerm4Activated == true) else true,
+            isTerm4Activated = if (pkg.mergeTerm > 0) (pkg.mergeTerm == 4 || prior?.isTerm4Activated == true) else (4 in pkg.unlockedTerms),
             isSyncedToServer = true
         )
         val classId = if (prior != null) { repo.insertClassSection(received); prior.id } else repo.insertClassSection(received)
@@ -223,6 +227,7 @@ object ClassPackageManager {
         }
         ed.putLong("rcv_map_${pkg.packageId}", classId)
         ed.putString("rcv_${classId}_pkg", pkg.packageId)
+        if (pkg.mergeTerm == 0) ed.putString("rcv_${classId}_terms", pkg.unlockedTerms.joinToString(","))
         ed.putString("rcv_${classId}_teacher", pkg.teacherName)
         ed.putLong("rcv_${classId}_time", System.currentTimeMillis())
         ed.putBoolean("rcv_${classId}_tshow", pkg.teacherStampShow)

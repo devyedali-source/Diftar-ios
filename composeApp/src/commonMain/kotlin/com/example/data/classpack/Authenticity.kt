@@ -46,21 +46,15 @@ object Authenticity {
     }
 
     /**
-     * النص الذي يُوقَّع: سطر الفصل ثم صفوف الجدول (الخلايا الفارغة تُهمل). تُستثنى أعمدة هوية التلميذ
-     * (الاسم والرقم المدرسي والوطني) حتى يستطيع المعلم تصحيح اسم دون كسر الختم، أما الدرجات والمعدلات
-     * والرتب وعناوين المواد ونقاطها فأي تعديل فيها يُبطل الختم. rows[0] هو صف العناوين.
+     * النص الذي يُوقَّع: كل أسطر الرأسية وكل خلايا الجدول (الأسماء والأرقام والدرجات والمعدلات والرتب)،
+     * فأي تعديل في الملف بعد تصديره يُبطل الختم. الخلايا الفارغة تُهمل.
      */
-    fun payload(termLine: String, rows: List<List<String>>): String {
+    fun payload(top: List<String>, rows: List<List<String>>): String {
         val sb = StringBuilder()
-        sb.append("T").append(canon(termLine)).append('\u001E')
-        val header = rows.firstOrNull().orEmpty()
-        val skip = header.indices.filter { i ->
-            val h = header[i]
-            h.contains("الاسم") || h.contains("الرقم المدرسي") || h.contains("الرقم الوطني") || h.contains("RIM") || h.contains("NNI")
-        }.toSet()
+        for (t in top) { val c = canon(t); if (c.isNotEmpty()) sb.append("T").append(c).append('\u001E') }
         sb.append("N").append(rows.size).append('\u001E')
         for (r in rows) {
-            val cells = r.mapIndexedNotNull { i, c -> if (i in skip) null else canon(c).takeIf { it.isNotEmpty() } }
+            val cells = r.map { canon(it) }.filter { it.isNotEmpty() }
             if (cells.isEmpty()) continue
             sb.append("R").append(cells.joinToString("\u001F")).append('\u001E')
         }
