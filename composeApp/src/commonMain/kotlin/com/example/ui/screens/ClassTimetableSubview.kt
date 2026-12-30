@@ -462,8 +462,7 @@ fun ClassTimetableSubview(
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density * zoom, baseDensity.fontScale)
         ) {
-        androidx.compose.runtime.CompositionLocalProvider(com.example.ui.utils.LocalKeepContent provides true) {
-LazyColumn(
+        LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -599,7 +598,6 @@ LazyColumn(
                 }
             }
         }
-}
         }
         }
     }
