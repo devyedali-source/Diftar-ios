@@ -5,10 +5,10 @@ internal fun frPartWA(m: MutableMap<String, String>) {
     fun a(k: String, v: String) { if (!m.containsKey(k)) m[k] = v }
     a("🗂️ لوحة المدير", "🗂️ Espace du directeur")
     a("🗂️ وثائق المدير", "🗂️ Documents du directeur")
-    a("✍️ توقيع الكشوفات", "✍️ Signature des relevés")
-    a("زر «توقيع الكشوفات» لمن يرسل الكشوف إلى الأولياء عبر واتساب. أما من يسحب الكشوف ورقيًا فلا يعنيه هذا الزر، لأن توقيعه يدوي.", "Le bouton « Signature des relevés » est pour ceux qui envoient les relevés aux parents par WhatsApp. Celui qui imprime les relevés sur papier n'en a pas besoin : sa signature est manuscrite.")
+    a("📤 إرسال الكشوف للأولياء على الواتساب", "📤 Envoyer les relevés aux parents par WhatsApp")
+    a("هذا الزر خاص بمن لا ينتج كشوفًا ورقية. على المدير تسجيل أرقام واتساب الأولياء ليرسل إليهم جميع الكشوف. ويمكنه أيضًا رفع ملف كشوف أنتجه معلم يعمل على تطبيقه وأرسله إليه.", "Ce bouton est réservé à ceux qui ne produisent pas de relevés papier. Le directeur enregistre les numéros WhatsApp des parents pour leur envoyer tous les relevés. Il peut aussi importer un fichier de relevés produit par un enseignant qui utilise son application et le lui a envoyé.")
     a("إغلاق", "Fermer")
-    a("يرسل لك المعلم حزمة كشوف قسمه عبر واتساب. افتحها هنا لتوقيعها وإرسالها إلى الأولياء.", "L'enseignant vous envoie par WhatsApp le lot de relevés de sa classe. Ouvrez-le ici pour le signer et l'envoyer aux parents.")
+    a("خاص بمن لا ينتج كشوفًا ورقية: سجّل أرقام واتساب الأولياء لإرسال جميع الكشوف إليهم. ويمكنك رفع ملف كشوف أنتجه معلم يعمل على تطبيقه وأرسله إليك.", "Réservé à ceux qui ne produisent pas de relevés papier : enregistrez les numéros WhatsApp des parents pour leur envoyer tous les relevés. Vous pouvez aussi importer un fichier de relevés produit par un enseignant qui utilise son application et vous l'a envoyé.")
     a("📥 استيراد حزمة كشوف من المعلم", "📥 Importer un lot de relevés de l'enseignant")
     a("لا توجد حزم كشوف بعد.", "Aucun lot de relevés pour l'instant.")
     a("{0} تلميذ", "{0} élèves")

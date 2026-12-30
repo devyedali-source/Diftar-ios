@@ -259,10 +259,10 @@ fun DirectorPanelDialog(onDocs: () -> Unit, onSign: () -> Unit, onDismiss: () ->
                     onClick = onSign, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366))
                 ) {
-                    Text(uiT("✍️ توقيع الكشوفات"), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(uiT("📤 إرسال الكشوف للأولياء على الواتساب"), color = Color.White, fontWeight = FontWeight.Bold)
                 }
                 Text(
-                    uiT("زر «توقيع الكشوفات» لمن يرسل الكشوف إلى الأولياء عبر واتساب. أما من يسحب الكشوف ورقيًا فلا يعنيه هذا الزر، لأن توقيعه يدوي."),
+                    uiT("هذا الزر خاص بمن لا ينتج كشوفًا ورقية. على المدير تسجيل أرقام واتساب الأولياء ليرسل إليهم جميع الكشوف. ويمكنه أيضًا رفع ملف كشوف أنتجه معلم يعمل على تطبيقه وأرسله إليه."),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -308,11 +308,11 @@ fun DirectorSigningDialog(viewModel: TeacherViewModel, onDismiss: () -> Unit) {
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(uiT("✍️ توقيع الكشوفات"), fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text(uiT("📤 إرسال الكشوف للأولياء على الواتساب"), fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
                     Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(24.dp).clickable { onDismiss() })
                 }
                 Text(
-                    uiT("يرسل لك المعلم حزمة كشوف قسمه عبر واتساب. افتحها هنا لتوقيعها وإرسالها إلى الأولياء."),
+                    uiT("خاص بمن لا ينتج كشوفًا ورقية: سجّل أرقام واتساب الأولياء لإرسال جميع الكشوف إليهم. ويمكنك رفع ملف كشوف أنتجه معلم يعمل على تطبيقه وأرسله إليك."),
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Button(
