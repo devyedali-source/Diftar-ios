@@ -657,7 +657,7 @@ fun ClassTimetableSubview(
                     @Composable
                     fun line(label: String, min: Int, bold: Boolean = false) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, modifier = Modifier.weight(1.6f), fontSize = 12.5.sp, fontWeight = if (bold) FontWeight.Black else FontWeight.Bold, color = BentoPrimary)
+                            androidx.compose.material3.Text(label, modifier = Modifier.weight(1.6f), fontSize = 12.5.sp, fontWeight = if (bold) FontWeight.Black else FontWeight.Bold, color = BentoPrimary)
                             Text(fmt(min), modifier = Modifier.weight(1f), fontSize = 12.5.sp, textAlign = TextAlign.Center, fontWeight = if (bold) FontWeight.Black else FontWeight.Normal, color = if (bold) BentoPrimary else BentoPrimaryDesc)
                         }
                         HorizontalDivider(color = BentoGrayOutline.copy(alpha = 0.25f))
@@ -665,7 +665,7 @@ fun ClassTimetableSubview(
                     @Composable
                     fun subLine(label: String, min: Int) {
                         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 22.dp, top = 1.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("• " + label, modifier = Modifier.weight(1.6f), fontSize = 11.sp, color = BentoPrimaryDesc)
+                            androidx.compose.material3.Text("• " + label, modifier = Modifier.weight(1.6f), fontSize = 11.sp, color = BentoPrimaryDesc)
                             Text(fmt(min), modifier = Modifier.weight(1f), fontSize = 11.sp, textAlign = TextAlign.Center, color = BentoPrimaryDesc)
                         }
                     }
@@ -682,9 +682,9 @@ fun ClassTimetableSubview(
                     }
                     headRow(if (fr) "Matières de l'enseignant d'arabe" else "مواد معلم العربية")
                     arSum.forEach { (sub, m) ->
-                        line(uiT(sub), m)
+                        line(sub, m)
                         if (showBranches) {
-                            branchesOf(arSlots.filter { subjOf(it) == sub }).forEach { (b, bm) -> subLine(uiT(b), bm) }
+                            branchesOf(arSlots.filter { subjOf(it) == sub }).forEach { (b, bm) -> subLine(b, bm) }
                         }
                     }
                     line(if (fr) "Total avec les récréations" else "مجموع ساعات معلم العربية مع الاستراحات", arSum.values.sum() + recessMin(arSlots), bold = true)
@@ -692,7 +692,7 @@ fun ClassTimetableSubview(
                         Spacer(Modifier.height(6.dp))
                         headRow(if (fr) "Heures de l'enseignant de français (niveau)" else "ساعات معلم الفرنسية للمستوى")
                         line(if (fr) "Heures de français" else "حصص الفرنسية", frSlots.sumOf { it.durationMinutes })
-                        if (showBranches) branchesOf(frSlots).forEach { (b, bm) -> subLine(uiT(b), bm) }
+                        if (showBranches) branchesOf(frSlots).forEach { (b, bm) -> subLine(b, bm) }
                         line(if (fr) "Total avec les récréations" else "مجموع ساعات معلم الفرنسية مع الاستراحات", frSlots.sumOf { it.durationMinutes } + recessMin(frSlots), bold = true)
                     }
                     Text(
@@ -883,7 +883,7 @@ fun ClassTimetableSubview(
             title = { Text(uiT("تبديل مكان الحصة")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(slotName(src), fontWeight = FontWeight.Bold, color = BentoPrimary, fontSize = 14.sp)
+                    androidx.compose.material3.Text(slotName(src), fontWeight = FontWeight.Bold, color = BentoPrimary, fontSize = 14.sp)
                     Text(uiT("اختر اليوم ثم الحصة التي تريد تبديل مكانها معها:"), fontSize = 12.sp, color = BentoPrimaryDesc)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(days) { d ->
@@ -933,7 +933,7 @@ fun ClassTimetableSubview(
                                 }
                             ) {
                                 Column(Modifier.padding(10.dp)) {
-                                    Text(slotName(c), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    androidx.compose.material3.Text(slotName(c), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     Text(uiT(periodName(c.periodType)), fontSize = 11.sp, color = BentoPrimaryDesc)
                                 }
                             }
@@ -1349,7 +1349,7 @@ private fun TimetableSlotCard(
                         } else {
                             slot.subject
                         },
-                        fr = com.example.ui.utils.BiFr.subjectLine(slot.subject, slot.branch),
+                        fr = null, // أسماء المواد كما تُدرَّس: الفرنسية بالفرنسية وغيرها بالعربية مهما كانت لغة التطبيق
                         fontSize = 13.sp,
                         frSize = 10.sp,
                         fontWeight = FontWeight.Bold,
