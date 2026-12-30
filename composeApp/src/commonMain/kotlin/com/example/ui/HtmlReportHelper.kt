@@ -855,7 +855,7 @@ object HtmlReportHelper {
                 roleTitle = roleTitle,
                 personName = personName,
                 schoolName = schoolName,
-                sizePx = (sizePx * 1.15).toInt(),
+                sizePx = (sizePx * 1.5).toInt(),
                 financialId = financialId,
                 wilaya = wilaya,
                 moughataa = moughataa,
