@@ -1430,12 +1430,12 @@ object HtmlReportHelper {
                         val gr = viewModel.calculateStudentGeneralRank(perf.student.id, activeClass.id)
                         dRows.add(DoubleSlips.Row("Moyenne générale", listOf(if (yearAbsent) "-" else "$scaleMax / ${formatCleanNumber(ga / scaleFactor)}"), "المعدل العام", true))
                         dRows.add(DoubleSlips.Row("Rang", listOf(if (gr > 0) "$generalRankedCount / $gr" else "-"), "الرتبة", true))
-                        dRows.add(DoubleSlips.Row("Décision", listOf(""), "القرار", false, DoubleSlips.frResult(resultText) to resultText))
+                        dRows.add(DoubleSlips.Row("Décision", listOf(""), "القرار", false, DoubleSlips.frResult(resultText, activeTermId) to resultText))
                         dRows.add(DoubleSlips.remarkRow(remarkText))
                     } else {
                         val dRes = if (isFinalExamMode) termOnlyResult else resultText
                         dRows.add(DoubleSlips.Row("Rang dans la classe", cols.map { c -> if (c == activeTermId) (if (perf.rank > 0) "$rankedCount / ${perf.rank}" else "-") else "" }, "الرتبة في القسم", true))
-                        dRows.add(DoubleSlips.Row("Décision", listOf(""), "القرار", false, DoubleSlips.frResult(dRes) to dRes))
+                        dRows.add(DoubleSlips.Row("Décision", listOf(""), "القرار", false, DoubleSlips.frResult(dRes, activeTermId) to dRes))
                         dRows.add(DoubleSlips.remarkRow(remarkText))
                     }
                     html.append(DoubleSlips.card(
@@ -3406,7 +3406,7 @@ object HtmlReportHelper {
                     ${if (isFinalExamMode) "<td style=\"background-color: #ffffff; color: #000000; font-weight: bold; font-size: 11.5px;\">${if (perf.termFullyAbsent) "-" else if (viewModel.isTermFullyUnjustified(perf.student.id, activeClass.id, activeTermId.coerceAtMost(3))) "غ|غ|م" else formatCleanNumber(perf.averageScore / scaleFactor)}</td>" else ""}
                     <td style="background-color: #ffffff; color: #000000; font-weight: bold; font-size: 11.5px;">${if (rowAbsent) "-" else formatCleanNumber(displayAverage / scaleFactor)}</td>
                     <td style="font-weight: bold; direction: ltr; white-space: nowrap;">${if (displayRank <= 0) "-" else "${sortedPerformances.size} / $displayRank"}</td>
-                    <td style="font-weight: bold; font-size: 9px; white-space: normal; line-height: 1.25;">${if (detDecision != null) "$detDecision<br>" else ""}$remarkText${if (DoubleSlips.enabled) "<br><span style=\"direction:ltr;unicode-bidi:isolate;display:inline-block;font-weight:normal\">${if (detDecision != null) DoubleSlips.frResult(detDecision) + " - " else ""}${DoubleSlips.frRemark(remarkText)}</span>" else ""}</td>
+                    <td style="font-weight: bold; font-size: 9px; white-space: normal; line-height: 1.25;">${if (detDecision != null) "$detDecision<br>" else ""}$remarkText${if (DoubleSlips.enabled) "<br><span style=\"direction:ltr;unicode-bidi:isolate;display:inline-block;font-weight:normal\">${if (detDecision != null) DoubleSlips.frResult(detDecision, detTerm) + " - " else ""}${DoubleSlips.frRemark(remarkText)}</span>" else ""}</td>
                 </tr>
             """)
         }
