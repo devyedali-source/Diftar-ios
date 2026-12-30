@@ -736,7 +736,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
     private val _useFinalExamFormula = MutableStateFlow(prefs.getBoolean("use_final_exam_formula", true))
     val useFinalExamFormula = _useFinalExamFormula.asStateFlow()
 
-    private val _failNoteExam1and2 = MutableStateFlow(prefs.getString("fail_note_exam_1_and_2", "راسب") ?: "راسب")
+    private val _failNoteExam1and2 = MutableStateFlow(prefs.getString("fail_note_exam_1_and_2", "لم يبلغ المتوسط") ?: "لم يبلغ المتوسط")
     val failNoteExam1and2 = _failNoteExam1and2.asStateFlow()
 
     // --- Official Stamps (ختم المعلم و ختم المدير) ---
@@ -2581,7 +2581,7 @@ class TeacherViewModel(application: Application) : AndroidViewModel(application)
 
     fun defaultDecisionFailWord(level: Int, termId: Int): String {
         return if (termId in 1..2) {
-            _failNoteExam1and2.value.takeIf { it in decisionFailPhrases } ?: "راسب"
+            _failNoteExam1and2.value.takeIf { it in decisionFailPhrases } ?: "لم يبلغ المتوسط"
         } else {
             if (level == 1) "متجاوز" else "راسب"
         }
