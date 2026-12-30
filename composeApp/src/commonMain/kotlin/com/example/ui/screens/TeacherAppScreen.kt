@@ -185,9 +185,6 @@ import com.example.ui.components.PrincipalSignatureGateDialog
 import com.example.ui.GuardianPhoneField
 import com.example.ui.GuardianNoWhatsAppRow
 import com.example.ui.GuardianWhatsAppBadge
-import com.example.ui.DirectorPack
-import com.example.ui.DirectorPanelDialog
-import com.example.ui.DirectorSigningDialog
 import com.example.ui.HtmlReportHelper
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
@@ -1811,20 +1808,6 @@ fun InnerTeacherAppScreenContent(
                             if (showDirectorDocs && yearClasses.isNotEmpty()) {
                                 DirectorDocsDialog(yearClasses, viewModel, onDismiss = { showDirectorDocs = false })
                             }
-                            var showDirectorPanel by remember { mutableStateOf(false) }
-                            var showDirectorSigning by remember { mutableStateOf(false) }
-                            if (showDirectorPanel) {
-                                DirectorPanelDialog(
-                                    onDocs = { showDirectorPanel = false; showDirectorDocs = true },
-                                    onSign = { showDirectorPanel = false; showDirectorSigning = true },
-                                    onDismiss = { showDirectorPanel = false }
-                                )
-                            }
-                            if (showDirectorSigning) {
-                                DirectorSigningDialog(viewModel, onDismiss = { showDirectorSigning = false })
-                            }
-
-
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -1836,8 +1819,8 @@ fun InnerTeacherAppScreenContent(
                                     if (showHomeGuide) UserGuideDialog(onDismiss = { showHomeGuide = false }, section = "home")
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         if (yearClasses.isNotEmpty()) {
-                                            Button(onClick = { showDirectorPanel = true }, modifier = Modifier.weight(1f)) {
-                                                Text(uiT("🗂️ لوحة المدير"), fontWeight = FontWeight.Bold)
+                                            Button(onClick = { showDirectorDocs = true }, modifier = Modifier.weight(1f)) {
+                                                Text(uiT("🗂️ وثائق المدير"), fontWeight = FontWeight.Bold)
                                             }
                                         } else {
                                             Spacer(Modifier.weight(1f))
@@ -11374,103 +11357,11 @@ Row(
                 }
             }
 
-            // ---- إرسال كشوف القسم إلى المدير ليوقّعها ويرسلها إلى الأولياء ----
-            val waOwner = ParentWhatsApp.ownerOf(viewModel)
-            val packScope = rememberCoroutineScope()
-            var packBusy by remember { mutableStateOf(false) }
-            val buildAndSharePack: (Boolean, Boolean?) -> Unit = { slipDouble, slipPrev ->
-              if (!activeClass.isTermUnlocked(activeTermId)) {
-                Toast.makeText(context, com.example.ui.utils.uiT("هذا الفصل غير مفعّل لهذا القسم، فعّله أولًا ثم أرسل الكشوف إلى المدير."), Toast.LENGTH_LONG).show()
-              } else {
-                packBusy = true
-                packScope.launch {
-                    val json = try {
-                        withContext(Dispatchers.Default) {
-                            HtmlReportHelper.directorPackMode = true
-                            try {
-                                val entries = classStudents.sortedBy { it.id }.map { st ->
-                                    DoubleSlips.enabled = slipDouble
-                                    DoubleSlips.printPrev = slipPrev
-                                    val html = if (activeTermId == 3) {
-                                        HtmlReportHelper.generateThreeTermGradesReportCardsHtml(
-                                            context = context,
-                                            className = activeClass.name,
-                                            students = classStudents,
-                                            subjects = resolvedSubjects,
-                                            activeClass = activeClass,
-                                            viewModel = viewModel,
-                                            targetStudentId = st.id,
-                                            onePerPortraitPage = true
-                                        )
-                                    } else {
-                                        HtmlReportHelper.generateReportCardsHtml(
-                                            context = context,
-                                            className = activeClass.name,
-                                            performances = performanceList,
-                                            subjects = resolvedSubjects,
-                                            activeTermId = activeTermId,
-                                            activeClass = activeClass,
-                                            viewModel = viewModel,
-                                            targetStudentId = st.id,
-                                            onePerPortraitPage = true
-                                        )
-                                    }
-                                    DirectorPack.Entry(st.name, st.schoolId, st.nationalId, ParentWhatsApp.chosenNumber(context, waOwner, st) ?: "", html)
-                                }
-                                DirectorPack.toJson(activeClass.schoolName, activeClass.name, activeTermId, activeClass.academicYear, entries)
-                            } finally {
-                                HtmlReportHelper.directorPackMode = false
-                            }
-                        }
-                    } catch (e: Throwable) {
-                        e.printStackTrace()
-                        null
-                    }
-                    packBusy = false
-                    if (json == null) {
-                        Toast.makeText(context, com.example.ui.utils.uiT("تعذّر تجهيز الكشوف"), Toast.LENGTH_SHORT).show()
-                    } else {
-                        val safeCls = activeClass.name.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-                        DirectorPack.share(context, json, "كشوف_للتوقيع_${safeCls}_الفصل_${activeTermId}.json")
-                    }
-                }
-              }
-            }
-            if (packBusy) {
-                AlertDialog(
-                    onDismissRequest = {},
-                    text = { Text(com.example.ui.utils.uiT("جاري تجهيز كشوف القسم للمدير... يرجى الانتظار")) },
-                    confirmButton = {}
-                )
-            }
-
             Spacer(modifier = Modifier.height(4.dp))
 
             when (reportMode) {
                 0 -> {
                     // -- Mode 0: INDIVIDUAL STUDENT REPORT CARD --
-                    Button(
-                        onClick = {
-                            if (classStudents.isEmpty()) {
-                                Toast.makeText(context, com.example.ui.utils.uiT("القسم فارغ لا يمكن سحب الكشوف"), Toast.LENGTH_SHORT).show()
-                            } else if (!activeClass.isTermUnlocked(activeTermId)) {
-                                Toast.makeText(context, com.example.ui.utils.uiT("هذا الفصل غير مفعّل لهذا القسم، فعّله أولًا ثم أرسل الكشوف إلى المدير."), Toast.LENGTH_LONG).show()
-                            } else {
-                                askSlipType(if (activeTermId == 4) "final" else "term") {
-                                    buildAndSharePack(DoubleSlips.enabled, DoubleSlips.printPrev)
-                                }
-                            }
-                        },
-                        enabled = !packBusy,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366))
-                    ) {
-                        Icon(Icons.Default.Phone, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(com.example.ui.utils.uiT("إرسال الكشوف إلى المدير للتوقيع"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
