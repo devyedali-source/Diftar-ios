@@ -72,25 +72,7 @@ fun CompetencyAssessmentScreen(
         )
     }
     var tab by remember { mutableStateOf(0) } // 0 = دفتر المتابعة ، 1 = جدول الدعم
-    var withCover by remember { mutableStateOf(false) }
-    var withFrench by remember { mutableStateOf(false) }
     var coverJob by remember { mutableStateOf<((String?) -> Unit)?>(null) }
-    // يسحب الدفتر، وإن فُعّل الغلاف تُفتح واجهة الغلاف أولاً ثم يُدرج في أول الملف
-    var frChoice by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
-    val runExport: (String, () -> String) -> Unit = { fname, makeHtml ->
-        val build: (String?, Boolean) -> Unit = { cover, fr ->
-            var html = makeHtml()
-            if (cover != null) html = com.example.ui.CoverDesign.insert(html, cover)
-            html = com.example.ui.BiHtml.mark(html, fr)
-            com.example.ui.HtmlReportHelper.shareHtmlAsPdf(ctx, html, fname, isLandscape = true)
-        }
-        // قبل السحب: يختار المستخدم مع الترجمة أو بدونها
-        frChoice = { fr -> if (withCover) coverJob = { c -> build(c, fr) } else build(null, fr) }
-    }
-    frChoice?.let { pick ->
-        TranslationChoiceDialog(onPick = { fr, _ -> frChoice = null; pick(fr) }, onDismiss = { frChoice = null })
-    }
-
     val classEntries = remember(all, section.id) { all.filter { it.classId == section.id } }
     val marks = remember(classEntries) {
         classEntries.filter { it.studentId > 0 }.associate { "${it.studentId}|${it.entryKey}" to it.value }
@@ -156,78 +138,13 @@ fun CompetencyAssessmentScreen(
                 )
             }
 
-            // أزرار السحب في قائمة واحدة حتى لا تضيق الشاشة على الهاتف
-            val disc0 = catalog.getOrNull(discIdx)
-            var exportMenu by remember { mutableStateOf(false) }
-            Box(Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = { exportMenu = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = BentoPrimary)
-                ) { Text(uiT("سحب لوائح المتابعة (PDF) ▾"), maxLines = 1) }
-                DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(uiT("سحب جميع المواد (معلم مزدوج)")) },
-                        enabled = catalog.isNotEmpty(),
-                        onClick = {
-                            exportMenu = false
-                            runExport("دفتر_المتابعة_جميع_المواد_${section.name}.pdf") {
-                                com.example.ui.HtmlReportHelper.generateCompetencyAllHtml(
-                                    ctx, section, exportStudents, catalog, marks, notes, viewModel, withFrench
-                                )
-                            }
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(uiT("سحب جميع المواد سوى الفرنسية (معلم عربي)")) },
-                        enabled = catalog.any { it.code != "FR" },
-                        onClick = {
-                            exportMenu = false
-                            runExport("دفتر_متابعة_معلم_عربي_${section.name}.pdf") {
-                                com.example.ui.HtmlReportHelper.generateCompetencyAllHtml(
-                                    ctx, section, exportStudents, catalog.filter { it.code != "FR" }, marks, notes, viewModel, withFrench
-                                )
-                            }
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(uiT("سحب لوائح فارغة لكل المواد (60 سطراً)")) },
-                        enabled = catalog.isNotEmpty(),
-                        onClick = {
-                            exportMenu = false
-                            val blank = (1..60).map { Student(id = -it.toLong(), name = "", classId = section.id) }
-                            runExport("دفتر_المتابعة_فارغ_جميع_المواد.pdf") {
-                                com.example.ui.HtmlReportHelper.generateCompetencyAllHtml(
-                                    ctx, section, blank, catalog, emptyMap(), emptyMap(), viewModel, withFrench
-                                )
-                            }
-                        }
-                    )
-                }
-            }
-
-            Row(
-                Modifier.fillMaxWidth().clickable { withCover = !withCover },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(checked = withCover, onCheckedChange = { withCover = it })
-                Text(uiT("إضافة غلاف (صفحة أولى) في أول الدفتر"), fontSize = 14.sp)
-            }
-            Row(
-                Modifier.fillMaxWidth().clickable { withFrench = !withFrench },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(checked = withFrench, onCheckedChange = { withFrench = it })
-                Text(uiT("سحب الاسم بالفرنسية مع العربية (سطر ثانٍ تحت الاسم العربي)"), fontSize = 14.sp)
-            }
-
             if (catalog.isEmpty()) {
                 Text(uiT("لا توجد كفايات متاحة لهذا المستوى."), color = BentoPrimaryDesc, modifier = Modifier.padding(16.dp))
                 return@Column
             }
             if (students.isEmpty()) {
                 Text(
-                    uiT("لا يوجد تلاميذ في القسم. يمكنك سحب نموذج فارغ بـ 60 سطراً (PDF) وتعبئته يدوياً، أو أضف التلاميذ ليظهروا في الجدول."),
+                    uiT("لا يوجد تلاميذ في القسم. أضف التلاميذ ليظهروا في الجدول، أو اسحب الدفتر من «دفاتر المعلم» فارغاً بـ 60 سطراً."),
                     color = BentoPrimaryDesc, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)
                 )
             }
