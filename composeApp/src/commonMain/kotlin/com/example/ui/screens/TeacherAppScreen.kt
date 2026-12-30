@@ -182,9 +182,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.example.ui.LedgerColumns
 import com.example.ui.ParentWhatsApp
 import com.example.ui.components.PrincipalSignatureGateDialog
-import com.example.ui.GuardianPhoneField
-import com.example.ui.GuardianNoWhatsAppRow
-import com.example.ui.GuardianWhatsAppBadge
 import com.example.ui.HtmlReportHelper
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
@@ -3465,16 +3462,9 @@ fun ClassStudentsSubview(
                             DetailItem(icon = Icons.Default.Info, label = "مكان الولادة", value = currentViewingStudent.birthPlace ?: "")
                         }
 
-                        val waOwner = ParentWhatsApp.ownerOf(viewModel)
-                        DetailItem(icon = Icons.Default.Phone, label = "هاتف الولي (الأساسي)", value = currentViewingStudent.parentPhone1,
-                            trailing = { GuardianWhatsAppBadge(currentViewingStudent, waOwner, ParentWhatsApp.SLOT_1, currentViewingStudent.parentPhone1) })
+                        DetailItem(icon = Icons.Default.Phone, label = "هاتف الولي (الأساسي)", value = currentViewingStudent.parentPhone1)
 
-                        DetailItem(icon = Icons.Default.Phone, label = "هاتف الولي (الاحتياطي)", value = currentViewingStudent.parentPhone2,
-                            trailing = { GuardianWhatsAppBadge(currentViewingStudent, waOwner, ParentWhatsApp.SLOT_2, currentViewingStudent.parentPhone2) })
-
-                        if (currentViewingStudent.parentPhone1.isNotBlank() || currentViewingStudent.parentPhone2.isNotBlank()) {
-                            GuardianNoWhatsAppRow(currentViewingStudent, waOwner)
-                        }
+                        DetailItem(icon = Icons.Default.Phone, label = "هاتف الولي (الاحتياطي)", value = currentViewingStudent.parentPhone2)
 
                         DetailItem(icon = Icons.Default.Warning, label = "الملاحظات الصحية / الطبية", value = currentViewingStudent.healthNotes)
 
@@ -3659,27 +3649,23 @@ fun ClassStudentsSubview(
                             }
                         }
 
-                        // الاختيار يُحفظ فور الضغط على أيقونة واتساب؛ الرقم نفسه يُحفظ بزر «حفظ التعديلات»
-                        val editWaOwner = ParentWhatsApp.ownerOf(viewModel)
-                        GuardianPhoneField(
-                            label = uiT("هاتف ولي الأمر الأول"),
+                        OutlinedTextField(
                             value = editParentPhone1,
                             onValueChange = { editParentPhone1 = it },
-                            slot = ParentWhatsApp.SLOT_1,
-                            student = student,
-                            owner = editWaOwner
+                            label = { BiTextA(ar = uiT("هاتف ولي الأمر الأول"), fr = BiFr.of("هاتف ولي الأمر الأول")) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true
                         )
 
-                        GuardianPhoneField(
-                            label = uiT("هاتف ولي الأمر الثاني"),
+                        OutlinedTextField(
                             value = editParentPhone2,
                             onValueChange = { editParentPhone2 = it },
-                            slot = ParentWhatsApp.SLOT_2,
-                            student = student,
-                            owner = editWaOwner
+                            label = { BiTextA(ar = uiT("هاتف ولي الأمر الثاني"), fr = BiFr.of("هاتف ولي الأمر الثاني")) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true
                         )
-
-                        GuardianNoWhatsAppRow(student, editWaOwner)
 
                         OutlinedTextField(
                             value = editBirthDate,
