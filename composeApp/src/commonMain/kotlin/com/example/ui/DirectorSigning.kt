@@ -37,6 +37,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -187,7 +188,41 @@ object DirectorPack {
         try {
             PlatformApi.deleteFile(dir() + "/" + id + ".json")
             PlatformApi.deleteFile(dir() + "/" + id + ".meta")
+            PlatformApi.deleteFile(dir() + "/" + id + ".nums")
         } catch (_: Throwable) {}
+    }
+
+    /** أرقام كتبها المدير بيده لهذه الحزمة (فهرس التلميذ في الحزمة ← الرقم). */
+    fun loadNumbers(context: Context, id: String): Map<Int, String> {
+        return try {
+            val b = PlatformApi.readFile(dir() + "/" + id + ".nums") ?: return emptyMap()
+            numbersFrom(b.decodeToString())
+        } catch (_: Throwable) { emptyMap() }
+    }
+
+    fun setNumber(context: Context, id: String, index: Int, number: String?) {
+        try {
+            val cur = HashMap(loadNumbers(context, id))
+            if (number == null) cur.remove(index) else cur[index] = number
+            PlatformApi.writeFile(dir() + "/" + id + ".nums", numbersTo(cur).encodeToByteArray())
+        } catch (_: Throwable) {}
+    }
+
+    private fun numbersFrom(text: String): Map<Int, String> {
+        val o = JSONObject(text)
+        val m = HashMap<Int, String>()
+        for (k in o.keys()) {
+            val i = k.toIntOrNull() ?: continue
+            val v = o.optString(k)
+            if (v.isNotBlank()) m[i] = v
+        }
+        return m
+    }
+
+    private fun numbersTo(m: Map<Int, String>): String {
+        val o = JSONObject()
+        for ((k, v) in m) o.put(k.toString(), v)
+        return o.toString()
     }
 
     /** المعلم يرسل الحزمة (ملف) إلى المدير عبر ورقة المشاركة. */
@@ -390,13 +425,20 @@ fun DirectorPackDialog(viewModel: TeacherViewModel, packId: String, onDismiss: (
     var filter by remember { mutableStateOf(0) }
     var afterSign by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    val rows = remember(pack, myStudents, v) {
+    var numTick by remember { mutableStateOf(0) }
+    val overrides = remember(packId, numTick) { DirectorPack.loadNumbers(context, packId) }
+    var editRow by remember { mutableStateOf<DRow?>(null) }
+    val rows = remember(pack, myStudents, v, overrides) {
         pack.entries.mapIndexed { i, e ->
             val blocked = e.schoolId.isBlank() && e.nationalId.isBlank()
             var number: String? = null
             var source = ""
             var reason: String? = null
-            if (!blocked) {
+            val typed = overrides[i]?.let { ParentWhatsApp.normalize(it) }
+            if (!blocked && typed != null) {
+                // رقم كتبه المدير بيده: له الأولوية على كل شيء
+                number = typed; source = "من عندك"
+            } else if (!blocked) {
                 val found: Student? = run {
                     val bySchool = if (e.schoolId.isNotBlank())
                         myStudents.filter { it.schoolId.isNotBlank() && idKey(it.schoolId) == idKey(e.schoolId) } else emptyList()
@@ -527,6 +569,11 @@ fun DirectorPackDialog(viewModel: TeacherViewModel, packId: String, onDismiss: (
                     fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
+                Text(
+                    uiT("اضغط اسم التلميذ لكتابة رقم الوكيل أو تصحيحه."),
+                    fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val labels = listOf("الكل", "بلا واتساب", "بلا رقم تعريف")
                     labels.forEachIndexed { i, lb ->
@@ -549,7 +596,12 @@ fun DirectorPackDialog(viewModel: TeacherViewModel, packId: String, onDismiss: (
                                 WaState.PENDING -> Icon(Icons.Default.Info, null, tint = Color(0xFFB26A00), modifier = Modifier.size(22.dp))
                                 WaState.NONE -> Icon(Icons.Default.Warning, null, tint = Color(0xFFC62828), modifier = Modifier.size(22.dp))
                             }
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f).clickable {
+                                    if (r.blocked) Toast.makeText(context, uiT("لا يمكن تعديل رقم تلميذ بلا رقم مدرسي أو وطني. صحّحه عند المعلم."), Toast.LENGTH_LONG).show()
+                                    else editRow = r
+                                }
+                            ) {
                                 Text(r.st.name, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 when (inf.state) {
                                     WaState.SENT -> Text(uiT("تم الإرسال إلى الوكيل"), fontSize = 11.5.sp, color = Color(0xFF2E7D32))
@@ -578,5 +630,47 @@ fun DirectorPackDialog(viewModel: TeacherViewModel, packId: String, onDismiss: (
 
     confirm?.let { (st, num) ->
         GuardianConfirmDialog(student = st, term = pack.term, number = num, owner = owner, onClose = { confirm = null })
+    }
+
+    editRow?.let { r ->
+        var text by remember(r.index) { mutableStateOf(overrides[r.index] ?: "") }
+        AlertDialog(
+            onDismissRequest = { editRow = null },
+            title = { Text(r.st.name, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(uiT("اكتب رقم واتساب وليّ الأمر (8 أرقام)"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = text, onValueChange = { text = it },
+                        singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val n = ParentWhatsApp.normalize(text)
+                    if (n == null) {
+                        Toast.makeText(context, uiT("اكتب رقمًا صحيحًا (8 أرقام)"), Toast.LENGTH_SHORT).show()
+                    } else {
+                        DirectorPack.setNumber(context, packId, r.index, n)
+                        ParentWhatsApp.setBad(context, owner, r.st, n, false)
+                        numTick++
+                        editRow = null
+                    }
+                }) { Text(uiT("حفظ")) }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (overrides.containsKey(r.index)) {
+                        OutlinedButton(onClick = {
+                            DirectorPack.setNumber(context, packId, r.index, null)
+                            numTick++
+                            editRow = null
+                        }) { Text(uiT("حذف الرقم المعدّل"), fontSize = 12.sp) }
+                    }
+                    OutlinedButton(onClick = { editRow = null }) { Text(uiT("إلغاء")) }
+                }
+            }
+        )
     }
 }
