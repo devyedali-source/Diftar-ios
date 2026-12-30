@@ -396,6 +396,7 @@ object BiFr {
         "القياس" to "Mesure",
         "الهندسة" to "Géométrie",
         "العلوم" to "Sciences",
+        "العلوم الطبيعية" to "Sciences naturelles",
         "البيئة" to "Environnement",
         "البيئة / التجريب" to "Environnement / Expérimentation",
         "الصحة" to "Santé",

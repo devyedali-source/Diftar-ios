@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.utils.uiT
+import com.example.ui.utils.uiTf
 import com.example.compat.*
 import kotlinx.coroutines.IO
 import androidx.activity.compose.BackHandler
@@ -825,12 +827,4 @@ private object ExamPdfExport {
         sb.append("</body></html>")
         return sb.toString()
     }
-}
-
-/** المحتوى هنا بلغة مادته فقط: لا يتبع لغة التطبيق. */
-private fun uiT(ar: String): String = ar
-private fun uiTf(ar: String, vararg args: Any?): String {
-    var out = ar
-    args.forEachIndexed { i, a -> out = out.replace("{" + i + "}", a?.toString() ?: "") }
-    return out
 }

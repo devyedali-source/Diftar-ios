@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.utils.uiT
+import com.example.ui.utils.uiTf
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import com.example.compat.*
 import kotlinx.coroutines.IO
@@ -266,7 +268,7 @@ private fun LessonProposalScreenImpl(
 
                         Column {
                             Text(
-                                text = if (fr) "Fiche de préparation de la leçon" else "مذكرة تحضير الدرس",
+                                text = if (fr || com.example.ui.utils.AppLocalization.lang == "fr") "Fiche de préparation de la leçon" else "مذكرة تحضير الدرس",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Black,
                                 color = InkDarkBlue
@@ -287,7 +289,7 @@ private fun LessonProposalScreenImpl(
                             modifier = Modifier.heightIn(min = 32.dp)
                         ) {
                             Text(
-                                text = if (fr) "Tableau" else "السبورة",
+                                text = if (fr || com.example.ui.utils.AppLocalization.lang == "fr") "Tableau" else "السبورة",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Black
                             )
@@ -302,7 +304,7 @@ private fun LessonProposalScreenImpl(
                             modifier = Modifier.heightIn(min = 32.dp)
                         ) {
                             Text(
-                                text = if (fr) "Manuel" else "صفحات الكتاب",
+                                text = if (fr || com.example.ui.utils.AppLocalization.lang == "fr") "Manuel" else "صفحات الكتاب",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Black
                             )
@@ -317,7 +319,7 @@ private fun LessonProposalScreenImpl(
                             modifier = Modifier.heightIn(min = 32.dp)
                         ) {
                             Text(
-                                text = if (fr) "Guide" else "دليل النسقية",
+                                text = if (fr || com.example.ui.utils.AppLocalization.lang == "fr") "Guide" else "دليل النسقية",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Black
                             )
@@ -2089,12 +2091,4 @@ private fun BookPagesViewer(
             }
         }
     }
-}
-
-/** المحتوى هنا بلغة مادته فقط: لا يتبع لغة التطبيق. */
-private fun uiT(ar: String): String = ar
-private fun uiTf(ar: String, vararg args: Any?): String {
-    var out = ar
-    args.forEachIndexed { i, a -> out = out.replace("{" + i + "}", a?.toString() ?: "") }
-    return out
 }
