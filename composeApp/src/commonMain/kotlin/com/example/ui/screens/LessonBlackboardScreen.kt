@@ -79,6 +79,20 @@ fun LessonBlackboardScreen(
     topicFallback: String,
     onClose: () -> Unit
 ) {
+    androidx.compose.runtime.CompositionLocalProvider(com.example.ui.utils.LocalKeepContent provides true) {
+        LessonBlackboardScreenImpl(data, isFrench, subjectFallback, domainFallback, topicFallback, onClose)
+    }
+}
+
+@Composable
+private fun LessonBlackboardScreenImpl(
+    data: LessonProposalData,
+    isFrench: Boolean,
+    subjectFallback: String,
+    domainFallback: String,
+    topicFallback: String,
+    onClose: () -> Unit
+) {
     val board = data.board ?: return
     BackHandler(onBack = onClose)
 

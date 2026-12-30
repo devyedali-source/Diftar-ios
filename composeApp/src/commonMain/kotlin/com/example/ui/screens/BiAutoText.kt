@@ -48,7 +48,7 @@ fun Text(
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     style: TextStyle = androidx.compose.material3.LocalTextStyle.current
 ) {
-    val on = BiFr.enabled
+    val on = BiFr.enabled && !com.example.ui.utils.LocalKeepContent.current
     val keep = LocalKeepSubjects.current
     val fr: String? = if (on) remember(text, keep) { if (keep && BiFr.isSubject(text)) null else BiFr.of(text) } else null
     if (fr.isNullOrBlank()) {

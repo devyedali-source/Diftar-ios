@@ -24,6 +24,9 @@ import java.time.LocalDate
  * واجهة ثنائية اللغة: العربية هي الأساس، والفرنسية تحتها بحجم أصغر (لمعلمي الفرنسية غير الناطقين بالعربية).
  * القاعدة: لا تُترجم الأرقام ولا الأسماء ولا البيانات، فقط عبارات الواجهة.
  */
+/** true داخل التخطيط السنوي والتحاضير والامتحانات والسبورة: المحتوى بلغة مادته فقط، لا علاقة له بلغة التطبيق. */
+val LocalKeepContent = androidx.compose.runtime.compositionLocalOf { false }
+
 object BiFr {
     /** زر «Traduire»: إذا كان مفعّلاً تظهر الفرنسية تحت العربية في الواجهات والكشوف، وإلا تبقى كما كانت. */
     var enabled by mutableStateOf(false)
@@ -624,7 +627,7 @@ fun BiText(
         horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start
     ) {
         // وضع الفرنسية: الترجمة وحدها تحلّ محلّ العربية؛ وإلا العربية كما هي
-        val showFr = BiFr.enabled && !fr.isNullOrBlank()
+        val showFr = BiFr.enabled && !LocalKeepContent.current && !fr.isNullOrBlank()
         Text(
             text = if (showFr) fr!! else ar,
             fontSize = fontSize,

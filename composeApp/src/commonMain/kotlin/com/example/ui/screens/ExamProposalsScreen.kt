@@ -2,8 +2,6 @@ package com.example.ui.screens
 
 import com.example.compat.*
 import kotlinx.coroutines.IO
-import com.example.ui.utils.uiT
-import com.example.ui.utils.uiTf
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -97,6 +95,24 @@ fun ExamProposalsScreen(
     wilaya: String = "",
     viewModel: com.example.ui.TeacherViewModel? = null,
     classId: Long = 0L
+) {
+    androidx.compose.runtime.CompositionLocalProvider(com.example.ui.utils.LocalKeepContent provides true) {
+        ExamProposalsScreenImpl(levelCode = levelCode, semaine = semaine, subjectCode = subjectCode, onBack = onBack, levelTitle = levelTitle, schoolName = schoolName, moughataa = moughataa, wilaya = wilaya, viewModel = viewModel, classId = classId)
+    }
+}
+
+@Composable
+private fun ExamProposalsScreenImpl(
+    levelCode: String,
+    semaine: Int,
+    subjectCode: String,
+    onBack: () -> Unit,
+    levelTitle: String,
+    schoolName: String,
+    moughataa: String,
+    wilaya: String,
+    viewModel: com.example.ui.TeacherViewModel?,
+    classId: Long
 ) {
     BackHandler { onBack() }
     val allSubjects = viewModel?.subjects?.collectAsState()?.value ?: emptyList()
@@ -249,7 +265,7 @@ fun ExamProposalsScreen(
         ) {
             if (nonExam) {
                 val lvNum = levelCode.trim().firstOrNull()?.digitToIntOrNull() ?: 1
-                val frLang = com.example.ui.utils.AppLocalization.lang == "fr"
+                val frLang = false // العلوم الطبيعية مادة عربية: لا تتبع لغة التطبيق
                 val lvAr = if (lvNum == 2) "السنة الثانية" else "السنة الأولى"
                 val lvFr = if (lvNum == 2) "2ème année" else "1ère année"
                 Surface(
@@ -809,4 +825,12 @@ private object ExamPdfExport {
         sb.append("</body></html>")
         return sb.toString()
     }
+}
+
+/** المحتوى هنا بلغة مادته فقط: لا يتبع لغة التطبيق. */
+private fun uiT(ar: String): String = ar
+private fun uiTf(ar: String, vararg args: Any?): String {
+    var out = ar
+    args.forEachIndexed { i, a -> out = out.replace("{" + i + "}", a?.toString() ?: "") }
+    return out
 }

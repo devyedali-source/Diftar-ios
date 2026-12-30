@@ -3,8 +3,6 @@ package com.example.ui.screens
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import com.example.compat.*
 import kotlinx.coroutines.IO
-import com.example.ui.utils.uiT
-import com.example.ui.utils.uiTf
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -85,6 +83,19 @@ fun LessonProposalScreen(
     currentWeek: Int = lesson.week,
     classId: Long = 0L,
     onOpenFollowUp: ((String, String) -> Unit)? = null,
+    onBack: () -> Unit
+) {
+    androidx.compose.runtime.CompositionLocalProvider(com.example.ui.utils.LocalKeepContent provides true) {
+        LessonProposalScreenImpl(lesson, currentWeek, classId, onOpenFollowUp, onBack)
+    }
+}
+
+@Composable
+private fun LessonProposalScreenImpl(
+    lesson: AnnualLessonItem,
+    currentWeek: Int,
+    classId: Long,
+    onOpenFollowUp: ((String, String) -> Unit)?,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -255,7 +266,7 @@ fun LessonProposalScreen(
 
                         Column {
                             Text(
-                                text = uiT("مذكرة تحضير الدرس"),
+                                text = if (fr) "Fiche de préparation de la leçon" else "مذكرة تحضير الدرس",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Black,
                                 color = InkDarkBlue
@@ -2078,4 +2089,12 @@ private fun BookPagesViewer(
             }
         }
     }
+}
+
+/** المحتوى هنا بلغة مادته فقط: لا يتبع لغة التطبيق. */
+private fun uiT(ar: String): String = ar
+private fun uiTf(ar: String, vararg args: Any?): String {
+    var out = ar
+    args.forEachIndexed { i, a -> out = out.replace("{" + i + "}", a?.toString() ?: "") }
+    return out
 }

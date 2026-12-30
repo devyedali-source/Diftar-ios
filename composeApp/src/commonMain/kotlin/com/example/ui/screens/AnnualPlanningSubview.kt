@@ -2,10 +2,8 @@ package com.example.ui.screens
 
 import com.example.compat.*
 import kotlinx.coroutines.IO
-import com.example.ui.utils.uiT
 import com.example.ui.utils.BiText
 import com.example.ui.utils.BiFr
-import com.example.ui.utils.uiTf
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -68,7 +66,7 @@ fun AnnualPlanningSubview(
     onUpdateLevel: ((Int) -> Unit)? = null
 ) {
     // أسماء المواد في التخطيط السنوي تبقى كما هي (العربية عربية والفرنسية فرنسية) مهما كانت لغة التطبيق
-    androidx.compose.runtime.CompositionLocalProvider(LocalKeepSubjects provides true) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalKeepSubjects provides true, com.example.ui.utils.LocalKeepContent provides true) {
         AnnualPlanningSubviewImpl(activeClass, viewModel, onUpdateLevel)
     }
 }
@@ -3157,4 +3155,12 @@ private fun CompetenceModeUnitsScreen(
             }
         }
     }
+}
+
+/** المحتوى هنا بلغة مادته فقط: لا يتبع لغة التطبيق. */
+private fun uiT(ar: String): String = ar
+private fun uiTf(ar: String, vararg args: Any?): String {
+    var out = ar
+    args.forEachIndexed { i, a -> out = out.replace("{" + i + "}", a?.toString() ?: "") }
+    return out
 }
