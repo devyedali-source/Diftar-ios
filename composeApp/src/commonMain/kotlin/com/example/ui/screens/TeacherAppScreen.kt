@@ -185,9 +185,9 @@ import com.example.ui.components.PrincipalSignatureGateDialog
 import com.example.ui.GuardianPhoneField
 import com.example.ui.GuardianNoWhatsAppRow
 import com.example.ui.GuardianWhatsAppBadge
-import com.example.ui.GuardianConfirmDialog
-import com.example.ui.ParentShareDialog
-import com.example.ui.WaState
+import com.example.ui.DirectorPack
+import com.example.ui.DirectorPanelDialog
+import com.example.ui.DirectorSigningDialog
 import com.example.ui.HtmlReportHelper
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
@@ -217,6 +217,8 @@ import com.example.ui.TermProgress
 import com.example.ui.AnnualProgress
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.ui.theme.*
 import java.util.Locale
 
@@ -1809,6 +1811,19 @@ fun InnerTeacherAppScreenContent(
                             if (showDirectorDocs && yearClasses.isNotEmpty()) {
                                 DirectorDocsDialog(yearClasses, viewModel, onDismiss = { showDirectorDocs = false })
                             }
+                            var showDirectorPanel by remember { mutableStateOf(false) }
+                            var showDirectorSigning by remember { mutableStateOf(false) }
+                            if (showDirectorPanel) {
+                                DirectorPanelDialog(
+                                    onDocs = { showDirectorPanel = false; showDirectorDocs = true },
+                                    onSign = { showDirectorPanel = false; showDirectorSigning = true },
+                                    onDismiss = { showDirectorPanel = false }
+                                )
+                            }
+                            if (showDirectorSigning) {
+                                DirectorSigningDialog(viewModel, onDismiss = { showDirectorSigning = false })
+                            }
+
 
                             LazyColumn(
                                 modifier = Modifier
@@ -1821,8 +1836,8 @@ fun InnerTeacherAppScreenContent(
                                     if (showHomeGuide) UserGuideDialog(onDismiss = { showHomeGuide = false }, section = "home")
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         if (yearClasses.isNotEmpty()) {
-                                            Button(onClick = { showDirectorDocs = true }, modifier = Modifier.weight(1f)) {
-                                                Text("🗂️ وثائق المدير", fontWeight = FontWeight.Bold)
+                                            Button(onClick = { showDirectorPanel = true }, modifier = Modifier.weight(1f)) {
+                                                Text(uiT("🗂️ لوحة المدير"), fontWeight = FontWeight.Bold)
                                             }
                                         } else {
                                             Spacer(Modifier.weight(1f))
@@ -11359,74 +11374,70 @@ Row(
                 }
             }
 
-            // ---- مشاركة الكشوف مع الأولياء عبر واتساب ----
+            // ---- إرسال كشوف القسم إلى المدير ليوقّعها ويرسلها إلى الأولياء ----
             val waOwner = ParentWhatsApp.ownerOf(viewModel)
-            var waSingleConfirm by remember { mutableStateOf<Pair<Student, String>?>(null) }
-            var showParentShare by remember { mutableStateOf(false) }
-            // الكشوف المرسلة عبر واتساب لا يوقّعها المدير بيده: لا بد أن يكون لختمه توقيع قبل الإرسال
-            var waAfterSign by remember { mutableStateOf<(() -> Unit)?>(null) }
-            val withPrincipalSignature: (() -> Unit) -> Unit = { action ->
-                if (viewModel.principalSignatureReady) action() else waAfterSign = action
-            }
-            if (waAfterSign != null) {
-                PrincipalSignatureGateDialog(
-                    viewModel = viewModel,
-                    onDone = { val a = waAfterSign; waAfterSign = null; a?.invoke() },
-                    onCancel = { waAfterSign = null }
-                )
-            }
-            var waSlipEnabled by remember { mutableStateOf(false) }
-            var waSlipPrev by remember { mutableStateOf<Boolean?>(null) }
-            // كشف ورقة تامة للتلميذ (نفس خيار «كشف ورقة تامة») ثم فتح محادثة وليّه
-            val sendReleveToGuardian: (Student, String, (Boolean) -> Unit) -> Unit = { st, number, cb ->
-                try {
-                    val html = if (activeTermId == 3) {
-                        HtmlReportHelper.generateThreeTermGradesReportCardsHtml(
-                            context = context,
-                            className = activeClass.name,
-                            students = classStudents,
-                            subjects = resolvedSubjects,
-                            activeClass = activeClass,
-                            viewModel = viewModel,
-                            targetStudentId = st.id,
-                            onePerPortraitPage = true
-                        )
-                    } else {
-                        HtmlReportHelper.generateReportCardsHtml(
-                            context = context,
-                            className = activeClass.name,
-                            performances = performanceList,
-                            subjects = resolvedSubjects,
-                            activeTermId = activeTermId,
-                            activeClass = activeClass,
-                            viewModel = viewModel,
-                            targetStudentId = st.id,
-                            onePerPortraitPage = true
-                        )
+            val packScope = rememberCoroutineScope()
+            var packBusy by remember { mutableStateOf(false) }
+            val buildAndSharePack: (Boolean, Boolean?) -> Unit = { slipDouble, slipPrev ->
+                packBusy = true
+                packScope.launch {
+                    val json = try {
+                        withContext(Dispatchers.Default) {
+                            HtmlReportHelper.directorPackMode = true
+                            try {
+                                val entries = classStudents.sortedBy { it.id }.map { st ->
+                                    DoubleSlips.enabled = slipDouble
+                                    DoubleSlips.printPrev = slipPrev
+                                    val html = if (activeTermId == 3) {
+                                        HtmlReportHelper.generateThreeTermGradesReportCardsHtml(
+                                            context = context,
+                                            className = activeClass.name,
+                                            students = classStudents,
+                                            subjects = resolvedSubjects,
+                                            activeClass = activeClass,
+                                            viewModel = viewModel,
+                                            targetStudentId = st.id,
+                                            onePerPortraitPage = true
+                                        )
+                                    } else {
+                                        HtmlReportHelper.generateReportCardsHtml(
+                                            context = context,
+                                            className = activeClass.name,
+                                            performances = performanceList,
+                                            subjects = resolvedSubjects,
+                                            activeTermId = activeTermId,
+                                            activeClass = activeClass,
+                                            viewModel = viewModel,
+                                            targetStudentId = st.id,
+                                            onePerPortraitPage = true
+                                        )
+                                    }
+                                    DirectorPack.Entry(st.name, st.schoolId, st.nationalId, ParentWhatsApp.chosenNumber(context, waOwner, st) ?: "", html)
+                                }
+                                DirectorPack.toJson(activeClass.schoolName, activeClass.name, activeTermId, activeClass.academicYear, entries)
+                            } finally {
+                                HtmlReportHelper.directorPackMode = false
+                            }
+                        }
+                    } catch (e: Throwable) {
+                        e.printStackTrace()
+                        null
                     }
-                    val safeName = st.name.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-                    HtmlReportHelper.shareHtmlAsPdf(context, html, "كشف_${safeName}_الفصل_${activeTermId}.pdf", false, number, cb)
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    Toast.makeText(context, com.example.ui.utils.uiT("تعذّر تجهيز الكشف"), Toast.LENGTH_SHORT).show()
-                    cb(false)
+                    packBusy = false
+                    if (json == null) {
+                        Toast.makeText(context, com.example.ui.utils.uiT("تعذّر تجهيز الكشوف"), Toast.LENGTH_SHORT).show()
+                    } else {
+                        val safeCls = activeClass.name.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                        DirectorPack.share(context, json, "كشوف_للتوقيع_${safeCls}_الفصل_${activeTermId}.json")
+                    }
                 }
             }
-            if (showParentShare) {
-                ParentShareDialog(
-                    students = classStudents,
-                    term = activeTermId,
-                    owner = waOwner,
-                    sendOne = { st, number, cb ->
-                        DoubleSlips.enabled = waSlipEnabled
-                        DoubleSlips.printPrev = waSlipPrev
-                        sendReleveToGuardian(st, number, cb)
-                    },
-                    onDismiss = { showParentShare = false }
+            if (packBusy) {
+                AlertDialog(
+                    onDismissRequest = {},
+                    text = { Text(com.example.ui.utils.uiT("جاري تجهيز كشوف القسم للمدير... يرجى الانتظار")) },
+                    confirmButton = {}
                 )
-            }
-            waSingleConfirm?.let { (st, num) ->
-                GuardianConfirmDialog(student = st, term = activeTermId, number = num, owner = waOwner, onClose = { waSingleConfirm = null })
             }
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -11439,22 +11450,19 @@ Row(
                             if (classStudents.isEmpty()) {
                                 Toast.makeText(context, com.example.ui.utils.uiT("القسم فارغ لا يمكن سحب الكشوف"), Toast.LENGTH_SHORT).show()
                             } else {
-                                withPrincipalSignature {
-                                    askSlipType(if (activeTermId == 4) "final" else "term") {
-                                        waSlipEnabled = DoubleSlips.enabled
-                                        waSlipPrev = DoubleSlips.printPrev
-                                        showParentShare = true
-                                    }
+                                askSlipType(if (activeTermId == 4) "final" else "term") {
+                                    buildAndSharePack(DoubleSlips.enabled, DoubleSlips.printPrev)
                                 }
                             }
                         },
+                        enabled = !packBusy,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366))
                     ) {
                         Icon(Icons.Default.Phone, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(com.example.ui.utils.uiT("مشاركة الكشوف مع الأولياء"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(com.example.ui.utils.uiT("إرسال الكشوف إلى المدير للتوقيع"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
@@ -11629,36 +11637,6 @@ Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                run {
-                                    val waStudent = activeStudentPerf.student
-                                    val waInfo = ParentWhatsApp.info(context, waOwner, waStudent, activeTermId)
-                                    Button(
-                                        onClick = {
-                                            val num = waInfo.number
-                                            if (waInfo.state == WaState.NONE || num == null) {
-                                                Toast.makeText(context, com.example.ui.utils.uiT(waInfo.reason), Toast.LENGTH_LONG).show()
-                                            } else {
-                                                withPrincipalSignature {
-                                                    askSlipType(if (activeTermId == 4) "final" else "term") {
-                                                        sendReleveToGuardian(waStudent, num) { ok -> if (ok) waSingleConfirm = waStudent to num }
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = if (waInfo.state == WaState.NONE) Color(0xFF9E9E9E) else Color(0xFF25D366))
-                                    ) {
-                                        Icon(Icons.Default.Phone, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(com.example.ui.utils.uiT("مشاركة مع ولي الأمر"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    }
-                                    when (waInfo.state) {
-                                        WaState.SENT -> Text(com.example.ui.utils.uiT("أُرسل كشف هذا التلميذ إلى وليّه ✓"), color = Color(0xFF2E7D32), fontSize = 12.sp)
-                                        WaState.NONE -> Text(com.example.ui.utils.uiT(waInfo.reason), color = Color(0xFFC62828), fontSize = 12.sp)
-                                        WaState.PENDING -> {}
-                                    }
-                                }
                                 individualOptions.forEach { (optId, optLabel) ->
                                     val isOptSel = individualVariant == optId
                                     Box(

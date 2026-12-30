@@ -932,18 +932,50 @@ object HtmlReportHelper {
         } catch (e: Exception) { "" }
     }
 
+    /**
+     * وضع تجهيز حزمة كشوف للمدير: بدل ختم المدير يوضع في الكشف علامة تحمل بيانات الختم، ويضع تطبيق المدير
+     * ختمه وتوقيعه مكانها عند الإرسال. يُفعَّل لحظة تجهيز الحزمة فقط ثم يُطفأ.
+     */
+    var directorPackMode: Boolean = false
+
+    private fun packField(s: String) = s.replace("|", " ").replace("--", "-").replace(">", " ").replace("\n", " ").trim()
+
     fun getPrincipalStampHtml(viewModel: TeacherViewModel, schoolName: String, sizePx: Int = 54, wilaya: String = "", moughataa: String = "", section: ClassSection? = null): String {
-        if (!viewModel.showPrincipalStampInReports.value) return ""
-        val name = viewModel.principalStampName.value.trim()
-        val role = "المدير"
-        val shape = "circle"
-        val financialId = viewModel.principalStampFinancialId.value
         // الكشف المزدوج: الطابع بحلقتين عربية وفرنسية
         val frNames = if (DoubleSlips.enabled && section != null) {
             try { DoubleSlips.frNames(viewModel.getApplication<android.app.Application>(), section) } catch (e: Exception) { null }
         } else null
-        val sizePx = (sizePx * STAMP_SCALE).toInt()
-        stampEmblemB64 = if (frNames != null) emblemB64(viewModel.getApplication<android.app.Application>()) else ""
+        if (directorPackMode) {
+            return "<!--DSTAMP|$sizePx|${packField(schoolName)}|${packField(wilaya)}|${packField(moughataa)}|" +
+                "${packField(frNames?.school.orEmpty())}|${packField(frNames?.dren.orEmpty())}|${packField(frNames?.iden.orEmpty())}|${if (frNames != null) 1 else 0}-->"
+        }
+        if (!viewModel.showPrincipalStampInReports.value) return ""
+        return principalStampCore(viewModel, schoolName, sizePx, wilaya, moughataa, frNames?.school.orEmpty(), frNames?.dren.orEmpty(), frNames?.iden.orEmpty(), frNames != null)
+    }
+
+    /** يضع ختم المدير وتوقيعه (من إعدادات تطبيق المدير) مكان العلامة التي وضعها تطبيق المعلم في الكشف. */
+    fun applyDirectorStamp(viewModel: TeacherViewModel, html: String): String {
+        val rx = Regex("<!--DSTAMP\\|([^>]*?)-->")
+        return rx.replace(html) { m ->
+            val f = m.groupValues[1].split("|")
+            fun at(i: Int) = f.getOrElse(i) { "" }
+            principalStampCore(
+                viewModel, at(1), at(0).toIntOrNull() ?: 54, at(2), at(3),
+                at(4), at(5), at(6), at(7) == "1"
+            )
+        }
+    }
+
+    private fun principalStampCore(
+        viewModel: TeacherViewModel, schoolName: String, rawSizePx: Int, wilaya: String, moughataa: String,
+        frSchool: String, frWilaya: String, frMoughataa: String, bilingual: Boolean
+    ): String {
+        val name = viewModel.principalStampName.value.trim()
+        val role = "المدير"
+        val shape = "circle"
+        val financialId = viewModel.principalStampFinancialId.value
+        val sizePx = (rawSizePx * STAMP_SCALE).toInt()
+        stampEmblemB64 = if (bilingual) emblemB64(viewModel.getApplication<android.app.Application>()) else ""
         return """
             <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-start; flex-shrink: 0;">
                 <div style="display: flex; justify-content: center; align-items: center; transform: rotate(1.5deg); opacity: 0.95;">
@@ -956,10 +988,10 @@ object HtmlReportHelper {
                         financialId = financialId,
                         wilaya = wilaya,
                         moughataa = moughataa,
-                        frSchool = frNames?.school.orEmpty(),
-                        frWilaya = frNames?.dren.orEmpty(),
-                        frMoughataa = frNames?.iden.orEmpty(),
-                        bilingual = frNames != null
+                        frSchool = frSchool,
+                        frWilaya = frWilaya,
+                        frMoughataa = frMoughataa,
+                        bilingual = bilingual
                     )}
                 </div>
                 ${principalSignatureHtml(viewModel, name, (sizePx * 1.1).toInt())}

@@ -217,6 +217,12 @@ object ParentWhatsApp {
         return if (isSentTo(context, owner, st, term, num)) WaInfo(WaState.SENT, num, "")
         else WaInfo(WaState.PENDING, num, "")
     }
+
+    /** الرقم المعتمد للتلميذ بصيغة واتساب، أو null إن لم يوجد رقم صالح أو اختير «لا واتساب» أو أُبلغ أنه بلا واتساب. */
+    fun chosenNumber(context: Context, owner: String, st: Student): String? {
+        val i = info(context, owner, st, 0)
+        return if (i.state == WaState.NONE) null else i.number
+    }
 }
 
 /** أيقونة واتساب: 1 = معتمد (أخضر)، 2 = مشكلة (أحمر)، 0 = غير معتمد (رمادي). */
@@ -517,7 +523,7 @@ fun ParentShareDialog(
 }
 
 @Composable
-private fun CounterBox(label: String, value: Int, bg: Color, fg: Color, modifier: Modifier) {
+internal fun CounterBox(label: String, value: Int, bg: Color, fg: Color, modifier: Modifier) {
     Column(
         modifier = modifier.clip(RoundedCornerShape(10.dp)).background(bg).padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
