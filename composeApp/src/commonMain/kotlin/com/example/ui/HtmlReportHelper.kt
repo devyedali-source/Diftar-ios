@@ -2481,7 +2481,7 @@ object HtmlReportHelper {
             practices.forEach { html.append("<tr><td class=\"nm\">$it</td><td></td><td></td><td></td></tr>") }
             html.append("</tbody></table>")
             html.append("<div class=\"pw-bar\">${dbs("نتائج التلاميذ", "Résultats des élèves")}</div>")
-            html.append("<table class=\"pw\"><thead><tr><th>${dbi("السنة", "Année")}</th><th>${dbi("الناجحون", "Admis")}</th><th>${dbi("الراسبون", "Redoublants")}</th><th>${dbi("المجموع", "Total")}</th><th>%</th></tr></thead><tbody>")
+            html.append("<table class=\"pw\"><thead><tr><th>${dbi("السنة", "Année")}</th><th>${dbi("الناجحون", "Admis")}</th><th>${dbi("الراسبون", "Ajournés")}</th><th>${dbi("المجموع", "Total")}</th><th>%</th></tr></thead><tbody>")
             for (y in 1..6) html.append("<tr><td class=\"nm\">${dbs("السنة $y", "Année $y")}</td><td></td><td></td><td></td><td></td></tr>")
             html.append("<tr><td class=\"nm\">${dbs("المجموع", "Total")}</td><td></td><td></td><td></td><td></td></tr></tbody></table>")
             html.append("<div class=\"pw-box\">${dbs("الإجراءات والملاحظات المقترحة", "Mesures et observations proposées")}</div>")

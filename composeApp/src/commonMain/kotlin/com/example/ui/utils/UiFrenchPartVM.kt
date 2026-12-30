@@ -24,7 +24,7 @@ internal fun frPartVM(m: MutableMap<String, String>) {
     m["جاري تحضير عمليات الاستعادة من Google Drive..."] = "Préparation de la restauration depuis Google Drive..."
     m["جاري استعادة النسخة الاحتياطية من Google Drive ..."] = "Restauration de la sauvegarde depuis Google Drive 📥..."
     m["حدث خطأ غير متوقع أثناء عملية الاستعادة."] = "Une erreur inattendue s'est produite pendant la restauration."
-    m["راسب"] = "Redoublant"
+    m["راسب"] = "Ajourné(e)"
     m["جاري التحقق من حسابك وحالة تفعيل أقسامك..."] = "Vérification de votre compte et de l'état d'activation de vos classes..."
     m["معلم ({0})"] = "Maître ({0})"
     m["تم تفعيل الفصل"] = "Trimestre activé ✅"

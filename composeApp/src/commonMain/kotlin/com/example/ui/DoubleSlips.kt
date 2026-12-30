@@ -83,11 +83,11 @@ object DoubleSlips {
         return BiFr.subjectFr(ar) ?: ar
     }
 
-    /** «راسب» في الفصل الأول والثاني: غير ناجح (Ajourné)؛ أما Redouble (يعيد السنة) ففي الفصل الثالث فقط. */
+    /** «راسب» تُترجم Ajourné(e) في كل الفصول (لا Redouble). */
     fun frResult(ar: String, term: Int = 3): String = when (ar) {
         "ناجح" -> "Admis(e)"
         "متجاوز" -> "Passe"
-        "راسب" -> if (term in 1..2) "Ajourné(e)" else "Redouble"
+        "راسب" -> "Ajourné(e)"
         "لم يبلغ المتوسط" -> "N'a pas atteint la moyenne"
         "يحتاج إلى دعم" -> "Nécessite un soutien"
         "غائب" -> "Absent(e)"
