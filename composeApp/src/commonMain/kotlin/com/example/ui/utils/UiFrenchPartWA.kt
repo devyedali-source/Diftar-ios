@@ -36,6 +36,8 @@ internal fun frPartWA(m: MutableMap<String, String>) {
     a("إرسال الكشوف إلى المدير للتوقيع", "Envoyer les relevés au directeur pour signature")
     a("تعذّر تجهيز الملف", "Impossible de préparer le fichier")
     a("جاري تجهيز كشوف القسم للمدير... يرجى الانتظار", "Préparation des relevés de la classe pour le directeur... Veuillez patienter")
+    a("إعادة المحاولة", "Réessayer")
+    a("هذا الفصل غير مفعّل لهذا القسم، فعّله أولًا ثم أرسل الكشوف إلى المدير.", "Ce trimestre n'est pas activé pour cette classe. Activez-le d'abord, puis envoyez les relevés au directeur.")
     a("مشاركة الكشوف مع الأولياء", "Partager les relevés avec les parents")
     a("مشاركة مع ولي الأمر", "Partager avec le parent")
     a("أُرسل", "Envoyé")

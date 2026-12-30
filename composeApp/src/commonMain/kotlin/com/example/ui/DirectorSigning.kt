@@ -333,9 +333,35 @@ fun DirectorSigningDialog(viewModel: TeacherViewModel, onDismiss: () -> Unit) {
     }
 }
 
-private class DRow(val index: Int, val st: Student, val source: String, val blocked: Boolean)
+private class DRow(val index: Int, val st: Student, val source: String, val blocked: Boolean, val reason: String?)
 
 private fun idKey(s: String): String = s.filter { it.isLetterOrDigit() }
+
+/** يوحّد كتابة الاسم العربي للمقارنة: بلا تشكيل، وألف وياء وتاء مربوطة موحّدة. */
+private fun nameTokens(s: String): Set<String> {
+    val sb = StringBuilder()
+    for (ch in s) {
+        when {
+            ch == '\u0640' || ch in '\u064B'..'\u065F' -> {}
+            ch == 'أ' || ch == 'إ' || ch == 'آ' -> sb.append('ا')
+            ch == 'ى' -> sb.append('ي')
+            ch == 'ة' -> sb.append('ه')
+            ch.isLetter() -> sb.append(ch.lowercaseChar())
+            else -> sb.append(' ')
+        }
+    }
+    return sb.toString().split(' ').filter { it.length >= 2 }.toSet()
+}
+
+/**
+ * حاجز أمان إضافي (لا يُستعمل للمطابقة أبدًا): إذا تطابق الرقم المدرسي أو الوطني لكن الاسمين لا يشتركان
+ * في أي كلمة فالأرجح أن أحد الرقمين مكتوب خطأً، فلا يُستعمل رقم الوكيل المسجل عند المدير.
+ */
+private fun namesAgree(a: String, b: String): Boolean {
+    val x = nameTokens(a)
+    val y = nameTokens(b)
+    return x.isEmpty() || y.isEmpty() || x.any { it in y }
+}
 
 /**
  * نافذة حزمة واحدة: عدّادات الإرسال، وقائمة التلاميذ بحالة كل واحد، وزر الإرسال التالي.
@@ -369,8 +395,9 @@ fun DirectorPackDialog(viewModel: TeacherViewModel, packId: String, onDismiss: (
             val blocked = e.schoolId.isBlank() && e.nationalId.isBlank()
             var number: String? = null
             var source = ""
+            var reason: String? = null
             if (!blocked) {
-                val mine: Student? = run {
+                val found: Student? = run {
                     val bySchool = if (e.schoolId.isNotBlank())
                         myStudents.filter { it.schoolId.isNotBlank() && idKey(it.schoolId) == idKey(e.schoolId) } else emptyList()
                     val list = if (bySchool.isNotEmpty()) bySchool
@@ -378,11 +405,19 @@ fun DirectorPackDialog(viewModel: TeacherViewModel, packId: String, onDismiss: (
                     else emptyList()
                     list.maxByOrNull { it.id }
                 }
-                val own = if (mine != null) ParentWhatsApp.chosenNumber(context, dirOwner, mine) else null
-                if (own != null) { number = own; source = "من عندك" }
-                else {
-                    val t = ParentWhatsApp.normalize(e.phone)
-                    if (t != null) { number = t; source = "من المعلم" }
+                val mine: Student? = if (found != null && namesAgree(found.name, e.name)) found else null
+                val teacherNum = ParentWhatsApp.normalize(e.phone)
+                if (mine != null && ParentWhatsApp.isNoneChosen(context, dirOwner, mine)) {
+                    // قرار المدير: لا واتساب عند هذا الوكيل
+                    reason = "لا واتساب عند هذا الوكيل"
+                } else {
+                    val own = if (mine != null) ParentWhatsApp.chosenNumber(context, dirOwner, mine) else null
+                    if (own != null) {
+                        number = own; source = "من عندك"
+                    } else if (teacherNum != null) {
+                        if (mine != null && ParentWhatsApp.isBad(context, dirOwner, mine, teacherNum)) reason = "الرقم ليس عليه واتساب"
+                        else { number = teacherNum; source = "من المعلم" }
+                    }
                 }
             }
             val st = Student(
@@ -390,10 +425,14 @@ fun DirectorPackDialog(viewModel: TeacherViewModel, packId: String, onDismiss: (
                 schoolId = e.schoolId, nationalId = e.nationalId,
                 parentPhone1 = if (blocked) "" else (number ?: "")
             )
-            DRow(i, st, source, blocked)
+            DRow(i, st, source, blocked, reason)
         }
     }
-    val infos = rows.map { it to (if (it.blocked) WaInfo(WaState.NONE, null, "بلا رقم مدرسي ولا وطني: صحّحه عند المعلم") else ParentWhatsApp.info(context, owner, it.st, pack.term)) }
+    val infos = rows.map {
+        it to (if (it.blocked) WaInfo(WaState.NONE, null, "بلا رقم مدرسي ولا وطني: صحّحه عند المعلم")
+        else if (it.reason != null) WaInfo(WaState.NONE, null, it.reason)
+        else ParentWhatsApp.info(context, owner, it.st, pack.term))
+    }
     val sent = infos.count { it.second.state == WaState.SENT }
     val pending = infos.count { it.second.state == WaState.PENDING }
     val noId = infos.count { it.first.blocked }
@@ -523,6 +562,11 @@ fun DirectorPackDialog(viewModel: TeacherViewModel, packId: String, onDismiss: (
                             }
                             if (inf.state != WaState.NONE) {
                                 WhatsAppMark(state = 1, size = 36.dp, onClick = { send(r, inf) })
+                            } else if (!r.blocked && r.reason == null && inf.number != null) {
+                                OutlinedButton(
+                                    onClick = { ParentWhatsApp.setBad(context, owner, r.st, inf.number, false) },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) { Text(uiT("إعادة المحاولة"), fontSize = 11.sp, maxLines = 1) }
                             }
                         }
                         Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(Color(0xFFEEEEEE)))

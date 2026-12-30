@@ -11379,6 +11379,9 @@ Row(
             val packScope = rememberCoroutineScope()
             var packBusy by remember { mutableStateOf(false) }
             val buildAndSharePack: (Boolean, Boolean?) -> Unit = { slipDouble, slipPrev ->
+              if (!activeClass.isTermUnlocked(activeTermId)) {
+                Toast.makeText(context, com.example.ui.utils.uiT("هذا الفصل غير مفعّل لهذا القسم، فعّله أولًا ثم أرسل الكشوف إلى المدير."), Toast.LENGTH_LONG).show()
+              } else {
                 packBusy = true
                 packScope.launch {
                     val json = try {
@@ -11431,6 +11434,7 @@ Row(
                         DirectorPack.share(context, json, "كشوف_للتوقيع_${safeCls}_الفصل_${activeTermId}.json")
                     }
                 }
+              }
             }
             if (packBusy) {
                 AlertDialog(
@@ -11449,6 +11453,8 @@ Row(
                         onClick = {
                             if (classStudents.isEmpty()) {
                                 Toast.makeText(context, com.example.ui.utils.uiT("القسم فارغ لا يمكن سحب الكشوف"), Toast.LENGTH_SHORT).show()
+                            } else if (!activeClass.isTermUnlocked(activeTermId)) {
+                                Toast.makeText(context, com.example.ui.utils.uiT("هذا الفصل غير مفعّل لهذا القسم، فعّله أولًا ثم أرسل الكشوف إلى المدير."), Toast.LENGTH_LONG).show()
                             } else {
                                 askSlipType(if (activeTermId == 4) "final" else "term") {
                                     buildAndSharePack(DoubleSlips.enabled, DoubleSlips.printPrev)
