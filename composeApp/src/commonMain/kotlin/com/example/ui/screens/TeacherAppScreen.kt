@@ -8815,13 +8815,14 @@ fun SubjectsTab(
                         listOf(
                             "تفعيل بالكود 🔑" to 6,
                             "الإحصائيات 📊" to 2,
+                            "المقاطعات 🗺️" to 7,
                             (if (pendingInfoRequestsCount > 0) "طلبات التصحيح ✏️ ($pendingInfoRequestsCount)" else "طلبات التصحيح ✏️") to 5
                         ).forEach { (title, idx) ->
                             val isSel = adminTab == idx
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp)
+                                    .height(48.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (isSel) BentoPrimary else BentoLightLavender)
                                     .clickable { adminTab = idx },
@@ -8830,10 +8831,10 @@ fun SubjectsTab(
                                 Text(
                                     text = title,
                                     color = if (isSel) Color.White else BentoText,
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Black,
                                     textAlign = TextAlign.Center,
-                                    maxLines = 1
+                                    maxLines = 2
                                 )
                             }
                         }
@@ -8844,6 +8845,12 @@ fun SubjectsTab(
             if (adminTab == 2) {
                 item {
                     AdminStatsTabContent(viewModel = viewModel)
+                }
+            }
+
+            if (adminTab == 7) {
+                item {
+                    AdminMoughataaStatsTab(viewModel = viewModel)
                 }
             }
 
